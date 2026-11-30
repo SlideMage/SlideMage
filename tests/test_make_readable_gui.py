@@ -13,7 +13,7 @@ from selection_make_readable_image_batches_helpers import ctx as ctx, fake as fa
 from selection_make_readable_image_batches_helpers import click, pump
 
 
-from slidemage import readability
+from slidemage import readability, slide_versioning
 from slidemage.ai import ai_profile, tasks as ai_tasks
 from slidemage.ai.agent_types import EDIT_ASK
 from slidemage.ui.kit.widgets import Button
@@ -189,7 +189,8 @@ def test_undo_after_an_overflow_puts_the_slide_back(fake, measure):  # noqa: F81
     measure.answers = [report_of(finding("body", "error", 3.0, 0, "overlap", "% of the smaller line"))]
     propose(fake)
     wait_until(phase_is(env, model.OVERFLOW))
-    assert slide_file(env).editor.text() == BIGGER
+    # Without the version line's "+", which the app may add to the edited buffer before this reads it (CI, 2026-11-30).
+    assert slide_versioning.without_plus(slide_file(env).editor.text()) == BIGGER
     assert env.window.assistant.tasks.undo() == ""
     assert slide_file(env).editor.text() == LF and card(env) is None
 
