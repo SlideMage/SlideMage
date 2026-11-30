@@ -113,4 +113,4 @@ def test_temp_cleanup_removes_only_helper_returned_build_items(monkeypatch, qapp
 
     assert not old_file.exists()
     assert not old_run.exists()
-    assert "2 build item(s)" in window.compile_display.drawer.text.toPlainText()
+    wait_until(lambda: "2 build item(s)" in window.compile_display.drawer.text.toPlainText())    # said after the removal

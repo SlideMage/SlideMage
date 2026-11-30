@@ -23,6 +23,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable, Optional
 
+import shiboken6
 from PySide6.QtCore import QPoint, Qt, Signal
 from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut, QTextCursor
 from PySide6.QtWidgets import (
@@ -247,7 +248,13 @@ class SourcePane(Surface):
         return self._current
 
     def file_for(self, path: Path) -> Optional[SourceFile]:
-        return self._files.get(path)
+        """The open buffer of `path`, or None. A buffer whose widget or editor Qt has deleted already (seen on CI
+        2026-11-30: the assistant header's poll asked `is_blocked` and met a deleted editor) counts as closed."""
+        file = self._files.get(path)
+        if file is not None and not (shiboken6.isValid(file) and shiboken6.isValid(file.editor)):
+            self._files.pop(path, None)
+            return None
+        return file
 
     def dirty_files(self) -> list[SourceFile]:
         """Files whose buffer differs from the file: between a keystroke and its autosave, or for good
