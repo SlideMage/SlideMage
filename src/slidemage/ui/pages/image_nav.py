@@ -53,7 +53,6 @@ class SlideNav(Card):
     find_entered = Signal(str)    # an id or id-slug typed or picked
     view_changed = Signal()       # the user chose another filter or order
     rescan_clicked = Signal()
-    back_clicked = Signal()
 
     def __init__(self, theme) -> None:
         super().__init__()
@@ -69,13 +68,10 @@ class SlideNav(Card):
         layout.setSpacing(SPACE.lg)
 
         head = QHBoxLayout()
-        back = IconButton("arrow_back", "Back to the slides", size=20)
-        back.clicked.connect(self.back_clicked)
         title = QLabel("Image descriptions")
         title.setObjectName(q.DETAILS_TITLE)
         rescan = IconButton("refresh", "Rescan the slides for images")
         rescan.clicked.connect(self.rescan_clicked)
-        head.addWidget(back)
         head.addWidget(title, 1)
         head.addWidget(rescan)
         layout.addLayout(head)

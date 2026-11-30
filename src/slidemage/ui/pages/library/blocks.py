@@ -202,7 +202,7 @@ class BlockView(QScrollArea):
         if deck is None:
             self.app.open_slide_editor(self.block.path, tab=True)
             return
-        self.app.stack.setCurrentWidget(self.app.centre)
+        self.app.centre.leave_page()          # the deck's working tab, out of the Library's tab
         if not self.app.state.set_deck(deck_scan.read_deck(deck.path)):
             self.app.slide_list.rebuild(preserve_focus=True)
         self.app.slide_list.focus(block=self.block.path.stem)

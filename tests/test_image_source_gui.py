@@ -42,7 +42,7 @@ def page_form(window):
 
 
 def open_images(window):
-    window.stack.setCurrentWidget(window.images_page)
+    window.centre.open_page("images")
     window.images_page.show_slide("abc")
 
 
@@ -74,7 +74,7 @@ def test_a_citation_saved_in_the_panel_shows_on_the_page_and_back(window):
     assert form._source_status[0].chip.text() == "To review"
     form._source_status[0].button.click()
     form.fields["source"].setPlainText("Photo: Smith, CC BY")         # saved when the page is left
-    window.stack.setCurrentWidget(window.centre)
+    window.centre.leave_page()
     assert (stored(ctx).source, stored(ctx).source_status) == ("Photo: Smith, CC BY", SOURCE_TO_REVIEW)
     shown = panel_form(window)
     assert shown.source_edit.toPlainText() == "Photo: Smith, CC BY" and shown.source_status.chip.text() == "To review"
@@ -103,7 +103,7 @@ def test_a_citation_changed_by_an_agent_shows_to_review_in_both_views(window):
     alt_images.save_source(ctx, IMG, source="Changed by an agent")   # what every non-user writer ends in
     open_images(window)
     assert [s.chip.text() for s in page_form(window)._source_status] == ["To review", "To review"]
-    window.stack.setCurrentWidget(window.centre)
+    window.centre.leave_page()
     assert panel_form(window).source_status.chip.text() == "To review"
 
 

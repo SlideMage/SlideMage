@@ -59,6 +59,8 @@ from ..kit.kit_qss import WARNING_LABEL
 from ..kit.theme import ThemeManager
 from ..kit.widgets import Toast
 from ..pages.images import ImagesPage
+
+IMAGES, LIBRARY = "images", "library"     # the page tabs' keys (docs/plans/page-tabs.md)
 from ..pages.library.page import LibraryPage
 from ..pages.no_decks import NoDecksPage
 from ..text import plural
@@ -213,13 +215,13 @@ class WorkspaceWindow(QMainWindow):
         self.centre.preview.compile_requested.connect(lambda view: compile_actions.compile_current(self, view))
         self.centre.duplicate_requested.connect(lambda id_slug: self.slide_list.add_slide("duplicate", id_slug))
         self.stack.addWidget(self.centre)
+        # The Images page and the Library are tabs of the centre (docs/plans/page-tabs.md): their tab's x closes them.
         self.images_page = ImagesPage(self, self.state, self.centre)
-        self.images_page.closed.connect(self._toggle_images)
-        self.stack.addWidget(self.images_page)
+        self.centre.add_page(IMAGES, self.images_page, "Image descriptions")
         self.library_page = LibraryPage(self)
-        self.library_page.closed.connect(self._toggle_library)
-        self.stack.addWidget(self.library_page)
-        self.stack.currentChanged.connect(self._on_page_changed)
+        self.library_page.closed.connect(lambda: self.centre.close_page(LIBRARY))
+        self.centre.add_page(LIBRARY, self.library_page, "Library")
+        self.centre.page_changed.connect(self._on_page_changed)
         for column in (self.slide_list, self.stack, self.side_panels):
             self.splitter.addWidget(column)
         self.splitter.setStretchFactor(1, 1)
@@ -268,7 +270,7 @@ class WorkspaceWindow(QMainWindow):
         self.local_models.changed.connect(lambda: self.model_choices_changed.emit(ai_profile.OLLAMA))
         self.model_choices_changed.connect(lambda _route: self.refresh_ai_models())
         self.topbar.command.connect(self._on_command)
-        self.topbar.mode_clicked.connect(lambda: self.stack.setCurrentWidget(self.centre))   # leaves the Images page
+        self.topbar.mode_clicked.connect(self.centre.leave_page)   # a mode clicked on a page tab shows the slides in it
         debug_log_ui.log_state_changes(self.state)
         # freezes of the window itself, in the debug log (not in a test: a window that outlives its test would
         # write `stall` lines into the timeline of the next one)
@@ -381,7 +383,7 @@ class WorkspaceWindow(QMainWindow):
 
     def _apply_column_visibility(self) -> None:
         # Pages temporarily use both columns' room without changing the user's preferences.
-        is_workspace = self.stack.currentWidget() is self.centre
+        is_workspace = not self.centre.active_page
         self.slide_list.setVisible(is_workspace and not self.left_column_hidden)
         self.side_panels.setVisible(is_workspace and not self.right_column_hidden)
         if self._columns_sized:
@@ -451,7 +453,7 @@ class WorkspaceWindow(QMainWindow):
             self.decks = scan_decks(self.project)
         self.centre.decks_rescanned(old_names, self.decks, closing)      # each working tab follows its deck, or closes with it
         self.topbar.set_decks(self.decks, self.deck_groups)
-        self.body.setCurrentWidget(self.no_decks if not self.decks and self.stack.currentWidget() is not self.library_page
+        self.body.setCurrentWidget(self.no_decks if not self.decks and self.centre.active_page != LIBRARY
                                    else self.body.widget(0))
         if not self.decks:
             self.no_decks.refresh()
@@ -498,12 +500,11 @@ class WorkspaceWindow(QMainWindow):
 
     # -- the centre column's pages ---------------------------------------------
 
-    def _on_page_changed(self, index: int) -> None:
-        """Full-width pages load on first opening. Images shares its store with the side panels:
-        save pending edits when switching pages so the other view sees them."""
-        is_images = self.stack.widget(index) is self.images_page
-        is_library = self.stack.widget(index) is self.library_page
-        self.topbar.set_images_open(is_images)
+    def _on_page_changed(self, page: str) -> None:
+        """A page tab is shown (`page`), or a slide or file tab again (""). The pages take the side columns' room and load
+        on first opening. Images shares its store with the side panels: pending edits are saved when it is left, so the
+        other view sees them."""
+        is_images, is_library = page == IMAGES, page == LIBRARY
         self.topbar.set_library_open(is_library)
         self.body.setCurrentWidget(self.body.widget(0) if is_library or self.decks else self.no_decks)
         self._apply_column_visibility()
@@ -520,32 +521,32 @@ class WorkspaceWindow(QMainWindow):
             self.library_page.ensure_loaded()
 
     def _toggle_images(self) -> None:
-        self.stack.setCurrentWidget(self.centre if self.stack.currentWidget() is self.images_page else self.images_page)
+        self.centre.toggle_page(IMAGES)
 
     def show_library(self, *, block: str | None = None) -> None:
-        self.stack.setCurrentWidget(self.library_page)
+        self.centre.open_page(LIBRARY)
         if block is not None:
             self.library_page.show_block(block)
 
     def _toggle_library(self) -> None:
-        self.stack.setCurrentWidget(self.centre if self.stack.currentWidget() is self.library_page else self.library_page)
+        self.centre.toggle_page(LIBRARY)
 
     def keyPressEvent(self, event) -> None:
-        if event.key() == Qt.Key.Key_Escape and self.stack.currentWidget() is self.library_page:
-            self.stack.setCurrentWidget(self.centre)
+        if event.key() == Qt.Key.Key_Escape and self.centre.active_page == LIBRARY:
+            self.centre.close_page(LIBRARY)
             event.accept()
         else:
             super().keyPressEvent(event)
 
     def open_images_for_slide(self, id_slug: str) -> None:
         """The slide list's "Images" entry: opens the Images page and lands on that slide's images."""
-        self.stack.setCurrentWidget(self.images_page)
+        self.centre.open_page(IMAGES)
         self.images_page.show_slide(id_slug)
 
     def _show_chat(self) -> Optional[ChatView]:
         """The chat, with the right column in view; None (and the reason shown) on Cloud · Claude Code, where the
         conversation is the terminal."""
-        self.stack.setCurrentWidget(self.centre)   # the Images page hides the right column
+        self.centre.leave_page()   # a page tab hides the right column
         if self.assistant.surface_for(self.state.ai_route) is not None:
             self.toast.show_message(resolver.problem(self.project, ai_profile.Route(self.state.ai_route, ai_profile.CHAT))
                                    or resolver.CHAT_IN_TERMINAL)
@@ -572,8 +573,8 @@ class WorkspaceWindow(QMainWindow):
         that is no slide always gets one (the deck source, SlideMage.bib and test-slides.tex say so too), a
         slide's file gets one if asked (search, the slide list's Open in new tab, a frozen version from Details), else
         it is the slide tab's; `occurrence` is the deck row (SlideRow.key) the slide was opened from."""
-        returning = self.stack.currentWidget() is not self.centre
-        self.stack.setCurrentWidget(self.centre)
+        returning = bool(self.centre.active_page)
+        self.centre.leave_page()
         self.centre.open_file(path, on_saved, line, keep_mode=keep_mode, tab=tab, occurrence=occurrence)
         if returning:
             self.centre.refresh()   # open_file skips it when the focus click already did; the views were not on show

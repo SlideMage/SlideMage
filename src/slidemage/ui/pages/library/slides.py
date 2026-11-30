@@ -486,7 +486,7 @@ class SlidesView(Surface):
 
     def _open_deck(self, deck, block=None):
         row = self._current
-        self.app.stack.setCurrentWidget(self.app.centre)
+        self.app.centre.leave_page()          # the deck's working tab, out of the Library's tab
         self.app.state.set_deck(deck_scan.read_deck(deck.path))
         self.app.slide_list.focus(block, {slide_language.bare_id(s) for s in row.members})
         self.app.state.set_mode("preview")

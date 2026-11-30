@@ -21,7 +21,7 @@ from slidemage.compiler import CompileJob, order_jobs
 from slidemage.deck_scan import Chapter, Deck
 from slidemage.ui import layout_settings
 from slidemage.ui.kit.fonts import load_fonts
-from slidemage.ui.workspace import compile_actions, deck_actions, maintenance, side_panels, slide_list, topbar as topbar_module, window as window_module
+from slidemage.ui.workspace import centre as centre_module, compile_actions, deck_actions, maintenance, side_panels, slide_list, topbar as topbar_module, window as window_module
 from slidemage.ui.workspace.topbar import DARK_LOGO_PATH, DECK_MAX_WIDTHS, DENSITIES, LOGO_PATH
 from slidemage.ui.workspace.actions import VIEW_AND_BUILD
 from slidemage.ui.workspace.menus import (
@@ -99,7 +99,7 @@ def test_deck_switcher_groups_the_active_decks_and_lists_the_archived_ones_only_
 
 def test_window_opens_the_first_active_deck_then_the_one_left_open(window, monkeypatch):
     assert window.state.deck is WORK                                # first active deck
-    assert window.slide_list.deck is WORK and window.stack.currentWidget() is window.centre
+    assert window.slide_list.deck is WORK and window.centre.active_page == ""
     assert "Click" in window.centre.preview._page.message           # the stack starts on the hint
     window.topbar._on_deck_picked(deck_key(MANUAL))
     assert app_settings.get(EXAMPLE_PROJECT, window_module.LAST_DECK_KEY) == "slidemage-manual"
@@ -151,7 +151,7 @@ def test_picking_a_deck_updates_the_state_the_label_and_the_page_and_focuses_its
     assert window.state.deck is TEST
     assert window.topbar._deck_button.text() == "test-all"
     assert "test deck" in window.centre.preview._page.message       # it has no slide list
-    assert window.stack.currentWidget() is window.centre
+    assert window.centre.active_page == ""
 
 
 def test_a_project_without_decks_shows_a_placeholder_and_offers_the_manual_where_it_can_be_added(qapp, monkeypatch):
@@ -190,7 +190,6 @@ def test_top_bar_densities_fit_the_available_width_and_grow_back(topbar, window,
         assert bar.minimumSizeHint().width() <= width
         short = density != "full"
         assert bar._view_as.isHidden() == short
-        assert bar._images.isHidden()            # only while the Images page is open
         assert bar._save.text() == ("●" if density == "tiny" else "Saved")
         assert bar._compile.text() == ("Compile" if short else "Compile deck PDF · Instructor")
         assert bar._deck_button.text() == MANUAL.name or (density == "tiny" and bar._deck_button.text().endswith("…"))
@@ -223,9 +222,9 @@ def test_narrow_top_bar_keeps_hidden_text_and_images_reachable(topbar, window, q
     images = menu_actions(filled_menu(window, "Project"))["images"]     # Images is in the menu bar at every width
     assert images.isEnabled() and images.text() == "Image descriptions"
     images.trigger()
-    assert window.stack.currentWidget() is window.images_page and not bar._images.isHidden()
-    bar._images.click()
-    assert window.stack.currentWidget() is window.centre and bar._images.isHidden()
+    assert window.centre.active_page == "images"
+    images.trigger()                                                    # the command again closes its tab
+    assert window.centre.active_page == "" and window.centre.tabs.page_tab("images") is None
     bar.resize(2000, bar.height())
     qapp.processEvents()
     assert bar._density == "full"
@@ -382,34 +381,62 @@ def test_centre_stack_size_hints_follow_the_shown_page(window, monkeypatch, qapp
     assert window.centre.minimumSizeHint().width() <= 400
     assert window.images_page.minimumSizeHint().width() <= 700
     assert window.images_page.minimumSizeHint().width() > window.centre.minimumSizeHint().width()
-    for page in (window.centre, window.images_page, window.centre):
-        window.stack.setCurrentWidget(page)
-        qapp.processEvents()
-        assert window.stack.minimumSizeHint() == page.minimumSizeHint()
-        assert window.stack.sizeHint() == page.sizeHint()
+    centre_alone = window.centre.minimumSizeHint().width()
+    window._toggle_images()
+    qapp.processEvents()
+    assert window.centre.minimumSizeHint().width() >= window.images_page.minimumSizeHint().width()
+    window._toggle_images()
+    qapp.processEvents()
+    assert window.centre.minimumSizeHint().width() == centre_alone
 
 
-def test_images_button_toggles_the_images_page(window, monkeypatch):
+def test_images_is_a_tab_with_an_x_and_takes_the_columns_room(window, qapp, monkeypatch):
+    """docs/plans/page-tabs.md: the Images page is a tab of the centre; its x closes it, and while it is shown the
+    slide list and the side panels make room for it."""
     monkeypatch.setattr(window.images_page, "ensure_loaded", lambda: None)
     window.state.set_mode("source")
     window.show()
-    bar = window.topbar
+    centre = window.centre
     assert window.slide_list.isVisible() and window.side_panels.isVisible()
-    assert bar._images.isHidden()            # Images is a command (⋮ → Project, ⌘K); the button only closes it
     window.commands.run("images", window)
-    assert window.stack.currentWidget() is window.images_page and bar._images.text() == "Close images"
-    assert bar._images.property("kind") == "primary" and not bar._images.isHidden()
-    assert not window.slide_list.isVisible() and not window.side_panels.isVisible()
-    bar._images.click()
-    assert window.stack.currentWidget() is window.centre and bar._images.isHidden()
-    assert window.slide_list.isVisible() and window.side_panels.isVisible()
+    tab = centre.tabs.page_tab("images")
+    assert centre.active_page == "images" and centre.tabs.active is tab
+    assert centre._pages.currentWidget().isAncestorOf(window.images_page) and window.images_page.isVisible()
+    assert centre.tab_strip.isVisible() and not window.slide_list.isVisible() and not window.side_panels.isVisible()
+    button = next(b for b in centre.tab_strip.tab_buttons() if b.tab is tab)
+    assert button.label.full_text() == "Image descriptions" and button.close_button.isVisibleTo(button)
+    button.close_button.click()
+    assert centre.active_page == "" and centre.tabs.page_tab("images") is None
+    assert window.slide_list.isVisible() and window.side_panels.isVisible() and window.state.mode == "source"
     window._toggle_images()
-    window.images_page.closed.emit()
-    assert window.stack.currentWidget() is window.centre
-    assert window.slide_list.isVisible() and window.side_panels.isVisible()
+    centre.tabs.activate(centre.tabs.slide_tab)          # another tab: the page tab stays open, the columns come back
+    assert centre.active_page == "" and centre.tabs.page_tab("images") is not None
+    assert window.slide_list.isVisible() and centre._pages.currentWidget() is not window.images_page
+    window._toggle_images()                               # shows the open tab, no second one
+    assert centre.active_page == "images" and [t.page for t in centre.tabs.tabs if t.page] == ["images"]
+    window.topbar._modes.changed.emit("preview")          # a mode clicked on a page tab shows the slides in it
+    assert centre.active_page == "" and centre.tabs.active is centre.tabs.slide_tab and window.state.mode == "preview"
+
+
+def test_the_library_is_a_tab_too_and_esc_closes_it(window, qapp, monkeypatch):
+    monkeypatch.setattr(window.library_page, "ensure_loaded", lambda: None)
+    window.show()
+    window._toggle_library()
+    assert window.centre.active_page == "library" and window.topbar._library.isChecked()
+    window._toggle_images()                               # one page tab after the other: both stay open
+    assert window.centre.active_page == "images" and not window.topbar._library.isChecked()
+    window.show_library()
+    assert window.centre.active_page == "library"
+    QTest.keyClick(window, Qt.Key.Key_Escape)
+    assert window.centre.tabs.page_tab("library") is None and window.centre.active_page == "images"
+
+
+def test_page_tabs_are_not_remembered(window, monkeypatch):
+    monkeypatch.setattr(window.images_page, "ensure_loaded", lambda: None)
     window._toggle_images()
-    bar._modes.changed.emit(window.state.mode)  # clicking the mode that is already set also leaves Images
-    assert window.stack.currentWidget() is window.centre
+    window.centre.save_tabs()
+    saved = app_settings.get(window.project, centre_module.CENTRE_TABS_SETTING)
+    assert saved["active"] is None and all(entry["kind"] != "page" for entry in saved["tabs"])
 
 
 def test_a_slide_editor_opens_in_the_centre_and_only_edits_that_cannot_be_saved_show_in_the_top_bar(
@@ -420,7 +447,7 @@ def test_a_slide_editor_opens_in_the_centre_and_only_edits_that_cannot_be_saved_
     path.write_text("\\slide{abc-EN-Test}\nBODY\n", encoding="utf-8", newline="")
     window.open_slide_editor(path)
     file = window.centre.source.current
-    assert window.stack.currentWidget() is window.centre and window.state.mode == "source"
+    assert window.centre.active_page == "" and window.state.mode == "source"
     assert file.path == path and window.topbar._save.text() == "Saved"
     window._after_write.setInterval(20)
     file.editor.insertPlainText("x")
@@ -684,7 +711,7 @@ def test_leaving_the_images_page_saves_a_pending_edit_and_opening_a_slide_leaves
     assert flushed == [True]
     window._toggle_images()
     window.open_slide_editor(Path(__file__))          # the Source view replaces the page
-    assert window.stack.currentWidget() is window.centre and flushed == [True, True]
+    assert window.centre.active_page == "" and flushed == [True, True]
 
 
 def test_a_slide_click_on_the_images_page_returns_to_the_centre_and_shows_the_slide(window, monkeypatch):
@@ -698,7 +725,7 @@ def test_a_slide_click_on_the_images_page_returns_to_the_centre_and_shows_the_sl
     monkeypatch.setattr(window.centre.preview, "show_slide", lambda *a: (shown.append(a[0]), real(*a))[1])
     window.state.set_focused_slide(slides[1].name.split("-", 1)[0])           # the press: the centre is hidden
     window.open_slide_editor(slides[1], keep_mode=True)                          # the release
-    assert window.stack.currentWidget() is window.centre and window.state.mode == "preview"
+    assert window.centre.active_page == "" and window.state.mode == "preview"
     assert window.centre._path == slides[1] and window.centre.source.file_for(slides[1]) is None
     assert shown and shown[-1].source_path == slides[1]
     assert window.centre.preview.isVisibleTo(window.centre)
@@ -722,7 +749,7 @@ def test_the_slide_lists_images_entry_lands_on_that_slides_images(window, monkey
     shown = []
     monkeypatch.setattr(window.images_page, "show_slide", shown.append)
     window.open_images_for_slide("1an-EN-Slide-Versions")
-    assert window.stack.currentWidget() is window.images_page and shown == ["1an-EN-Slide-Versions"]
+    assert window.centre.active_page == "images" and shown == ["1an-EN-Slide-Versions"]
 
 
 def test_closing_asks_about_unsaved_image_and_panel_edits_and_stops_the_page_s_job(window, monkeypatch):
@@ -894,7 +921,7 @@ def test_hidden_columns_keep_their_remembered_widths(window):
     window.show()
     window.set_column_widths(left=400, right=520)
     window.splitter.splitterMoved.emit(0, 1)
-    window.stack.setCurrentWidget(window.images_page)
+    window.centre.open_page("images")
     window.splitter.splitterMoved.emit(0, 1)
     assert layout_settings.get(slide_list.WIDTH_SETTING) == 400
     assert layout_settings.get(side_panels.WIDTH_SETTING) == 520

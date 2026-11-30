@@ -12,7 +12,7 @@ from ....fileio import read_text_exact
 from ....slide_similarity import find_clusters
 from ...background import run_in_background
 from ...kit.tokens import SPACE
-from ...kit.widgets import (Button, Card, Field, IconButton, ModalSheet, PlainList, RowButton,
+from ...kit.widgets import (Button, Card, Field, ModalSheet, PlainList, RowButton,
                             Surface, clear_layout, text_label)
 from .blocks import BlockView
 from .shared import resolver_of, scroll_column
@@ -43,9 +43,6 @@ class LibraryPage(Surface):
         rail = self.rail.layout()
         head = QHBoxLayout()
         head.addWidget(text_label("Library", "title"), 1)
-        close = IconButton("close", "Close library (Esc)")
-        close.clicked.connect(self.closed)
-        head.addWidget(close)
         rail.addLayout(head)
         self.rows = {}
         self.topic_rows = {}

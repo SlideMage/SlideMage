@@ -23,7 +23,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Collection, Optional
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
@@ -63,7 +63,6 @@ def review_label(image_count: int) -> str:
 
 class ImagesPage(ImageRunsMixin, Surface):
     title = "Image descriptions"   # what the close prompt calls its unsaved edits
-    closed = Signal()             # the back arrow
 
     def __init__(self, app, state, source) -> None:
         """`app` is the window: it logs, opens a slide in the Source view and holds the Ollama slot; `state` says
@@ -98,7 +97,6 @@ class ImagesPage(ImageRunsMixin, Surface):
         self.nav.find_entered.connect(self.show_slide)
         self.nav.view_changed.connect(self._on_view_changed)
         self.nav.rescan_clicked.connect(self._on_rescan)
-        self.nav.back_clicked.connect(self.closed)
         state.deck_changed.connect(self._on_deck_changed)
         self._show_slide(None)
         self._update_labels()
