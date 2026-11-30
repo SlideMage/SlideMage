@@ -705,7 +705,7 @@ def test_slide_scope_guards_writes_to_other_files(box, root):
     assert "switch_to_deck_mode" in box.error("modify_slide", slide=other, edits=[{"old": "First", "new": "Changed"}])
     assert "switch_to_deck_mode" in box.error("write_file", path="decks/new.tex", content="x")
     assert "switch_to_deck_mode" in box.error("add_slide", slug="New", title="New", add_to_deck=False)
-    assert "switch_to_deck_mode" in box.error("create_slide", title="New", slug="New", body="x", deck="test")
+    assert "switch_to_deck_mode" in box.error("create_slide", slug="New", body="x", deck="test")
     assert not box.of_type(EditProposed)
     assert "Changed" in box.ok("edit_file", path=SLIDE, **edit)
 

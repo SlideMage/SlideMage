@@ -43,7 +43,7 @@ def env(root, monkeypatch):
 
 
 def create(env, **args):
-    return env.box.execute(call("create_slide", **(dict(title="Draft", slug="Draft", body=BODY) | args)))
+    return env.box.execute(call("create_slide", **(dict(slug="Draft", body=BODY) | args)))
 
 
 def new_slides(env):

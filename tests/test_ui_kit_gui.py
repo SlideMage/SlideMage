@@ -199,16 +199,34 @@ def test_flyout_escape_returns_to_the_menu_and_selection_closes_both(submenu):
     assert seen == ["y"] and not flyout.isVisible() and not menu.isVisible()
 
 
-def test_clicking_outside_closes_both_popups(submenu, qapp):
-    menu, _ = submenu
+def test_clicking_outside_closes_both_popups(theme, qapp):
+    """The other window is shown before the menu opens: showing a top-level window closes an open popup (Qt 6.11),
+    which closed the menu before the click in an earlier version of this test. The press goes to the flyout at a
+    point outside both popups, which is how a real platform delivers a click outside while a popup is open (the
+    offscreen plugin hands a click on another window straight to that window, so no popup would ever see it)."""
     outside = QWidget()
     outside.setGeometry(0, 0, 80, 80)
     outside.show()
-    click_row(menu, "sub")
-    flyout = menu._flyout
-    QTest.mouseClick(outside, Qt.MouseButton.LeftButton)
     qapp.processEvents()
-    assert not flyout.isVisible() and not menu.isVisible()
+    menu = PopoverMenu()
+    menu.add_item("a", "A")
+    menu.add_submenu("sub", "Sub", lambda parent: _flyout_of(parent, "sub"))
+    menu.popup_at(QPoint(300, 300))
+    try:
+        click_row(menu, "sub")
+        flyout = menu._flyout
+        assert menu.isVisible() and flyout.isVisible()
+        closed = []
+        flyout.closed.connect(lambda: closed.append("flyout"))
+        menu.closed.connect(lambda: closed.append("menu"))
+        point = flyout.mapFromGlobal(outside.mapToGlobal(outside.rect().center()))
+        assert not flyout.rect().contains(point) and not menu.geometry().contains(outside.mapToGlobal(QPoint(40, 40)))
+        QTest.mouseClick(flyout, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, point)
+        qapp.processEvents()
+        assert closed == ["flyout", "menu"] and not menu.isVisible() and menu._flyout is None
+    finally:
+        menu.close()
+        outside.close()
 
 
 def test_split_button_main_and_caret(theme):

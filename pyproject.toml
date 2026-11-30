@@ -34,7 +34,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-xdist", "ruff", "jsonschema"]
+dev = ["pytest", "pytest-xdist", "pytest-timeout", "ruff", "jsonschema"]
 build = ["pyinstaller"]
 keyring = ["keyring"]
 
@@ -59,7 +59,13 @@ markers = ["infer_languages: the test sees what a project without a languages ke
 [tool.ruff]
 target-version = "py311"
 src = ["src"]
+# Fragments the design handbook shows (they use `host` and `panel` from the surrounding text), not modules.
+extend-exclude = ["docs/design-handbook/snippets"]
 
 [tool.ruff.lint]
 # Fatal errors plus unused imports, redefinitions, and local variables.
 select = ["E9", "F63", "F7", "F82", "F401", "F811", "F841"]
+
+[tool.ruff.lint.per-file-ignores]
+# A pytest fixture imported from another test module is "redefined" by every test that takes it as a parameter.
+"tests/*" = ["F811"]

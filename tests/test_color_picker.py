@@ -5,7 +5,6 @@
 from PySide6.QtCore import QPoint
 from PySide6.QtGui import QColor, QGuiApplication, QImage, QPixmap
 
-from slidemage.ui.workspace import color_picker
 from slidemage.ui.workspace.color_picker import ColorPickerOverlay, color_at, hex_of
 
 
