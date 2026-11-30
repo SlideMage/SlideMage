@@ -34,7 +34,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-xdist", "pytest-timeout", "ruff", "jsonschema"]
+dev = ["pytest", "pytest-xdist", "pytest-timeout", "pytest-rerunfailures", "ruff", "jsonschema"]
 build = ["pyinstaller"]
 keyring = ["keyring"]
 

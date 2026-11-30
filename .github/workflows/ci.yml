@@ -37,8 +37,14 @@ jobs:
           libnss3 libxcomposite1 libxdamage1 libxrandr2 libxtst6 libasound2t64
       - run: pip install -e ".[dev]"
       - run: ruff check .
-      # -n auto: the suite takes over an hour on one core; --timeout fails a hung GUI test instead of the whole job.
-      - run: pytest -q -n auto --timeout=180
+      # In parallel (the suite takes over an hour on one core); --timeout fails a hung GUI test instead of the whole job.
+      # The Windows runners are slow for the GUI tests: 2 workers there and a longer allowance for every wait
+      # (SLIDEMAGE_TEST_TIME_FACTOR, tests/conftest.py). A failed test is run once more (pytest-rerunfailures); -rfER
+      # lists the ones that needed it as RERUN, so a flaky test stays visible, and a real failure fails twice.
+      - name: pytest
+        env:
+          SLIDEMAGE_TEST_TIME_FACTOR: ${{ runner.os == 'Windows' && '3' || '2' }}
+        run: pytest -q -n ${{ runner.os == 'Windows' && '2' || 'auto' }} --timeout=180 --reruns 1 -rfER
 
   latex-linux:
     name: LaTeX (Linux, TeX Live)

@@ -906,7 +906,9 @@ def request_for(view, target, *, all_steps=False):
 def wait_for(done, *, timeout=20):
     """Poll `done` until it holds. 20 s by default: 5 s ran out on a slow Windows CI runner (2026-11-30); a fast
     machine returns as soon as it holds."""
-    deadline = time.monotonic() + timeout
+    from conftest import TIME_FACTOR
+
+    deadline = time.monotonic() + timeout * TIME_FACTOR
     while not done() and time.monotonic() < deadline:
         pause(10)
     assert done()

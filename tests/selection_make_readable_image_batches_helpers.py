@@ -26,7 +26,9 @@ def pump(seconds=0.05):
 
 
 def wait_until(predicate, timeout=5):
-    until = time.monotonic() + timeout
+    from conftest import TIME_FACTOR
+
+    until = time.monotonic() + timeout * TIME_FACTOR
     while time.monotonic() < until:
         QApplication.processEvents()
         if predicate():

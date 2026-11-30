@@ -12,6 +12,11 @@ from pathlib import Path
 
 from slidemage.project import ProjectContext, _ignore_template_build_output
 
+# A time allowance for slow machines: every wait with a limit (wait_until, wait_for and the test files' own wait
+# helpers) multiplies its limit by this. CI sets it (ci.yml); 1 locally. It only lengthens a limit: a wait still
+# returns as soon as its condition holds, so a passing test is not slower. `pause` is a fixed delay, not a limit.
+TIME_FACTOR = max(1.0, float(os.environ.get("SLIDEMAGE_TEST_TIME_FACTOR") or 1))
+
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 _SESSION_DIR = Path(tempfile.mkdtemp(prefix="slidemage-tests-"))
@@ -487,7 +492,7 @@ def wait_until(condition, seconds=5.0):
     """Wait for background work while keeping Qt signals and events moving."""
     from PySide6.QtWidgets import QApplication
 
-    end = time.monotonic() + seconds
+    end = time.monotonic() + seconds * TIME_FACTOR
     while not condition():
         QApplication.processEvents()
         assert time.monotonic() < end, "timed out"
@@ -544,7 +549,7 @@ def sample_pdf(path: Path, pages: int = 3) -> Path:
 
 
 def wait_for(qapp, condition, tries=300):
-    for _ in range(tries):
+    for _ in range(int(tries * TIME_FACTOR)):
         qapp.processEvents()
         if condition():
             return True

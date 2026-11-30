@@ -225,7 +225,9 @@ def api_key_of(request) -> str:
 
 def wait_for_first_piece(thread, texts, seconds=5.0):
     """Until the streaming thread has handed over its first text; fails instead of spinning when it ended without."""
-    end = time.monotonic() + seconds
+    from conftest import TIME_FACTOR
+
+    end = time.monotonic() + seconds * TIME_FACTOR
     while not texts:
         assert thread.is_alive(), "the stream ended before its first piece"
         assert time.monotonic() < end, "no first piece in time"

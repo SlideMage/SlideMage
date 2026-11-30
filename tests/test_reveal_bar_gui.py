@@ -206,7 +206,9 @@ def renders_of_first_slide(calls):
 
 
 def wait_for(condition, seconds=15):
-    deadline = time.monotonic() + seconds
+    from conftest import TIME_FACTOR
+
+    deadline = time.monotonic() + seconds * TIME_FACTOR
     while not condition() and time.monotonic() < deadline:
         QApplication.processEvents()
         time.sleep(0.01)
