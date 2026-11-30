@@ -178,7 +178,7 @@ _REMOVED_RE = re.compile(
 _NAME_RE = re.compile(r"(?<![A-Za-z])(if|the)?(gotham)(?=[A-Z@])([A-Za-z@]*)")
 
 # Files of a SlideMage project the rename applies to.
-PROJECT_GLOBS = ("slides/*.tex", "decks/*.tex", "decks/**/*.tex", "*.tex",
+PROJECT_GLOBS = ("slides/*.tex", "slides/archive/*.tex", "decks/*.tex", "decks/**/*.tex", "*.tex",
                  ".slidemage/*.json", "*.md", ".scripts/*.py", "decks/render/*.py")
 # Session logs keep the names they were written with.
 SKIP_NAMES = frozenset({"SESSION_HANDOFF.md"})
