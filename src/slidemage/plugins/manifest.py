@@ -12,6 +12,7 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from ..tex_needs import NO_NEEDS, Needs, NeedsError, read_manifest_needs
 from ..version import base_version, to_zero_x
 
 MANIFEST_NAME = "plugin.toml"
@@ -24,6 +25,9 @@ RESERVED_IDS = frozenset({
     "migrations_seen.json", "state.json", "catalogue.json",
 })
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
+# Every top-level key of plugin.toml (checked: none may end up inside a table, tex_needs.swallowed_key).
+TOP_KEYS = ("id", "name", "version", "api_version", "requires_slidemage", "summary", "author", "homepage", "license",
+            "needs", "network")
 _COMPARISON = r"(>=|<=|==|<|>)\s*\d+(\.\d+){0,2}"
 REQUIRES_RE = re.compile(rf"^{_COMPARISON}(\s*,\s*{_COMPARISON})*$")
 _COMPARISON_PARTS_RE = re.compile(r"(>=|<=|==|<|>)\s*(\d+(?:\.\d+){0,2})")
@@ -46,6 +50,7 @@ class Manifest:
     license: str
     needs: tuple[str, ...] = field(default_factory=tuple)
     network: tuple[str, ...] = field(default_factory=tuple)
+    tex_needs: Needs = NO_NEEDS         # needs_tex and needs_programs (tex_needs.py)
 
 
 def package_name(plugin_id: str) -> str:
@@ -114,7 +119,8 @@ def read_manifest(folder: Path) -> Manifest:
     """The checked plugin.toml in `folder`. Raises ManifestError."""
     path = Path(folder) / MANIFEST_NAME
     try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
+        data = tomllib.loads(text)
     except FileNotFoundError:
         raise ManifestError(f"no {MANIFEST_NAME} in {folder}") from None
     except (OSError, UnicodeDecodeError) as e:
@@ -122,6 +128,10 @@ def read_manifest(folder: Path) -> Manifest:
     except tomllib.TOMLDecodeError as e:
         raise ManifestError(f"{MANIFEST_NAME} is not valid TOML: {e}") from None
 
+    try:
+        tex_needs = read_manifest_needs(data, TOP_KEYS, text)
+    except NeedsError as e:
+        raise ManifestError(str(e)) from None
     plugin_id = _text(data, "id", 1)
     if not ID_RE.match(plugin_id):
         raise ManifestError("id must be 2 to 32 characters: a lowercase letter, then lowercase letters, digits, -")
@@ -151,4 +161,5 @@ def read_manifest(folder: Path) -> Manifest:
         license=_text(data, "license", 1),
         needs=_lines(data, "needs"),
         network=_lines(data, "network"),
+        tex_needs=tex_needs,
     )

@@ -13,7 +13,7 @@
 ;     uninstaller lives beside it (UninstallFilesDir), not inside: SlideMage's updater replaces the app folder as a
 ;     whole, which would delete an uninstaller kept there.
 ;   * No TeX found: MiKTeX through winget (per user), automatic package installation switched on, then the packages
-;     of packaging/tex-requirements.toml (slidemage-tex.iss). An existing MiKTeX only gets the packages it lacks
+;     of src/slidemage/assets/tex-requirements.toml (slidemage-tex.iss). An existing MiKTeX only gets the packages it lacks
 ;     (miktex packages require); TeX Live is left alone and the missing files are named at the end.
 ;   * No Perl (on PATH, in Git for Windows, or a Strawberry Perl): portable Strawberry Perl, per user, from its
 ;     GitHub release, checked against the SHA-256 below. SlideMage finds it there (src/slidemage/tex_paths.py).

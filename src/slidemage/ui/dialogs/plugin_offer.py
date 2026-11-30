@@ -30,11 +30,12 @@ from PySide6.QtWidgets import QCheckBox, QLabel, QVBoxLayout, QWidget
 
 from ...plugins import catalogue, installer, loader, session, upgrade
 from ...plugins.catalogue import Catalogue, CataloguePlugin, CatalogueError, CatalogueTooNew, Release
-from .. import background
+from .. import background, tex_needs_ui
 from ..kit import kit_qss as q
 from ..kit.tokens import SPACE
 from ..kit.widgets import Button, Card, ModalSheet, Page, Surface, caption, clear_layout, row
-from .settings_plugins import PLUGINS_PAGE, download_and_install, network_line, pick_plugin_file, prepare_file
+from .settings_plugins import (PLUGINS_PAGE, download_and_install, kind_of, network_line, pick_plugin_file,
+                              prepare_file)
 
 log = logging.getLogger(__name__)
 
@@ -91,6 +92,7 @@ class PluginOfferSheet(ModalSheet):
         self._current: tuple[CataloguePlugin, Release] | None = None
         self._total = 0
         self._installed: list[str] = []
+        self._manifests: list = []          # of the plugins installed, for their TeX needs
         self._failed: list[str] = []
         self._busy = False
         self.finished.connect(self._remember)
@@ -220,6 +222,7 @@ class PluginOfferSheet(ModalSheet):
         plugin, _release = self._current
         if error is None:
             self._installed.append(f"{manifest.name} {manifest.version}")
+            self._manifests.append(manifest)
         else:
             if not isinstance(error, installer.InstallError):
                 log.error("plugin job failed", exc_info=error)
@@ -233,6 +236,7 @@ class PluginOfferSheet(ModalSheet):
             lines.append("Installed: " + ", ".join(self._installed) + ". They start after a restart.")
         lines.extend(self._failed)
         self._say("\n".join(lines))
+        self._offer_tex(self._manifests)
         self.install_button.hide()
         self.restart_button.setVisible(bool(self._installed))
         self.close_button.setText("Close")
@@ -253,6 +257,7 @@ class PluginOfferSheet(ModalSheet):
             self._set_busy(False)
             if plan.end(error, self._say_file):
                 self._installed.append(path.name)
+                self._offer_tex([plan.manifest])
                 self.file_button.hide()
                 self.restart_button.show()
                 self.close_button.setText("Close")
@@ -261,6 +266,11 @@ class PluginOfferSheet(ModalSheet):
 
     def _say_file(self, text: str, error: bool) -> None:
         self._say(text)
+
+    def _offer_tex(self, manifests: list) -> None:
+        """One question for the TeX packages that the plugins just installed need and this computer lacks."""
+        items = [(f"the {kind_of(m)} {m.name}", m.tex_needs) for m in manifests if getattr(m, "tex_needs", None)]
+        tex_needs_ui.check_and_offer(self, items, self._say_file)
 
     # -- work on a thread
 
