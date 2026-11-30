@@ -420,7 +420,9 @@ def pausing(project):
 
 def test_selecting_a_b_and_c_in_a_row_counts_only_c(centre, steps_renders, pausing, monkeypatch):
     preview = centre.preview
-    preview._settle.setInterval(300)
+    # Long enough that the three selections fall inside it on a slow CI runner (300 ms ran out between two on the
+    # Windows runners, 2026-11-30); the end still comes well within the 40 s wait below.
+    preview._settle.setInterval(3000)
     monkeypatch.setattr(preview_view, "PROBE_MS", 60_000)
     asked = []
     request_steps = preview._request_steps

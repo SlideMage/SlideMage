@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import shutil
 import sys
+import traceback
 
 from slidemage.project import ProjectContext
 
@@ -35,7 +36,8 @@ def test_deck_source_stays_open_after_include_removal_and_saves_on_close(qapp, m
     assert source.dirty
     assert source.write_now()
     qapp.processEvents()
-    assert not errors, errors
+    # The whole traceback in the message: CI's log cut it off once (2026-11-30, Windows, an editor already deleted).
+    assert not errors, "".join("".join(traceback.format_exception(*error[:3])) for error in errors)
     assert window.centre.source.file_for(deck.path) is source
     assert window.centre.source.current is source
 

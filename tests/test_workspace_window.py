@@ -31,7 +31,7 @@ from slidemage.ui.workspace.menus import (
 )
 from slidemage.ui.workspace.palette import command_entries
 
-from conftest import EXAMPLE_PROJECT, build_window, command_context, filled_menu, menu_actions, qapp as qapp, pause
+from conftest import EXAMPLE_PROJECT, build_window, command_context, filled_menu, menu_actions, qapp as qapp, pause, wait_until
 from slidemage.project import ProjectContext
 
 
@@ -426,7 +426,8 @@ def test_a_slide_editor_opens_in_the_centre_and_only_edits_that_cannot_be_saved_
     file.editor.insertPlainText("x")
     assert window.topbar._save.text() == "Saved" and not window.state.dirty    # an autosave is pending
     assert file.write_now() and redraws == []                     # no rebuild per write while typing
-    pause(200)
+    wait_until(lambda: redraws, seconds=5)                        # 200 ms were too few on a slow CI runner
+    pause(100)
     assert len(redraws) == 1                                      # one, after a pause
     path.write_text("someone else's\n", encoding="utf-8")
     file.editor.insertPlainText("y")
