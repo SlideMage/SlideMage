@@ -57,7 +57,8 @@ from ..ai_models import LocalModelList
 from ..background import run_in_background
 from ..kit.kit_qss import WARNING_LABEL
 from ..kit.theme import ThemeManager
-from ..kit.widgets import Toast
+from ..kit import kit_qss as q
+from ..kit.widgets import CurrentPageStack, Toast
 from ..pages.images import ImagesPage
 
 IMAGES, LIBRARY = "images", "library"     # the page tabs' keys (docs/plans/page-tabs.md)
@@ -222,7 +223,16 @@ class WorkspaceWindow(QMainWindow):
         self.library_page.closed.connect(lambda: self.centre.close_page(LIBRARY))
         self.centre.add_page(LIBRARY, self.library_page, "Library")
         self.centre.page_changed.connect(self._on_page_changed)
-        for column in (self.slide_list, self.stack, self.side_panels):
+        # The left column: the slide list, or the left panel of the page tab on show, in the list's place and width
+        # (user, 2026-11-30), so the tabs above the centre stay about where they are.
+        self.left_column = CurrentPageStack()
+        self.left_column.setObjectName(q.SURFACE)
+        self.left_column.setMinimumWidth(slide_list.MIN_WIDTH)
+        self.left_column.setMaximumWidth(slide_list.MAX_WIDTH)
+        self.left_panels = {"": self.slide_list, IMAGES: self.images_page.nav, LIBRARY: self.library_page.rail}
+        for panel in self.left_panels.values():
+            self.left_column.addWidget(panel)
+        for column in (self.left_column, self.stack, self.side_panels):
             self.splitter.addWidget(column)
         self.splitter.setStretchFactor(1, 1)
         self.splitter.setCollapsible(1, False)
@@ -361,7 +371,7 @@ class WorkspaceWindow(QMainWindow):
         sizes = self.splitter.sizes()
         left = min(max(sizes[0] if left is None else left, slide_list.MIN_WIDTH), slide_list.MAX_WIDTH)
         right = min(max(sizes[2] if right is None else right, side_panels.MIN_WIDTH), side_panels.MAX_WIDTH)
-        if self.slide_list.isHidden():
+        if self.left_column.isHidden():
             left = 0
         if self.side_panels.isHidden():
             right = 0
@@ -371,7 +381,7 @@ class WorkspaceWindow(QMainWindow):
         self._set_column_hidden(side, not getattr(self, side + "_column_hidden"))
 
     def _set_column_hidden(self, side: str, hidden: bool) -> None:
-        column, index, settings = (self.slide_list, 0, slide_list) if side == "left" else (
+        column, index, settings = (self.left_column, 0, slide_list) if side == "left" else (
             self.side_panels, 2, side_panels)
         width = self.splitter.sizes()[index]
         if hidden and not column.isHidden() and width > 0:
@@ -382,10 +392,12 @@ class WorkspaceWindow(QMainWindow):
         self._apply_column_visibility()
 
     def _apply_column_visibility(self) -> None:
-        # Pages temporarily use both columns' room without changing the user's preferences.
-        is_workspace = not self.centre.active_page
-        self.slide_list.setVisible(is_workspace and not self.left_column_hidden)
-        self.side_panels.setVisible(is_workspace and not self.right_column_hidden)
+        # A page tab shows its own panel in the left column and takes the right column's room, without changing the
+        # user's preferences.
+        page = self.centre.active_page
+        self.left_column.setCurrentWidget(self.left_panels.get(page, self.slide_list))
+        self.left_column.setVisible(not self.left_column_hidden)
+        self.side_panels.setVisible(not page and not self.right_column_hidden)
         if self._columns_sized:
             self.set_column_widths(left=slide_list.remembered_width(), right=side_panels.remembered_width(self.project))
         self.topbar.refresh_column_toggles()
@@ -424,7 +436,7 @@ class WorkspaceWindow(QMainWindow):
         # The Images page hides the columns: not the user's choice.
         sizes = self.splitter.sizes()
         collapsed = []
-        for side, index, column, settings in (("left", 0, self.slide_list, slide_list),
+        for side, index, column, settings in (("left", 0, self.left_column, slide_list),
                                               ("right", 2, self.side_panels, side_panels)):
             if column.isVisible():
                 if sizes[index] == 0:

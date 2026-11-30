@@ -1044,10 +1044,10 @@ class CentreColumn(QFrame):
     # -- page tabs (docs/plans/page-tabs.md)
 
     def add_page(self, key: str, widget: QWidget, label: str) -> None:
-        """A page a page tab can show (the window's Images page and Library), kept in the views' stack. The pages were
-        made to stand on the window's page color, so inside the card they keep it (a plain QFrame takes it from the
-        app-wide rule), with an inset of their own."""
-        frame = QFrame()
+        """A page a page tab can show (the window's Images page and Library), kept in the views' stack. Its left panel is
+        in the window's left column (docs/plans/page-tabs.md); the rest sits on the card as the slide views do."""
+        frame = Surface()
+        frame.setObjectName(q.SURFACE)
         inset = QVBoxLayout(frame)
         inset.setContentsMargins(SPACE.md, SPACE.md, SPACE.md, SPACE.md)
         inset.addWidget(widget)

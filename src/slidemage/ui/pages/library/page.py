@@ -11,6 +11,7 @@ from .... import deck_editor, library_data, slide_usage, topic_blocks
 from ....fileio import read_text_exact
 from ....slide_similarity import find_clusters
 from ...background import run_in_background
+from ...kit import kit_qss as q
 from ...kit.tokens import SPACE
 from ...kit.widgets import (Button, Card, Field, ModalSheet, PlainList, RowButton,
                             Surface, clear_layout, text_label)
@@ -39,7 +40,10 @@ class LibraryPage(Surface):
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(SPACE.xl)
         self.rail = Card()
-        self.rail.setFixedWidth(260)
+        # The window shows it in the left column, where the slide list is, and as flat as the list (docs/plans/page-tabs.md).
+        self.rail.setObjectName(q.SURFACE)
+        self.rail.layout().setContentsMargins(0, 0, SPACE.sm, 0)
+        self.rail.setMinimumWidth(220)      # the slide list's (slide_list.MIN_WIDTH)
         rail = self.rail.layout()
         head = QHBoxLayout()
         head.addWidget(text_label("Library", "title"), 1)
@@ -69,6 +73,7 @@ class LibraryPage(Surface):
         outer.addWidget(self.rail)
 
         self.views = QStackedWidget()
+        self.views.setObjectName(q.SURFACE)      # on the centre's card, like the slide views
         self.similar_view = SimilarView(app)
         self.similar_view.changed.connect(self.ensure_loaded)
         self.slides_view = SlidesView(app)

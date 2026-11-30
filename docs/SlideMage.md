@@ -313,7 +313,8 @@ this repository public -- then no token is needed.
 
 Since 6.0 a full-width page (`ui/pages/images.py`; opened by *Image descriptions* in the menu, `Ctrl+K`, or a slide
 row's *Images* entry). Since 2026-11-30 it is a tab of the centre column, as the Library is (`docs/plans/page-tabs.md`):
-its tab's x closes it, and while it is shown the slide list and the side panels make room for it. Before 6.0 it was the
+its tab's x closes it, and while it is shown its list of slides takes the slide list's place in the left column and
+the side panels make room for it. Before 6.0 it was the
 third permanent tab (added 2026-08-14, labelled "Image descriptions" until 2026-08-15). It is where every image in the
 project gets described for screen-reader users. The design, the decisions and the
 measured findings are in `ALT_TEXT_NOTES.md` (not part of this copy); the

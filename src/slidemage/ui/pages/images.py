@@ -165,6 +165,7 @@ class ImagesPage(ImageRunsMixin, Surface):
 
     def _build_slide_column(self) -> Card:
         card = Card()
+        card.setObjectName(q.SURFACE)       # on the centre's card, like the slide views (docs/plans/page-tabs.md)
         layout = card.layout()
         layout.setSpacing(SPACE.lg)
         head = QHBoxLayout()

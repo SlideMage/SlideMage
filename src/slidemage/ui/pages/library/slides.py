@@ -16,6 +16,7 @@ from .... import (alt_blocks, deck_context, deck_editor, deck_scan, library_data
 from ....slide_similarity import user_slides
 from ...background import run_in_background
 from ...kit.flow import FlowLayout
+from ...kit import kit_qss as q
 from ...kit.tokens import RADIUS_LG
 from ...kit.widgets import (Button, Card, Chip, Field, ModalSheet, Surface, ToggleChip,
                             RowButton, caption, clear_layout, enable_clear_button, text_label)
@@ -204,6 +205,8 @@ class SlidesView(Surface):
         self.status = caption("Loading slides…")
         column.addWidget(self.status)
         self.grid = QListView()
+        self.grid.setObjectName(q.SURFACE)          # on the centre's card, as the Library is a tab (page-tabs.md)
+        self.grid.viewport().setObjectName(q.SURFACE)
         self.grid.setViewMode(QListView.ViewMode.IconMode)
         self.grid.setResizeMode(QListView.ResizeMode.Adjust)
         self.grid.setMovement(QListView.Movement.Static)

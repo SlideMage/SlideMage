@@ -380,7 +380,6 @@ def test_centre_stack_size_hints_follow_the_shown_page(window, monkeypatch, qapp
     qapp.processEvents()
     assert window.centre.minimumSizeHint().width() <= 400
     assert window.images_page.minimumSizeHint().width() <= 700
-    assert window.images_page.minimumSizeHint().width() > window.centre.minimumSizeHint().width()
     centre_alone = window.centre.minimumSizeHint().width()
     window._toggle_images()
     qapp.processEvents()
@@ -403,6 +402,7 @@ def test_images_is_a_tab_with_an_x_and_takes_the_columns_room(window, qapp, monk
     assert centre.active_page == "images" and centre.tabs.active is tab
     assert centre._pages.currentWidget().isAncestorOf(window.images_page) and window.images_page.isVisible()
     assert centre.tab_strip.isVisible() and not window.slide_list.isVisible() and not window.side_panels.isVisible()
+    assert window.left_column.currentWidget() is window.images_page.nav and window.images_page.nav.isVisible()
     button = next(b for b in centre.tab_strip.tab_buttons() if b.tab is tab)
     assert button.label.full_text() == "Image descriptions" and button.close_button.isVisibleTo(button)
     button.close_button.click()
@@ -423,6 +423,7 @@ def test_the_library_is_a_tab_too_and_esc_closes_it(window, qapp, monkeypatch):
     window.show()
     window._toggle_library()
     assert window.centre.active_page == "library" and window.topbar._library.isChecked()
+    assert window.left_column.currentWidget() is window.library_page.rail and window.library_page.rail.isVisible()
     window._toggle_images()                               # one page tab after the other: both stay open
     assert window.centre.active_page == "images" and not window.topbar._library.isChecked()
     window.show_library()
@@ -951,7 +952,7 @@ def test_column_toggles_update_visibility_labels_and_buttons(window, qapp, tmp_p
     if trigger == "shortcut":
         window.centre.source.current.editor.setFocus()
     qapp.processEvents()
-    column = window.slide_list if side == "left" else window.side_panels
+    column = window.left_column if side == "left" else window.side_panels
     button = getattr(window.topbar, f"_{side}_column")
     command = window.commands[f"column:{side}"]
     assert command.group == VIEW_AND_BUILD and command.shortcut == shortcut
@@ -989,12 +990,12 @@ def test_column_choices_survive_a_new_window_with_their_widths(window, qapp, mon
             window.commands.run(f"column:{side}", window)
     assert window.close()
     second = build_window(monkeypatch)
-    assert second.slide_list.isHidden() == left_hidden
+    assert second.left_column.isHidden() == left_hidden
     assert second.side_panels.isHidden() == right_hidden
     second.resize(2400, 800)
     second.show()
     qapp.processEvents()
-    for side, column, width, hidden in (("left", second.slide_list, 400, left_hidden),
+    for side, column, width, hidden in (("left", second.left_column, 400, left_hidden),
                                         ("right", second.side_panels, 520, right_hidden)):
         button = getattr(second.topbar, f"_{side}_column")
         assert column.isHidden() == hidden and button.isChecked() == (not hidden)
@@ -1019,7 +1020,7 @@ def test_dragging_a_column_closed_remembers_hidden_state_and_restores_its_width(
     QTest.mouseMove(grip, end)
     QTest.mouseRelease(grip, Qt.MouseButton.LeftButton, pos=end)
     qapp.processEvents()
-    column = window.slide_list if side == "left" else window.side_panels
+    column = window.left_column if side == "left" else window.side_panels
     button = getattr(window.topbar, f"_{side}_column")
     assert column.isHidden() and not button.isChecked()
     assert window.splitter.sizes()[0 if side == "left" else 2] == 0
@@ -1044,13 +1045,17 @@ def test_images_temporarily_hides_columns_and_restores_the_users_choices(window,
     before = layout_settings.store_path().read_text()
     window._toggle_images()
     qapp.processEvents()
+    # The Images tab's panel takes the slide list's place, under the user's choice for the left column; the right
+    # column makes room.
     assert window.slide_list.isHidden() and window.side_panels.isHidden()
+    assert window.left_column.isHidden() == left_hidden
+    assert left_hidden or window.left_column.currentWidget() is window.images_page.nav
     window.splitter.splitterMoved.emit(0, 1)
     assert layout_settings.store_path().read_text() == before
     window._toggle_images()
     qapp.processEvents()
     assert layout_settings.store_path().read_text() == before
-    for side, column, width, hidden in (("left", window.slide_list, 400, left_hidden),
+    for side, column, width, hidden in (("left", window.left_column, 400, left_hidden),
                                         ("right", window.side_panels, 520, right_hidden)):
         assert column.isHidden() == hidden
         assert getattr(window.topbar, f"_{side}_column").isChecked() == (not hidden)
@@ -1065,7 +1070,7 @@ def test_column_choices_can_change_while_images_is_open(window, qapp, monkeypatc
     window._toggle_images()
     window.commands.run("column:left", window)
     window.commands.run("column:right", window)
-    assert window.slide_list.isHidden() and window.side_panels.isHidden()
+    assert window.left_column.isVisible() and window.images_page.nav.isVisible() and window.side_panels.isHidden()
     window._toggle_images()
     qapp.processEvents()
     assert window.slide_list.isVisible() and window.side_panels.isHidden()
@@ -1225,7 +1230,7 @@ def test_workspace_layout_fits_the_window(qapp, monkeypatch, width, height):
     for control in bar.findChildren(QWidget):
         if control.isVisible():
             assert bar.rect().contains(QRect(control.mapTo(bar, QPoint()), control.size()))
-    for column in (window.slide_list, window.stack, window.side_panels):
+    for column in (window.left_column, window.stack, window.side_panels):
         assert column.isVisible()
         minimum = column.minimumSizeHint().expandedTo(column.minimumSize()).width()
         assert minimum <= column.width() <= column.maximumWidth()

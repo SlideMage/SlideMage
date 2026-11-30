@@ -63,7 +63,10 @@ class SlideNav(Card):
         self.shown: list[image_review.SlideView] = []
         self._counts: list[int] = [0] * len(image_review.FILTERS)
         self.languages: tuple[str, ...] = ("de",)     # where Missing a translation looks (the page sets them)
-        self.setFixedWidth(340)
+        # The window shows it in the left column, where the slide list is, and as flat as the list (docs/plans/page-tabs.md).
+        self.setObjectName(q.SURFACE)
+        self.layout().setContentsMargins(0, 0, SPACE.sm, 0)
+        self.setMinimumWidth(220)           # the slide list's (slide_list.MIN_WIDTH): the column is dragged as narrow
         layout = self.layout()
         layout.setSpacing(SPACE.lg)
 
@@ -106,6 +109,9 @@ class SlideNav(Card):
 
         self.slide_list = QListWidget()
         self.slide_list.setObjectName(q.IMAGE_LIST)
+        # As wide as the slide list's column: long titles are cut with "...", never scrolled sideways.
+        self.slide_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.slide_list.setTextElideMode(Qt.TextElideMode.ElideRight)
         self.slide_list.currentRowChanged.connect(self._on_row)
         layout.addWidget(self.slide_list, 1)
         self._icons: dict[str, QIcon] = {}
