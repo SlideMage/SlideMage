@@ -31,7 +31,7 @@ from PySide6.QtWidgets import QHBoxLayout, QScrollArea, QSizePolicy
 from ... import open_path
 from ..kit.tokens import SPACE
 from ..kit import kit_qss as q
-from ..kit.widgets import ClickFrame, ElidedLabel, IconButton, PopoverMenu, Surface, caption
+from ..kit.widgets import ClickFrame, ElidedLabel, IconButton, PopoverMenu, Surface
 from .state import DeckWork
 
 DECK, FILE, PAGE = "deck", "file", "page"
@@ -41,7 +41,6 @@ FOLLOW = "follow"       # a tab's context (docs/plans/tab-contexts.md): "whateve
 TAB_HEIGHT = 34
 TAB_MIN_WIDTH = 96      # narrower than their text they elide; with less room than this they scroll
 TAB_MAX_WIDTH = 260
-LEAD_TEXT = "Open tabs:"
 
 
 @dataclass(eq=False)
@@ -449,12 +448,6 @@ class TabStrip(Surface):
         self._row.setSpacing(SPACE.s_2xs)
         self._row.addStretch(1)
         self._scroll.setWidget(inner)
-        # The room of the slide list while a page tab has it out of the way (set_lead): the tabs stay where they were.
-        self._lead = caption(LEAD_TEXT)
-        self._lead.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        self._lead.setContentsMargins(0, 0, SPACE.md, 0)
-        self._lead.hide()
-        outer.addWidget(self._lead)
         outer.addWidget(self._left)
         outer.addWidget(self._scroll, 1)
         outer.addWidget(self._right)
@@ -467,15 +460,6 @@ class TabStrip(Surface):
         self._scroll.horizontalScrollBar().valueChanged.connect(lambda _value: self._arrows())
         self._scroll.horizontalScrollBar().rangeChanged.connect(lambda _low, _high: self._arrows())
         self._arrows()
-
-    def set_lead(self, width: int) -> None:
-        """Reserve `width` pixels before the tabs, labelled "Open tabs:" (0: none). A page tab moves the slide list out
-        of the way and the centre grows to the left; the window reserves the list's room here, so the tabs do not jump
-        (user, 2026-11-30)."""
-        width = max(0, width - self.layout().spacing())
-        self._lead.setVisible(width > 0)
-        if width > 0:
-            self._lead.setFixedWidth(width)
 
     def tab_buttons(self) -> list[_TabButton]:
         """The tabs' widgets in strip order (tests, and the centre's labels)."""

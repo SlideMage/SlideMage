@@ -418,34 +418,6 @@ def test_images_is_a_tab_with_an_x_and_takes_the_columns_room(window, qapp, monk
     assert centre.active_page == "" and centre.tabs.active is centre.tabs.slide_tab and window.state.mode == "preview"
 
 
-def test_the_tabs_keep_their_place_when_a_page_tab_moves_the_slide_list_away(window, qapp, monkeypatch):
-    """User, 2026-11-30: the tabs jumped to the left when the slide list made room; its room is kept in the strip."""
-    monkeypatch.setattr(window.images_page, "ensure_loaded", lambda: None)
-    window.resize(1600, 900)
-    window.show()
-    window.centre.open_page("images")
-    window.centre.leave_page()
-    qapp.processEvents()
-    strip = window.centre.tab_strip
-
-    def tab_x() -> list[int]:
-        qapp.processEvents()
-        return [b.mapTo(window, b.rect().topLeft()).x() for b in strip.tab_buttons()]
-
-    before = tab_x()
-    assert window.slide_list.isVisible() and strip._lead.isHidden()
-    window.centre.open_page("images")
-    after = tab_x()
-    assert not window.slide_list.isVisible() and strip._lead.isVisible() and strip._lead.text() == "Open tabs:"
-    assert all(abs(a - b) <= 2 for a, b in zip(before, after)), (before, after)
-    window.centre.leave_page()
-    assert strip._lead.isHidden() and tab_x() == before
-    window.commands.run("column:left", window)            # a hidden slide list: nothing moves, nothing is kept
-    window.centre.open_page("images")
-    qapp.processEvents()
-    assert strip._lead.isHidden()
-
-
 def test_the_library_is_a_tab_too_and_esc_closes_it(window, qapp, monkeypatch):
     monkeypatch.setattr(window.library_page, "ensure_loaded", lambda: None)
     window.show()
