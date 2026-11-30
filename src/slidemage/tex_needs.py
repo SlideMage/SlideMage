@@ -363,6 +363,17 @@ def manager_for(needs: Needs) -> Manager:
                    note="Install these packages with your TeX distribution's package manager.")
 
 
+# What MiKTeX (curl) and tlmgr print when a download server does not answer or cannot be reached.
+_DOWNLOAD_FAILED_RE = re.compile(
+    r"Timeout was reached|code=\"(?:6|7|28|35|56)\"|Could not resolve host|Couldn't connect to server|"
+    r"connection timed out|could not download|unable to download|Operation timed out", re.IGNORECASE)
+
+
+def download_failed(output: str) -> bool:
+    """Whether a failed install's output says the download server did not answer (worth trying again)."""
+    return bool(_DOWNLOAD_FAILED_RE.search(output))
+
+
 def install(manager: Manager, on_line: Callable[[str], None] | None = None,
             cancelled: Callable[[], bool] | None = None, timeout: float = 3600) -> tuple[bool, str]:
     """Run manager.argv; (succeeded, its last lines). `on_line` gets each line of output as it comes; `cancelled`

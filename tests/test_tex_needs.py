@@ -294,6 +294,17 @@ def test_install_runs_the_package_manager_and_forgets_the_cache(monkeypatch, tmp
     assert tex_needs._found_files == {}
 
 
+@pytest.mark.parametrize("output, failed", [
+    ('FATAL miktex - Timeout was reached\nFATAL miktex - Info: code="28", url="https://mirror.x/chemfig.tar.lzma"', True),
+    ("miktex: Could not resolve host: mirror.example.org", True),
+    ("tlmgr: could not download https://mirror.ctan.org/...", True),
+    ("miktex: package chemfig: unknown package", False),
+    ("", False),
+])
+def test_download_failures_are_told_apart(output, failed):
+    assert tex_needs.download_failed(output) is failed
+
+
 def test_install_refuses_a_name_that_is_not_a_package(tmp_path):
     ok, why = tex_needs.install(Manager("tlmgr", argv=(sys.executable, "-c", "print(1)")))
     assert not ok and "not allowed" in why

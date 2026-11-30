@@ -181,6 +181,11 @@ def run_install(parent: QWidget | None, manager: Manager, say: Callable[[str, bo
                 say("The TeX packages are installed.", False)
             elif cancel.is_set():
                 say("The install was cancelled; what was installed so far stays.", False)
+            elif tex_needs.download_failed(output):
+                if ask_retry(parent, manager):
+                    run_install(parent, manager, say, then)
+                    return
+                say("The TeX packages could not be installed: the download server did not answer.", True)
             else:
                 last = output.strip().splitlines()[-1] if output.strip() else "no output"
                 say(f"The TeX packages could not be installed ({last}). The log has the package manager's output.",
@@ -189,6 +194,31 @@ def run_install(parent: QWidget | None, manager: Manager, say: Callable[[str, bo
             then()
 
     BusySheet.run(parent, "Installing TeX packages", work, done, cancel=cancel)
+
+
+RETRY_HINTS = {
+    "miktex": "MiKTeX picks a download server by itself, so trying again often works. If one keeps failing, choose "
+              "a server in MiKTeX Console: Settings → Package installation.",
+    "tlmgr": "If it keeps failing, choose another server: tlmgr option repository https://mirror.ctan.org/systems/"
+             "texlive/tlnet",
+}
+
+
+def ask_retry(parent: QWidget | None, manager: Manager) -> bool:
+    """After a download that timed out or found no server: Try again or Close (2026-11-30: a MiKTeX mirror timed
+    out twice in a row while others worked)."""
+    box = QMessageBox(parent)
+    box.setIcon(QMessageBox.Icon.Warning)
+    box.setWindowTitle("TeX packages not installed")
+    via = "MiKTeX's" if manager.kind == "miktex" else "TeX Live's"
+    box.setText(f"{via} download server did not answer, so the TeX packages were not installed.")
+    box.setInformativeText(RETRY_HINTS.get(manager.kind, "Try again later."))
+    again = box.addButton("Try again", QMessageBox.ButtonRole.AcceptRole)
+    close = box.addButton("Close", QMessageBox.ButtonRole.RejectRole)
+    box.setDefaultButton(again)
+    box.setEscapeButton(close)
+    box.exec()
+    return box.clickedButton() is again
 
 
 def check_and_offer(parent: QWidget | None, items: list[tuple[str, Needs]], say: Callable[[str, bool], None], *,

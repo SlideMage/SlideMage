@@ -5,6 +5,7 @@ confirmation naming the needs, the question and its "Don't ask again"."""
 from __future__ import annotations
 
 import shutil
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -99,6 +100,36 @@ def test_dont_ask_again_holds_for_the_same_packages_only(qapp, monkeypatch):
     other = tex_needs_ui.check([("the plugin X", Needs((TexNeed("a.sty", "a"), TexNeed("b.sty", "b")), ()))])
     with pytest.raises(AssertionError, match="asked"):
         tex_needs_ui.offer(None, other, lambda text, error: None, startup=True)
+
+
+def _fake_manager(tmp_path, output: str, code: int) -> Manager:
+    script = tmp_path / "fake_miktex.py"
+    script.write_text(f"import sys\nprint({output!r})\nsys.exit({code})\n", encoding="utf-8")
+    return Manager("miktex", argv=(sys.executable, str(script), "packages", "chemfig"))
+
+
+def test_a_download_timeout_offers_to_try_again(qapp, tmp_path, monkeypatch):
+    manager = _fake_manager(tmp_path, 'FATAL miktex - Timeout was reached code="28"', 1)
+    answers = [True, False]                 # Try again once, then Close
+    asked = []
+    monkeypatch.setattr(tex_needs_ui, "ask_retry", lambda parent, m: asked.append(m.kind) or answers.pop(0))
+    said = []
+    refreshed = []
+    tex_needs_ui.run_install(None, manager, lambda text, error: said.append((text, error)),
+                             then=lambda: refreshed.append(1))
+    wait_until(lambda: said)
+    assert asked == ["miktex", "miktex"]
+    assert said == [("The TeX packages could not be installed: the download server did not answer.", True)]
+    assert refreshed == [1]                 # once, after the last attempt
+
+
+def test_another_failure_names_the_last_line(qapp, tmp_path, monkeypatch):
+    manager = _fake_manager(tmp_path, "miktex: package chemfig: unknown package", 1)
+    monkeypatch.setattr(tex_needs_ui, "ask_retry", lambda parent, m: pytest.fail("asked to retry"))
+    said = []
+    tex_needs_ui.run_install(None, manager, lambda text, error: said.append((text, error)))
+    wait_until(lambda: said)
+    assert "unknown package" in said[0][0] and said[0][1]
 
 
 def test_nothing_missing_asks_nothing(qapp, monkeypatch, isolated):
