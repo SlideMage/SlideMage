@@ -683,6 +683,9 @@ class BackgroundRenderer:
         if self._replan.is_set() or now - self._planned_at > REPLAN_SECONDS or (
                 not self._plan and self.progress.left and not self.scheduler.pending() and now - self._planned_at > MIN_REPLAN_SECONDS):
             self._replan.clear()
+            # Taken before the scan, which can run for seconds: a move to another slide while it runs (refocus() from
+            # the GUI thread) stays set for the next step instead of being cleared with the one this scan answers.
+            refocused, self._refocus = self._refocus, False
             plan = self.scan()
             with self._plan_lock:
                 self._plan = plan
@@ -691,7 +694,6 @@ class BackgroundRenderer:
             # opened the open deck's units would wait behind the old deck's. A queued job of another deck than the
             # plan's first goes back to the plan (this scan lists it as outstanding again); running ones finish.
             changed, self._open_changed = self._open_changed, False
-            refocused, self._refocus = self._refocus, False
             # An edit of the open deck's own file (its footer, say) made the queued renders of it stale; after a move to
             # another slide, view or language they are in the old order: either way they go back to the plan.
             if changed or refocused:

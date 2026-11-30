@@ -174,6 +174,25 @@ def test_the_sweep_starts_with_the_view_and_slides_on_screen(project, store, ras
     assert background_renders._first(list(VIEWS), None) == list(VIEWS)
 
 
+def test_a_move_during_the_rescan_is_kept_for_the_next_step(project, store, raster, monkeypatch):
+    """2026-11-30 review: the flag was cleared after the scan, so a move made while it ran was lost."""
+    r = make(project, store, raster)
+    manual = deck_named(r, "slidemage-manual")
+    monkeypatch.setattr(r, "_open_deck", lambda: manual)
+    limit_to_instructor(r, manual, monkeypatch)
+    scan = r.scan
+
+    def moved_meanwhile():
+        plan = scan()
+        r.refocus()                     # the user clicked another slide while the decks were read
+        return plan
+
+    monkeypatch.setattr(r, "scan", moved_meanwhile)
+    r.refocus()
+    r.tick()
+    assert r._refocus                   # still to answer at the next step
+
+
 def test_a_move_to_another_slide_reorders_the_queue_once_rendering_may_start(project, store, raster, monkeypatch):
     r = make(project, store, raster)
     manual = deck_named(r, "slidemage-manual")

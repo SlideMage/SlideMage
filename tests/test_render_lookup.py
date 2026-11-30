@@ -77,3 +77,44 @@ def test_a_slide_moves_through_current_previous_reference_and_missing(lookup_req
         assert pdf.read_bytes() == b"%PDF test" and not pdf.is_relative_to(store.root)
     assert not pdf.exists()
     assert render_lookup.select(request, strict=True) == ("missing", None)
+
+
+def test_the_instructor_reference_is_found_through_the_slide_index(lookup_request):
+    """2026-11-30 review: the reference matched the end of every unit, a scan of the whole store under its lock."""
+    store = lookup_request["resolver"].store
+    plan = " ".join(row[-1] for row in store.db.execute("EXPLAIN QUERY PLAN " + render_lookup.SLIDE_RENDERS_SQL,
+                                                         ("aaa-EN-One:instructor:EN",)).fetchall())
+    assert "renders_slide" in plan
+
+
+def test_a_render_s_files_are_written_while_the_store_lock_is_free(lookup_request, monkeypatch):
+    """2026-11-30 review: put() copied the PDF and wrote the pictures holding the lock the GUI thread waits for."""
+    import shutil
+    import threading
+
+    store = lookup_request["resolver"].store
+    free = []
+    copy = shutil.copyfile
+
+    def watched(source, target, *args, **kwargs):
+        got = []
+
+        def try_lock():                 # taken and given back by the same thread (the lock is re-entrant)
+            ok = store.lock.acquire(timeout=1)
+            if ok:
+                store.lock.release()
+            got.append(ok)
+
+        other = threading.Thread(target=try_lock)
+        other.start()
+        other.join()
+        free.append(got[0])
+        return copy(source, target, *args, **kwargs)
+
+    monkeypatch.setattr(render_store.shutil, "copyfile", watched)
+    first = publish(lookup_request)
+    second = publish(lookup_request, rendered_at=2)          # the same key again: the old object is replaced
+    assert free == [True, True] and first == second
+    record = store.find(second)
+    assert record is not None and len(store.pages(record)) == 2
+    assert not list(store.root.glob("trash-*")) and not list((store.root / "tmp").glob("*"))
