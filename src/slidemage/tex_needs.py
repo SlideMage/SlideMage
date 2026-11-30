@@ -256,11 +256,14 @@ def _fold(name: str) -> str:
 
 
 def missing(needs: Needs) -> Needs:
-    """The part of `needs` this computer lacks: files kpsewhich does not find, programs not on PATH."""
-    if not needs:
+    """The part of `needs` this computer lacks: files kpsewhich does not find, programs not on PATH. Optional
+    entries never count as missing (SlideMage's sansmathaccent: Debian has it only in the 1 GB fonts-extra, and
+    beamer works without it), so they never cause a question."""
+    tex = tuple(need for need in needs.tex if not need.optional)
+    if not (tex or needs.programs):
         return NO_NEEDS
-    found = find_files(need.file for need in needs.tex)
-    return Needs(tuple(need for need in needs.tex if need.file not in found),
+    found = find_files(need.file for need in tex)
+    return Needs(tuple(need for need in tex if need.file not in found),
                  tuple(need for need in needs.programs if shutil.which(need.name) is None))
 
 

@@ -185,6 +185,16 @@ def test_missing_asks_kpsewhich_once_and_caches(monkeypatch):
     assert sum(1 for c in calls if "--version" not in c) == 1
 
 
+def test_optional_needs_are_never_missing(monkeypatch):
+    monkeypatch.setattr(tex_needs, "tex_found", lambda: True)
+    monkeypatch.setattr(tex_needs, "command_output", lambda cmd, **_kw: "")      # kpsewhich finds nothing
+    needs = Needs((TexNeed("a.sty", "a"), TexNeed("sansmathaccent.sty", "sansmathaccent", optional=True)), ())
+    assert [n.file for n in tex_needs.missing(needs).tex] == ["a.sty"]
+    assert tex_needs.missing(Needs((TexNeed("s.sty", "s", optional=True),), ())) == tex_needs.NO_NEEDS
+    own_optional = [n.file for n in tex_needs.own_needs().tex if n.optional]
+    assert own_optional and not set(own_optional) & {n.file for n in tex_needs.missing(tex_needs.own_needs()).tex}
+
+
 def test_without_tex_everything_is_missing(monkeypatch):
     monkeypatch.setattr(tex_needs.shutil, "which", lambda name: None)
     needs = Needs((TexNeed("a.sty", "a"),), ())
