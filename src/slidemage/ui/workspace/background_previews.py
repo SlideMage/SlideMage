@@ -524,11 +524,13 @@ class BackgroundPreviews(QObject):
         deck = self.window.state.deck
         if slide_id and deck is not None and not deck.archived and self.store is not None:
             self.store.touch_deck(deck.name, slide=slide_id)
+            self.renderer.refocus()         # the sweep starts at the slide on screen
 
     def _touch(self, **fields) -> None:
         deck = self.window.state.deck
         if deck is not None and not deck.archived and self.store is not None:
             self.store.touch_deck(deck.name, **fields)
+            self.renderer.refocus()         # the view or language on screen comes first
 
     def deck_archived(self, deck) -> None:
         if self.renderer is not None:
