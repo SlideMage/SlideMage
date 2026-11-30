@@ -634,7 +634,7 @@ def test_refresh_tool_publishes_saved_artifact_through_gui_workspace(pane, gui_w
         box.execute(ToolCall('1', 'refresh_preview', {'view': 'instructor'}))))
     worker.start()
     try:
-        wait_for(started.is_set, timeout=1)
+        wait_for(started.is_set, timeout=10)
         if change == 'disk':
             path.write_text('new saved revision')
         elif change == 'buffer':
@@ -903,7 +903,9 @@ def request_for(view, target, *, all_steps=False):
         preview_view.RenderOptions(all_steps=all_steps))
 
 
-def wait_for(done, *, timeout=5):
+def wait_for(done, *, timeout=20):
+    """Poll `done` until it holds. 20 s by default: 5 s ran out on a slow Windows CI runner (2026-11-30); a fast
+    machine returns as soon as it holds."""
     deadline = time.monotonic() + timeout
     while not done() and time.monotonic() < deadline:
         pause(10)

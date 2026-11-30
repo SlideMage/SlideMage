@@ -697,6 +697,11 @@ def test_show_slide_keeps_the_focused_occurrence(env):
 def test_modify_slide_uses_fresh_real_editor_snapshot(env, monkeypatch, dirty):
     from slidemage import ai_review, preview_target, slide_snapshot
     from slidemage.ai.tools import build_toolbox
+    from slidemage.ui.workspace import source_file
+
+    # No autosave: the edit must stay in the buffer for the checks below, and on a slow CI runner the 1.5 s autosave
+    # wrote it first (2026-11-30). Which text the edit starts from does not depend on autosave.
+    monkeypatch.setattr(source_file, "autosave_on", lambda: False)
 
     ws = env.chat.workspace
     file = open_buffer(env, dirty=dirty)
