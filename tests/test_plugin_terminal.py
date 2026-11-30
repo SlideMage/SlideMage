@@ -4,6 +4,7 @@
 without the xterm view, the window requirement of the host, and the external-edit watch."""
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -70,6 +71,8 @@ def test_restart_drops_the_old_programs_late_output(qapp, tmp_path):
     assert b"OLD" not in b"".join(out)
 
 
+@pytest.mark.skipif(sys.platform.startswith("linux") and os.environ.get("QT_QPA_PLATFORM") == "offscreen",
+                    reason="QtWebEngine segfaults without a display on Linux (CI, 2026-11-30, also without Chromium's sandbox); tests/installer opens the real window under Xvfb")
 def test_with_a_view_the_program_starts_when_the_view_has_a_size(service):
     pytest.importorskip("PySide6.QtWebEngineWidgets")
     out, codes = [], []
