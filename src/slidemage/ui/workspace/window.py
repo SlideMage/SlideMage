@@ -384,6 +384,9 @@ class WorkspaceWindow(QMainWindow):
     def _apply_column_visibility(self) -> None:
         # Pages temporarily use both columns' room without changing the user's preferences.
         is_workspace = not self.centre.active_page
+        # The tabs stay in place while a page tab has the slide list out of the way: its room is kept in the strip.
+        keep = not is_workspace and not self.left_column_hidden
+        self.centre.tab_strip.set_lead(slide_list.remembered_width() + self.splitter.handleWidth() if keep else 0)
         self.slide_list.setVisible(is_workspace and not self.left_column_hidden)
         self.side_panels.setVisible(is_workspace and not self.right_column_hidden)
         if self._columns_sized:

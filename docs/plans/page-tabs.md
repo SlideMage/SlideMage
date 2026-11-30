@@ -31,3 +31,6 @@ again swapped back. The tab strip was not visible on those pages.
    the deck's working tab in that mode; opening a slide or file, the chat and the AI hand-over do the same.
 6. **Not remembered**: page tabs are not saved with the project's tabs (`save_tabs`); a project opens with its slide and
    file tabs as before. Older SlideMage versions therefore read the saved tabs unchanged.
+7. **The tabs keep their place** (user, 2026-11-30, after trying it): when a page tab moves the slide list aside, the
+   centre grows to the left and the tabs would jump; the strip keeps the list's room before the tabs, labelled
+   "Open tabs:" (`TabStrip.set_lead`). With the slide list hidden by the user nothing moves, and nothing is kept.
