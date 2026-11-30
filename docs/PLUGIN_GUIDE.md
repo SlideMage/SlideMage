@@ -45,6 +45,31 @@ Target only your own object names in QSS; the kit's internal object names and se
 public API. `host.theme_color("info")` is deprecated: use `host.theme().info` instead. The old call
 continues to work quietly.
 
+## TeX packages and programs your plugin needs
+
+A plugin's Python can import only the standard library, PySide6 and `slidemage.plugin_api`, all inside the app, so
+there are no Python packages to install. What can be missing on a user's computer are TeX packages (a plugin that
+writes TeX code using one) and external programs. Declare them in `plugin.toml` with two optional top-level keys:
+
+```toml
+needs_tex = [{file = "biblatex-chicago.sty", package = "biblatex-chicago"}]
+needs_programs = ["pandoc"]
+```
+
+- `needs_tex`: each entry names one `file` of the TeX package, which kpsewhich finds on every distribution, and its
+  CTAN name `package`. Add `miktex`, `texlive`, `debian` or `fedora` only where that distribution's name differs.
+  List only what SlideMage does not need itself (`src/slidemage/assets/tex-requirements.toml`).
+- `needs_programs`: programs your plugin starts, found on PATH. SlideMage never installs a program; it tells the user
+  which one is missing.
+- SlideMage checks both when the plugin is installed or updated, at every start and in Settings → Extensions, shows
+  them in the install confirmation and on the plugin's catalogue entry, and offers to install missing TeX packages
+  after one confirmation: through MiKTeX, or tlmgr when the user can write to their TeX Live; otherwise it shows the
+  `tlmgr`, `apt` or `dnf` command to run. It checks that a file exists, not its version.
+- Write the keys above any `[table]` header, or inline as shown: TOML puts every key below a header into that table,
+  and a `plugin.toml` with a top-level key inside a table is refused. `needs` stays the free text for people.
+- Package names must be lowercase letters, digits and `. + _ -`; they reach the package manager as arguments, never
+  through a shell.
+
 ## Versioning
 
 **API 1 is what SlideMage 1.0 ships.** `plugin_api.API_VERSION` is 1, and a plugin whose `plugin.toml` says

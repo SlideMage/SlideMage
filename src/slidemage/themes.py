@@ -32,6 +32,7 @@ from .fileio import atomic_write
 from .packages import os as os, shutil as shutil, uuid as uuid, zipfile as zipfile
 from .plugins import installer
 from .plugins.manifest import REQUIRES_RE, VERSION_RE, ManifestError, _text, matches
+from .tex_needs import NO_NEEDS, Needs, NeedsError, read_manifest_needs
 from .version import VERSION_NUMBER
 
 log = logging.getLogger(__name__)
@@ -50,6 +51,7 @@ OPTIONAL_DIRS = ("LICENSES",)       # REUSE-style licence texts
 # TeX finds these on TEXINPUTS; only the template and the layout profile may be one.
 TEX_CODE_SUFFIXES = frozenset({".tex", ".sty", ".cls", ".lua", ".def", ".cfg", ".fd", ".clo", ".ltx", ".dtx", ".ins"})
 BUNDLED_PROFILES = ("fira", "lmsans", "lmroman")
+TOP_KEYS = ("id", "name", "version", "requires_slidemage", "summary", "author", "homepage", "license", "layout")
 
 
 class ThemeError(Exception):
@@ -67,6 +69,7 @@ class ThemeManifest:
     homepage: str
     license: str
     layout: str
+    tex_needs: Needs = NO_NEEDS         # needs_tex (tex_needs.py); a theme has no needs_programs
 
     @property
     def template_file(self) -> str:
@@ -108,6 +111,10 @@ def parse_manifest(text: str) -> ThemeManifest:
     except tomllib.TOMLDecodeError as e:
         raise ThemeError(f"{MANIFEST_NAME} is not valid TOML: {e}") from None
     try:
+        try:
+            tex_needs = read_manifest_needs(data, TOP_KEYS, text, programs=False)
+        except NeedsError as e:
+            raise ManifestError(str(e)) from None
         key = _text(data, "id", 1)
         if not KEY_RE.match(key):
             raise ManifestError("id (the template key) must be 2 to 32 characters: a lowercase letter, then "
@@ -130,7 +137,7 @@ def parse_manifest(text: str) -> ThemeManifest:
         return ThemeManifest(
             id=key, name=_text(data, "name", 1, 40), version=version, requires_slidemage=requires,
             summary=_text(data, "summary", 1, 120), author=_text(data, "author", 1), homepage=homepage,
-            license=_text(data, "license", 1), layout=layout)
+            license=_text(data, "license", 1), layout=layout, tex_needs=tex_needs)
     except ManifestError as e:
         raise ThemeError(f"{MANIFEST_NAME}: {e}") from None
 

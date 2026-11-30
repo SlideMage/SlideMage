@@ -1,0 +1,13 @@
+kind: fixed
+reason: handover task plugin-requirements: installing a plugin should also install what it needs, user 2026-11-27
+
+Plugins, themes and citation formats declare the TeX packages and programs they need with two optional top-level manifest keys, `needs_tex = [{file = "x.sty", package = "x"}]` (optional `miktex`, `texlive`, `debian`, `fedora` names) and `needs_programs = ["pandoc"]` (plugins only). New module `tex_needs.py` reads and checks them (strict file and package-name patterns, so nothing but a package name reaches a package manager, as an argument), finds the files with one cached kpsewhich call, and works out how to install: MiKTeX through `miktex packages require`, TeX Live through `tlmgr install` only when its tree is writable, otherwise the `sudo tlmgr`, `dnf install 'tex(<file>)'` or `apt install` command for the user to run; programs are only named. The manifest readers (plugins/manifest.py, themes.py, citations.py) carry the needs and refuse a manifest whose top-level key ended up inside a `[table]` header's table; themes and citation formats refuse `needs_programs`. The catalogue reads the keys on plugin and citation entries.
+
+SlideMage's own list moved from packaging/tex-requirements.toml to src/slidemage/assets/tex-requirements.toml, so the app has it at run time; its `ctan` key is now `package`, as in a manifest. The installers made from it are unchanged.
+
+ui/tex_needs_ui.py checks SlideMage's own needs and everything installed 7 s after every start (also after a SlideMage update), and a package's needs after each install or update; one question lists what is missing and who needs it, then installs in a busy sheet with Cancel. "Don't ask again for these" holds for exactly that set. Settings → Extensions notes on a row what is missing, with an Install… button; install confirmations and available catalogue rows name the needs. Docs: PLUGIN_GUIDE.md, THEME_PACKAGE.md, CITATION_PACKAGE.md. Tests: tests/test_tex_needs.py, tests/test_tex_needs_gui.py.
+
+NEW: SlideMage now notices TeX packages that it, a plugin, a theme or a citation format needs and this computer lacks, and offers to install them.
+- At start-up, and after installing or updating a plugin, theme or citation format, SlideMage lists the TeX packages that are missing and installs them after one confirmation (MiKTeX, or a TeX Live you can write to); otherwise it shows the command to run.
+- Settings → Extensions shows on each row what is missing, with an Install… button, and the install confirmation names what a package needs.
+- Package authors declare the needs with `needs_tex` (and, for plugins, `needs_programs`) in the manifest.

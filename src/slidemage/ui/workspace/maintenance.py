@@ -58,6 +58,8 @@ STARTUP_UPDATE_CHECK_DELAY_MS = 3000
 # the window is up -- a local comparison, no network.
 BUNDLED_COPIES_CHECK_DELAY_MS = 1500
 RENDER_SWEEP_DELAY_MS = 8000
+# After the update offers and the project checks, so its question does not come first on a fresh computer.
+TEX_NEEDS_CHECK_DELAY_MS = 7000
 # The first-start plugin sheet opens once the window has settled, after the checks that may ask something.
 PLUGIN_OFFER_DELAY_MS = 4000
 OPEN_PLUGINS = "open-plugins"      # the key of the toast action that opens Settings → Extensions at its plugins
@@ -309,6 +311,25 @@ def on_check_for_updates(window) -> None:
         offer_update(window, plan, updater.get_update_mode(), manual=True)
 
     BusySheet.run(window, "Checking for updates…", lambda _report: updater.fetch_releases(), done)
+
+
+def say_to_window(window, text: str, error: bool = False) -> None:
+    """A `say(text, error)` for the window: the log and a notice."""
+    if text:
+        window.log(text)
+        window.toast.show_message(text, error=error, timeout_ms=10000 if error else 6000)
+
+
+def schedule_tex_needs_check(window) -> None:
+    """SlideMage's own TeX needs and those of everything installed, checked at every start (tex_needs_ui.py)."""
+    QTimer.singleShot(TEX_NEEDS_CHECK_DELAY_MS, partial(tex_needs_check, window))
+
+
+@_logged
+def tex_needs_check(window) -> None:
+    from .. import tex_needs_ui
+
+    tex_needs_ui.check_and_offer(window, tex_needs_ui.owners(), partial(say_to_window, window), startup=True)
 
 
 def schedule_bundled_copies_check(window) -> None:
@@ -1017,6 +1038,9 @@ def _install_update(window, install, offer: theme_sources.Offer, noun: str, inst
         if auto:
             window.toast.show_message(f"The {noun} {manifest.name} was updated to {manifest.version}.", timeout_ms=8000)
         installed(manifest.id)
+        from .. import tex_needs_ui
+
+        tex_needs_ui.after_install(window, manifest, partial(say_to_window, window), noun)
 
     run_in_background(partial(install, offer.fetched), done)
 

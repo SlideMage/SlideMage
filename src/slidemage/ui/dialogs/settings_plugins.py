@@ -41,7 +41,7 @@ from functools import partial
 from pathlib import Path
 from typing import NamedTuple, Optional
 
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout,
                                QInputDialog, QLabel, QLineEdit, QMessageBox, QPlainTextEdit,
@@ -54,7 +54,8 @@ from ...plugins.catalogue import (Catalogue, CatalogueCitation, CataloguePlugin,
                                   CitationRelease, Release)
 from ...plugins.loader import LoadedPlugin
 from ...plugins.manifest import Manifest, parse_version
-from .. import background
+from ...tex_needs import Needs, describe
+from .. import background, tex_needs_ui
 from ..kit import kit_qss as q
 from ..kit.tokens import SPACE
 from ..kit.widgets import BusyIndicator, Button, Card, Chip, ModalSheet, Page, Surface, caption, clear_layout, row
@@ -167,6 +168,7 @@ def _confirm_file(parent: QWidget, manifest: Manifest) -> bool:
     text = (f"This plugin is not from the SlideMage plugin list. It runs with your rights.\n\n"
             f"{manifest.name} {manifest.version}\n{manifest.summary}\n\nIt contacts on the network:\n{net}\n\n"
             "Install it only if you trust where it came from.")
+    text = _with_tex(text, manifest.tex_needs)
     return QMessageBox.question(parent, "Install plugin from file", text) == QMessageBox.StandardButton.Yes
 
 
@@ -210,6 +212,7 @@ def _confirm_package(parent: QWidget, manifest: packages.PackageManifest, kind: 
     text = (f"Install the {kind.name} {manifest.name} {manifest.version}{origin}?\n{manifest.summary}\n\n"
             f"{key_label}: {manifest.id}\nAuthor: {manifest.author}\nLicence: {manifest.license}{replaces}\n\n"
             f"{updates}{explanation}")
+    text = _with_tex(text, getattr(manifest, "tex_needs", None))
     return QMessageBox.question(parent, title, text) == QMessageBox.StandardButton.Yes
 
 
@@ -335,6 +338,26 @@ def _pick_file(parent: QWidget, title: str, files: str) -> Path | None:
     return Path(path) if path else None
 
 
+def kind_of(manifest) -> str:
+    """"plugin", "theme" or "citation format": what `manifest` belongs to, for the TeX needs question."""
+    if isinstance(manifest, themes.ThemeManifest):
+        return "theme"
+    if isinstance(manifest, citations.CitationManifest):
+        return "citation format"
+    return "plugin"
+
+
+def tex_line(needs: Needs) -> str:
+    """"Needs TeX packages a, b; ..." for a row or a confirmation, "" when it declares none."""
+    text = describe(needs)
+    return f"Needs {text}; SlideMage offers to install missing TeX packages." if text else ""
+
+
+def _with_tex(text: str, needs: Needs | None) -> str:
+    line = tex_line(needs) if needs else ""
+    return f"{text}\n\n{line}" if line else text
+
+
 def _sentence(text: str) -> str:
     return text[:1].upper() + text[1:]
 
@@ -385,6 +408,28 @@ class _ListRow(Card):
             widget.setSizePolicy(widget.sizePolicy().horizontalPolicy(), QSizePolicy.Policy.Fixed)
         self.layout().addWidget(row(*left, Surface(), *buttons, stretch=len(left)))
 
+    manifest = None                     # the installed package's manifest, for the TeX needs check
+    tex_note: QWidget | None = None
+    tex_label: QLabel | None = None
+    tex_button: Button | None = None
+
+    def set_tex_missing(self, text: str, install: Callable[[], None] | None) -> None:
+        """Say which of the package's TeX needs this computer lacks ("" removes the note); `install` offers them."""
+        if self.tex_note is not None:
+            self.layout().removeWidget(self.tex_note)
+            self.tex_note.deleteLater()
+            self.tex_note = self.tex_label = self.tex_button = None
+        if not text:
+            return
+        self.tex_label = caption(f"Missing on this computer: {text}", "error")
+        parts: list[QWidget] = [self.tex_label, Surface()]
+        if install is not None:
+            self.tex_button = Button("Install…", compact=True)
+            self.tex_button.clicked.connect(install)
+            parts.append(self.tex_button)
+        self.tex_note = row(*parts, stretch=1)
+        self.layout().addWidget(self.tex_note)
+
 
 class InstalledRow(_ListRow):
     """One plugin of the Installed list. The controls are attributes so the tab (and its tests) can reach them."""
@@ -393,6 +438,7 @@ class InstalledRow(_ListRow):
                  update: tuple[CataloguePlugin, Release] | None, withdrawn: bool = False) -> None:
         super().__init__()
         manifest = plugin.manifest if plugin else found.manifest
+        self.manifest = manifest
         source = plugin.source if plugin else found.source
         self.plugin_id = plugin.id if plugin else found.id
         self.enable_check: QCheckBox | None = None
@@ -481,6 +527,8 @@ class AvailableRow(_ListRow):
                             [self.install_button])
         layout.addWidget(caption(plugin.summary))
         layout.addWidget(caption(_facts_line(plugin.needs, plugin.network)))
+        if plugin.tex_needs:
+            layout.addWidget(caption(tex_line(plugin.tex_needs)))
         if release is None:
             self.install_button.setEnabled(False)
             layout.addWidget(caption("No release of this plugin works with this SlideMage."))
@@ -496,6 +544,7 @@ class ThemeRow(_ListRow):
         self.key = theme.key
         layout = self.layout()
         manifest = theme.manifest
+        self.manifest = manifest if not theme.problem else None
         self.source = theme_sources.read_source(theme.key)
         title = QLabel(f"{manifest.name}  {manifest.version}" if manifest else theme.key)
         title.setObjectName(q.ROW_NAME)
@@ -625,6 +674,7 @@ class CitationRow(_ListRow):
         self.key = item.key
         layout = self.layout()
         manifest = item.manifest
+        self.manifest = manifest if not item.problem else None
         self.source = citation_sources.read_source(item.key)
         title = QLabel(f"{manifest.name}  {manifest.version}" if manifest else item.key)
         title.setObjectName(q.ROW_NAME)
@@ -678,6 +728,8 @@ class AvailableCitationRow(_ListRow):
                              *([Chip("Recommended", "info")] if entry.recommended else [])], [self.install_button])
         layout.addWidget(caption(entry.summary))
         layout.addWidget(caption(f"{entry.maintainer}, {entry.license} · A TeX file; it runs no program"))
+        if entry.tex_needs:
+            layout.addWidget(caption(tex_line(entry.tex_needs)))
         if release is None:
             self.install_button.setEnabled(False)
             layout.addWidget(caption("No release of this citation format works with this SlideMage."))
@@ -835,6 +887,7 @@ class PluginsTab(Page):
             self._themes_box.addWidget(caption("No themes are installed. A theme is a slide template packaged on its "
                                                "own (.smtheme)."))
         self.refresh_personal_themes()
+        self.refresh_tex_notes()
 
     def refresh_personal_themes(self) -> None:
         """The templates in the project folder (the ones the deck settings offer from there), marked as personal."""
@@ -1179,6 +1232,7 @@ class PluginsTab(Page):
             installed = getattr(self.app, "theme_installed", None)
             if installed is not None:
                 installed(manifest.id)
+            self.check_tex(manifest)
 
         self._start(partial(theme_sources.install, fetched), done, f"Installing {fetched.manifest.name}…")
 
@@ -1192,6 +1246,7 @@ class PluginsTab(Page):
     def refresh_citations(self) -> None:
         clear_layout(self._citations_box)
         self.citation_rows.clear()
+        self.refresh_tex_notes()
         for item in citations.installed():
             self.citation_rows[item.key] = CitationRow(self, item)
             self._citations_box.addWidget(self.citation_rows[item.key])
@@ -1235,6 +1290,7 @@ class PluginsTab(Page):
                 installed = getattr(self.app, "citation_installed", None)
                 if installed is not None:
                     installed(manifest.id)
+                self.check_tex(manifest)
             self.refresh_citations()
 
         self._start(work, done, f"Downloading {entry.name}…")
@@ -1323,6 +1379,7 @@ class PluginsTab(Page):
                 self.set_citation_auto_update(
                     manifest.id, ask_auto_update(self, f"the citation format {manifest.name}"))
             self.refresh_citations()
+            self.check_tex(manifest)
             installed = getattr(self.app, "citation_installed", None)
             if installed is not None:
                 installed(manifest.id)
@@ -1356,6 +1413,48 @@ class PluginsTab(Page):
             area = area.parentWidget()
         if area is not None:
             area.verticalScrollBar().setValue(0)
+
+    # -- TeX needs (tex_needs_ui.py)
+
+    def check_tex(self, manifest) -> None:
+        """After `manifest`'s package was installed: offer what it needs and this computer lacks."""
+        tex_needs_ui.after_install(self, manifest, self._say, kind_of(manifest), then=self.refresh_tex_notes)
+
+    def refresh_tex_notes(self) -> None:
+        """Check the installed rows' TeX needs off the GUI thread and note on each row what is missing. Each list
+        refresh asks, so it waits for the event loop and runs once for several."""
+        if getattr(self, "_tex_pending", False):
+            return
+        self._tex_pending = True
+        QTimer.singleShot(0, self._check_tex_notes)
+
+    def _check_tex_notes(self) -> None:
+        self._tex_pending = False
+        targets = [(r, f"the {kind_of(r.manifest)} {r.manifest.name}", r.manifest.tex_needs)
+                   for r in (*self.rows.values(), *self.theme_rows.values(), *self.citation_rows.values())
+                   if r.manifest is not None and r.manifest.tex_needs]
+        if not targets:
+            return
+
+        def work():
+            return [(r, tex_needs_ui.check([(owner, needs)])) for r, owner, needs in targets]
+
+        def done(found, error) -> None:
+            if error is not None:
+                log.warning("TeX needs check failed: %s", error)
+                return
+            for target, report in found:
+                try:
+                    if report.missing:
+                        target.set_tex_missing(describe(report.combined),
+                                               partial(tex_needs_ui.offer, self, report, self._say,
+                                                       then=self.refresh_tex_notes))
+                    else:
+                        target.set_tex_missing("", None)
+                except RuntimeError:        # the row was deleted meanwhile
+                    pass
+
+        background.run_in_background(work, done, parent=self, logger=log)
 
     def _say(self, text: str, error: bool = False) -> None:
         self.status.setText(text)
@@ -1447,6 +1546,7 @@ class PluginsTab(Page):
                 if pending is not None and pending.pop(manifest.id, None) is not None:
                     from ..workspace.maintenance import plugin_updates_changed
                     plugin_updates_changed(self.app)
+                self.check_tex(manifest)
             self.refresh()
 
         self._start(partial(download_and_install, release), done, f"Downloading {plugin.name}…")
@@ -1472,6 +1572,7 @@ class PluginsTab(Page):
                     self.set_plugin_auto_update(plan.manifest.id,
                                                 ask_auto_update(self, f"the plugin {plan.manifest.name}"))
                 self.refresh()
+                self.check_tex(plan.manifest)
 
         self._start(plan.work, done, f"Installing {plan.manifest.name}…")
 

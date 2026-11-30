@@ -47,7 +47,7 @@ repo.
 
 The installers set up SlideMage for the current user (no administrator rights for SlideMage itself) together with
 what it needs to compile: LuaLaTeX, latexmk, biber and the TeX packages of
-[packaging/tex-requirements.toml](packaging/tex-requirements.toml). They list everything first and ask, leave a TeX
+[src/slidemage/assets/tex-requirements.toml](src/slidemage/assets/tex-requirements.toml). They list everything first and ask, leave a TeX
 installation that already has what is needed alone, never touch projects or settings, and end with
 `SlideMage --self-test --compile`, which compiles a deck per bundled layout with a citation. Running one again repairs
 or updates the installation.
