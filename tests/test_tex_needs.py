@@ -185,6 +185,26 @@ def test_missing_asks_kpsewhich_once_and_caches(monkeypatch):
     assert sum(1 for c in calls if "--version" not in c) == 1
 
 
+@pytest.mark.parametrize("version, option", [
+    ("MiKTeX-kpsewhich 4.13 (MiKTeX 24.1)", True),
+    ("kpathsea version 6.4.0", False),
+])
+def test_the_lookup_never_installs_on_miktex(monkeypatch, version, option):
+    """MiKTeX's kpsewhich installs a missing package by itself when automatic installation is on: the check must
+    not, so it passes --miktex-disable-installer there (and only there: TeX Live's kpsewhich does not know it)."""
+    calls = []
+
+    def fake(cmd, **_kw):
+        calls.append(cmd)
+        return version if "--version" in cmd else ""
+
+    monkeypatch.setattr(tex_needs, "command_output", fake)
+    monkeypatch.setattr(tex_needs.shutil, "which", lambda name: "/bin/" + name)
+    tex_needs.missing(Needs((TexNeed("a.sty", "a"),), ()))
+    lookup = [c for c in calls if "a.sty" in c][0]
+    assert (tex_needs.MIKTEX_NO_INSTALL in lookup) is option
+
+
 def test_optional_needs_are_never_missing(monkeypatch):
     monkeypatch.setattr(tex_needs, "tex_found", lambda: True)
     monkeypatch.setattr(tex_needs, "command_output", lambda cmd, **_kw: "")      # kpsewhich finds nothing

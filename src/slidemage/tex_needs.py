@@ -215,34 +215,47 @@ def own_needs() -> Needs:
 _lock = threading.Lock()
 _found_files: dict[str, bool] = {}
 _kpsewhich_ok: bool | None = None
+_kpsewhich_version = ""
+# MiKTeX's kpsewhich installs a missing package by itself when automatic package installation is on (seen
+# 2026-11-30: the check downloaded nicematrix without asking). This MiKTeX option keeps the lookup a lookup.
+MIKTEX_NO_INSTALL = "--miktex-disable-installer"
 
 
 def forget() -> None:
     """Drop the cached kpsewhich answers: after an install, or when the user asks to check again."""
-    global _kpsewhich_ok
+    global _kpsewhich_ok, _kpsewhich_version
     with _lock:
         _found_files.clear()
         _kpsewhich_ok = None
+        _kpsewhich_version = ""
 
 
 def tex_found() -> bool:
     """Whether a TeX distribution is there at all (kpsewhich runs)."""
-    global _kpsewhich_ok
+    global _kpsewhich_ok, _kpsewhich_version
     with _lock:
         if _kpsewhich_ok is None:
-            _kpsewhich_ok = shutil.which("kpsewhich") is not None and \
-                command_output(["kpsewhich", "--version"], timeout=20) is not None
+            version = command_output(["kpsewhich", "--version"], timeout=20) \
+                if shutil.which("kpsewhich") is not None else None
+            _kpsewhich_ok = version is not None
+            _kpsewhich_version = version or ""
         return _kpsewhich_ok
+
+
+def _is_miktex() -> bool:
+    return tex_found() and "miktex" in _kpsewhich_version.lower()
 
 
 def find_files(files: Iterable[str]) -> set[str]:
     """The `files` kpsewhich finds, in one call for all those not asked before. kpsewhich prints the path of each
-    file it finds and exits 1 as soon as one is missing, so the answer is matched by file name."""
+    file it finds and exits 1 as soon as one is missing, so the answer is matched by file name. Never installs:
+    on MiKTeX the lookup runs with MIKTEX_NO_INSTALL."""
     wanted = list(dict.fromkeys(f for f in files if FILE_RE.match(f)))
     with _lock:
         unknown = [f for f in wanted if f not in _found_files]
     if unknown and tex_found():
-        output = command_output(["kpsewhich", *unknown], timeout=60, any_exit_code=True) or ""
+        options = [MIKTEX_NO_INSTALL] if _is_miktex() else []
+        output = command_output(["kpsewhich", *options, *unknown], timeout=60, any_exit_code=True) or ""
         found = {_fold(Path(line.strip()).name) for line in output.splitlines() if line.strip()}
         with _lock:
             for file in unknown:
@@ -300,9 +313,6 @@ def _tex_root() -> Path | None:
     value = (command_output(["kpsewhich", "--var-value=SELFAUTOPARENT"], timeout=20) or "").strip()
     return Path(value) if value else None
 
-
-def _is_miktex() -> bool:
-    return "miktex" in (command_output(["kpsewhich", "--version"], timeout=20) or "").lower()
 
 
 def _install_needs(needs: Needs) -> list[TexNeed]:
