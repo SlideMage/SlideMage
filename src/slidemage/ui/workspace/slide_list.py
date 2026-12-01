@@ -155,6 +155,9 @@ class SlideList(QWidget):
         self.note.setObjectName(q.SLIDES_NOTE)
         self.note.setWordWrap(True)
         layout.addWidget(self.note)
+        self.add_first = Button("Add first slide", "secondary", compact=True)
+        self.add_first.clicked.connect(lambda: self.add_slide())
+        layout.addWidget(self.add_first)
 
         self.bulk_bar = self._build_bulk_bar()
         layout.addWidget(self.bulk_bar)
@@ -619,9 +622,11 @@ class SlideList(QWidget):
             head.setHidden((bool(words) or self.review_filter.isChecked()) and not shown)
             matches += shown
         self.tree.show_sections(all_open=bool(words) or self.review_filter.isChecked())
+        empty = bool(self.deck) and not self.tree.slide_items() and not words
+        self.add_first.setVisible(empty)
         if not self.deck:
             self.note.setText("")
-        elif not self.tree.slide_items() and not words:
+        elif empty:
             self.note.setText("This deck has no slides yet.")
         elif not matches:
             self.note.setText("No slide matches. Search all files with Ctrl+K.")
