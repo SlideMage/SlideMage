@@ -161,6 +161,7 @@ CHAT_SUGGESTION = "kitChatSuggestion"
 # The AI switch (the assistant card's first row) and its popovers (ui/workspace/ai_switch.py, ai_popups.py, ai_setup.py).
 AI_SWITCH = "kitAiSwitch"
 AI_SWITCH_STATE = "kitAiSwitchState"
+AUTOSAVE_FRAME = "kitAutoSaveFrame"
 AI_POPUP_TITLE = "kitAiPopupTitle"
 AI_POPUP_TEXT = "kitAiPopupText"
 AI_POPUP_LINK = "kitAiPopupLink"
@@ -646,12 +647,12 @@ def build_kit_qss(t: Tokens, icons: Mapping[str, str]) -> str:
         QPushButton[kitSegment="true"][tone="cloud"]:checked {{
             background-color: {t.cloud_solid}; color: {t.on_solid}; border-bottom-color: transparent;
         }}
-        /* The AutoSave switch: On is green, Off is amber (the status tints with their text colors). */
+        /* The AutoSave switch, like the AI switch's Cloud: On is green, Off is amber. */
         QPushButton[kitSegment="true"][tone="ok"]:checked {{
-            background-color: {t.ok_bg}; color: {t.ok_fg}; border-bottom-color: transparent;
+            background-color: {t.ok_solid}; color: {t.on_solid}; border-bottom-color: transparent;
         }}
         QPushButton[kitSegment="true"][tone="warning"]:checked {{
-            background-color: {t.warning_bg}; color: {t.warning_fg}; border-bottom-color: transparent;
+            background-color: {t.warning_solid}; color: {t.on_solid}; border-bottom-color: transparent;
         }}
         QPushButton[kitSegment="true"][withIcon="true"] {{
             padding-left: 30px;
@@ -665,7 +666,9 @@ def build_kit_qss(t: Tokens, icons: Mapping[str, str]) -> str:
         QPushButton[kitSegment="true"][withIcon="true"]:focus {{ padding-left: 28px; }}
         QLabel#{ICON}[segment="off"] {{ color: {t.text_2}; }}
         QLabel#{ICON}[segment="on"] {{ color: {t.text}; }}
-        QLabel#{ICON}[segment="cloud"] {{ color: {t.on_solid}; }}
+        QLabel#{ICON}[segment="cloud"], QLabel#{ICON}[segment="ok"], QLabel#{ICON}[segment="warning"] {{
+            color: {t.on_solid};
+        }}
 
         /* Fonts are set on the container and reach the labels through Qt's
            font propagation; a QSS font rule on the label itself would also
@@ -1099,6 +1102,12 @@ def build_kit_qss(t: Tokens, icons: Mapping[str, str]) -> str:
         QLabel#{AI_SWITCH_STATE}[cloud="true"] {{ color: {t.cloud_fg}; }}
         QFrame#{AI_SWITCH} QToolButton#{ICON_BUTTON}[cloud="true"] {{ color: {t.cloud_fg}; }}
         QFrame#{AI_SWITCH}[cloud="true"] QFrame#{SEGMENTED} {{ background-color: {with_alpha(t.text, 0.06)}; }}
+
+        /* The frame of the AutoSave switch: 1px, the menu bar is low. */
+        QFrame#{AUTOSAVE_FRAME} {{ border: 1px solid {t.warning}; border-radius: {RADIUS_MD}px;
+                                   background-color: {t.warning_bg}; }}
+        QFrame#{AUTOSAVE_FRAME}[on="true"] {{ border-color: {t.ok}; background-color: {t.ok_bg}; }}
+        QFrame#{AUTOSAVE_FRAME} QFrame#{SEGMENTED} {{ background-color: transparent; }}
 
         /* The popovers of the switch (they are kitMenu frames with 16px padding). */
         {text(f"QLabel#{AI_POPUP_TITLE}", TYPE.control, t.text, 600)}
