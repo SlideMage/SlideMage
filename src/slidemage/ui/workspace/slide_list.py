@@ -133,6 +133,14 @@ class SlideList(QWidget):
         self.review_filter.toggled.connect(self._apply_filter)
         layout.addWidget(self.review_filter)
 
+        self.note = QLabel()
+        self.note.setObjectName(q.SLIDES_NOTE)
+        self.note.setWordWrap(True)
+        layout.addWidget(self.note)
+        self.add_first = Button("Add first slide", "secondary", compact=True)
+        self.add_first.clicked.connect(lambda: self.add_slide())
+        layout.addWidget(self.add_first)
+
         self.tree = SlideTree(theme, state)
         self.tree.currentItemChanged.connect(self._on_current_changed)
         self.tree.itemSelectionChanged.connect(self._on_selection_changed)
@@ -150,14 +158,6 @@ class SlideList(QWidget):
         self.stack.addWidget(self.tree)
         self.stack.addWidget(self.placeholder)
         layout.addWidget(self.stack, 1)
-
-        self.note = QLabel()
-        self.note.setObjectName(q.SLIDES_NOTE)
-        self.note.setWordWrap(True)
-        layout.addWidget(self.note)
-        self.add_first = Button("Add first slide", "secondary", compact=True)
-        self.add_first.clicked.connect(lambda: self.add_slide())
-        layout.addWidget(self.add_first)
 
         self.bulk_bar = self._build_bulk_bar()
         layout.addWidget(self.bulk_bar)
@@ -237,7 +237,7 @@ class SlideList(QWidget):
             self.placeholder_back.setText(back)
             self.placeholder_back.setVisible(bool(back))
         self.stack.setCurrentWidget(self.placeholder if shown else self.tree)
-        for part in (self.find, self.review_filter, self.bulk_bar):
+        for part in (self.find, self.review_filter, self.add_first, self.bulk_bar):
             part.setEnabled(not shown)
 
     def _build_bulk_bar(self) -> QWidget:
