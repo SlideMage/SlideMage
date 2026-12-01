@@ -211,10 +211,10 @@ def test_autosave_is_an_on_off_switch_right_after_help(window):
         return button.grab().toImage().pixelColor(5, button.height() // 2).name()
 
     tokens = window.theme.tokens
-    assert fill(on) == tokens.ok and fill(off) != tokens.warning            # green while on
+    assert fill(on) == tokens.ok_bg and fill(off) != tokens.warning_bg      # green while on
     off.click()
     assert not source_file.autosave_on() and not switch.is_on()
-    assert fill(off) == tokens.warning and fill(on) != tokens.ok            # orange while off
+    assert fill(off) == tokens.warning_bg and fill(on) != tokens.ok_bg      # amber while off
     window.set_autosave(True)
     assert switch.is_on()
 
