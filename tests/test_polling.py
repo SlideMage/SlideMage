@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 from PySide6.QtCore import QObject, Signal
@@ -172,10 +173,12 @@ def test_a_failing_power_query_counts_as_mains(mon, monkeypatch):
     assert mon.on_battery is False
 
 
-def test_minimizing_the_watched_window_pauses_until_it_or_a_dialog_is_shown(mon):
+def test_minimizing_the_watched_window_pauses_until_it_or_a_dialog_is_shown(mon, monkeypatch):
     window, dialog = QWidget(), QDialog()
     mon.watch(window)
     timer, _ = make(ms=60_000)
+    # Only these two: another test may have left a window open.
+    monkeypatch.setattr(mon, "app", SimpleNamespace(topLevelWidgets=lambda: [window, dialog]))
     window.show()
     dialog.show()
     window.showMinimized()
