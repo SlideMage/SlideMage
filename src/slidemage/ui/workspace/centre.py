@@ -34,7 +34,7 @@ from typing import Callable, NamedTuple, Optional
 
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QFrame, QHBoxLayout, QMessageBox, QSplitter, QSplitterHandle, QVBoxLayout, QWidget)
+    QCheckBox, QFrame, QHBoxLayout, QMessageBox, QSplitter, QSplitterHandle, QVBoxLayout, QWidget)
 
 from ... import app_settings, fileio, deck_editor, deck_language, deck_outline, languages, open_path, preview_build, slide_branch, slide_language, slide_source, slide_usage, slide_versioning
 from ...ai.tools.slidemage import slide_target
@@ -1331,13 +1331,18 @@ class CentreColumn(QFrame):
         series goes on until Ctrl is released."""
         if len(self.tabs.tabs) < 2:
             return
-        if not self.tabs.cycling:
-            QApplication.instance().installEventFilter(self._ctrl)
+        # Keys reach the native window before the widget with the focus. Not a filter on the application: that crashes
+        # with Qt WebEngine (see polling._Monitor). Every time: the first web view gives the window a new handle.
+        handle = self.window().windowHandle()
+        if handle is not None:
+            handle.installEventFilter(self._ctrl)
         self.tabs.cycle(step)
 
     def end_tab_cycle(self) -> None:
         """The Ctrl+Tab series is over: the tab it stopped at is the most recently used."""
-        QApplication.instance().removeEventFilter(self._ctrl)
+        handle = self.window().windowHandle()
+        if handle is not None:
+            handle.removeEventFilter(self._ctrl)
         self.tabs.end_cycle()
 
     def step_tab(self, direction: int) -> None:
