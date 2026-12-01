@@ -204,9 +204,17 @@ def test_autosave_is_an_on_off_switch_right_after_help(window):
     help_right = bar.actionGeometry(bar.actions()[-1]).right()
     assert switch.parent() is bar and switch.isVisible()
     assert help_right < switch.geometry().left() <= help_right + 40
-    assert [b.text() for b in switch.control.buttons()] == ["On", "Off"] and switch.is_on()
-    switch.control.buttons()[1].click()
+    on, off = switch.control.buttons()
+    assert [on.text(), off.text()] == ["On", "Off"] and switch.is_on()
+
+    def fill(button):
+        return button.grab().toImage().pixelColor(5, button.height() // 2).name()
+
+    tokens = window.theme.tokens
+    assert fill(on) == tokens.ok and fill(off) != tokens.warning            # green while on
+    off.click()
     assert not source_file.autosave_on() and not switch.is_on()
+    assert fill(off) == tokens.warning and fill(on) != tokens.ok            # orange while off
     window.set_autosave(True)
     assert switch.is_on()
 

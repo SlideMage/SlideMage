@@ -646,6 +646,13 @@ def build_kit_qss(t: Tokens, icons: Mapping[str, str]) -> str:
         QPushButton[kitSegment="true"][tone="cloud"]:checked {{
             background-color: {t.cloud_solid}; color: {t.on_solid}; border-bottom-color: transparent;
         }}
+        /* The AutoSave switch: On is green, Off is orange. */
+        QPushButton[kitSegment="true"][tone="ok"]:checked {{
+            background-color: {t.ok}; color: {t.on_inverse}; border-bottom-color: transparent;
+        }}
+        QPushButton[kitSegment="true"][tone="warning"]:checked {{
+            background-color: {t.warning}; color: {t.on_inverse}; border-bottom-color: transparent;
+        }}
         QPushButton[kitSegment="true"][withIcon="true"] {{
             padding-left: 30px;
         }}

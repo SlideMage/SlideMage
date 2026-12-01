@@ -33,7 +33,8 @@ class AutoSaveSwitch(QWidget):
         self.label = QLabel("AutoSave")
         self.label.setObjectName(q.TOPBAR_LABEL)
         layout.addWidget(self.label)
-        self.control = SegmentedControl([(ON, "On"), (OFF, "Off")], current=ON if autosave_on() else OFF, roving=True)
+        self.control = SegmentedControl([(ON, "On"), (OFF, "Off")], current=ON if autosave_on() else OFF,
+                                        tones={ON: "ok", OFF: "warning"}, roving=True)
         self.control.setToolTip(TOOLTIP)
         self.control.setAccessibleName("AutoSave")
         self.control.changed.connect(lambda key: set_autosave(key == ON))
