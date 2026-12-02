@@ -3,9 +3,14 @@
 """Polling timers (review D2): pause while SlideMage cannot be seen, resume with one tick, slow down on battery."""
 from __future__ import annotations
 
+import subprocess
+import sys
+from types import SimpleNamespace
+
 import pytest
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QDialog, QWidget
 
 from slidemage import power_status
 from slidemage.ui import polling
@@ -166,6 +171,53 @@ def test_a_failing_power_query_counts_as_mains(mon, monkeypatch):
     monkeypatch.setattr(power_status, "on_battery", broken)
     mon.refresh_power()
     assert mon.on_battery is False
+
+
+def test_minimizing_the_watched_window_pauses_until_it_or_a_dialog_is_shown(mon, monkeypatch):
+    window, dialog = QWidget(), QDialog()
+    mon.watch(window)
+    timer, _ = make(ms=60_000)
+    # Only these two: another test may have left a window open.
+    monkeypatch.setattr(mon, "app", SimpleNamespace(topLevelWidgets=lambda: [window, dialog]))
+    window.show()
+    dialog.show()
+    window.showMinimized()
+    assert timer.running()                          # the dialog can still be seen
+    dialog.hide()                                   # found when the window was looked at
+    assert not timer.running()
+    window.showNormal()
+    assert timer.running()
+    window.close()
+
+
+TERMINAL_WITH_MONITOR = """
+import os
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
+app = QApplication([])
+from slidemage.ui import polling
+from slidemage.ui.kit.tokens import tokens_for
+from slidemage.ui.workspace.terminal.web import TerminalWidget
+window = QWidget()
+polling.monitor().watch(window)
+window.show()
+window.activateWindow()
+terminal = TerminalWidget(tokens_for(True))
+QVBoxLayout(window).addWidget(terminal)
+def ready(*_size):
+    terminal.focus_terminal()
+    QTimer.singleShot(200, lambda: os._exit(0))
+terminal.ready.connect(ready)
+QTimer.singleShot(30_000, lambda: os._exit(2))
+app.exec()
+"""
+
+
+def test_a_terminal_takes_the_focus_while_the_windows_are_watched():
+    """In a process of its own: an event filter on the application made this a segmentation fault (v1.0.0)."""
+    pytest.importorskip("PySide6.QtWebEngineWidgets")
+    result = subprocess.run([sys.executable, "-c", TERMINAL_WITH_MONITOR], capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, result.stderr
 
 
 # -- the timers that use it --------------------------------------------------------------------
