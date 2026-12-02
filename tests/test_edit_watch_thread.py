@@ -14,7 +14,9 @@ from slidemage.ui.workspace.terminal import sync
 
 
 def wait_for(condition, seconds=5.0):
-    deadline = time.monotonic() + seconds
+    from conftest import TIME_FACTOR
+
+    deadline = time.monotonic() + seconds * TIME_FACTOR
     while not condition() and time.monotonic() < deadline:
         QTest.qWait(10)
     return condition()

@@ -43,7 +43,8 @@ class FakeCentre:
         self.restored, self.frozen, self.saved, self.references = [], [], [], []
         self.buffers: dict = {}
         self.unsaved: set = set()
-        self.source = SimpleNamespace(save=lambda: self.saved.append(True) or True, add_reference=self.references.append)
+        self.source = SimpleNamespace(save=lambda: self.saved.append(True) or True, add_reference=self.references.append,
+                                      selection=lambda: None)     # the assistant header's poll asks it
 
     def slide_text(self, path):
         return self.buffers[path] if path in self.buffers else read_slide_source(path)[0]
@@ -142,6 +143,10 @@ def column(project, qapp, ctx, fake_routes, monkeypatch):
     window.panels._defer = window.panels.refresh     # these tests are about what a panel shows; `debounced` undoes this
     state.set_deck(next(d for d in deck_scan.scan_decks(ctx) if d.name == "course"))
     yield window.panels, state, window
+    # The panels hold a real assistant header whose timers poll this fake centre: they must not outlive the test
+    # (they fired in later tests of the same worker on CI, 2026-11-30).
+    window.panels.close()
+    window.panels.deleteLater()
     holder.deleteLater()
     window.slide_list.deleteLater()
     window.panels.deleteLater()

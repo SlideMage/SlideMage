@@ -306,11 +306,12 @@ class Lookups:
     def __contains__(self, slot) -> bool:
         return slot in self.slots
 
-    def begin(self, slot, identity: tuple) -> bool:
-        """False: a lookup for this slot and identity is out already. Else the slot's older lookup is cancelled and
-        the caller starts the new one (`add`)."""
+    def begin(self, slot, identity: tuple, *, fresh: bool = False) -> bool:
+        """False: a lookup for this slot and identity is out already (unless `fresh`: the caller asks again on
+        purpose, e.g. after a render was stored). Else the slot's older lookup is cancelled and the caller starts the
+        new one (`add`); an answer of the older one is then not the slot's (the future differs) and is dropped."""
         held = self.slots.get(slot)
-        if held is not None and held[0] == identity:
+        if held is not None and held[0] == identity and not fresh:
             return False
         if held is not None:
             held[1].cancel()

@@ -353,7 +353,7 @@ class SlideList(QWidget):
             try:
                 widget._thumbnails_finished.emit((ticket, deck.path, view, language,
                                                    selected_paths, buffers, value))
-            except RuntimeError:
+            except (RuntimeError, TypeError):    # the list is being deleted (PySide says TypeError then)
                 pass
 
         future.add_done_callback(done)

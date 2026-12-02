@@ -12,7 +12,7 @@ import time
 from PySide6.QtWidgets import QLabel
 from test_readability import footer, pdf_of, record_for, slide, title, body
 
-from slidemage import preview_target
+from slidemage import preview_target, slide_versioning
 from slidemage.compile_status import DONE, FAILED
 from slidemage.deck_scan import scan_decks
 from slidemage.project import ProjectContext
@@ -104,7 +104,9 @@ def test_the_slide_command_checks_a_draft_and_check_again_uses_the_edited_buffer
     assert len(env.renders) == 2
     bare_id, text, view, language, _ = env.renders[-1]
     assert (bare_id, view, language) == ("abc", "during-course", "EN")
-    assert "% edited\n" in text and text == env.window.centre.slide_text(env.path)
+    # Without the version line's "+": the app may add it to the buffer after the render took the text (CI, 2026-11-30).
+    shown = env.window.centre.slide_text(env.path)
+    assert "% edited\n" in text and slide_versioning.without_plus(text) == slide_versioning.without_plus(shown)
     assert env.path.read_bytes() == before
     assert env.panel.report.slides[0].findings == []
     assert "Nothing to report" in env.panel.summary.text() and env.panel.summary.property("tone") == "ok"

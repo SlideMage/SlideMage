@@ -504,6 +504,9 @@ def test_a_compile_imports_unchanged_slides_and_skips_frozen_plus_or_edited_slid
                                    encoding="utf-8")
     assert frozen.name in "\n".join(slide_versioning.saved_version_lines(project, deck, "EN"))
     crlf.source_path.write_bytes(crlf.source_path.read_text(encoding="utf-8").replace("\n", "\r\n").encode("utf-8"))
+    # Files written before the compile starts must be clearly older than it: on the Windows runners a file's time and
+    # time.time() can differ by a few ms, and the CRLF slide then counted as changed during the compile (2026-11-30).
+    time.sleep(0.05)
     started = time.time()
     job = compiler.CompileJob(deck, "instructor", None)
     pdf = _compiled_pdf(tmp_path, units)

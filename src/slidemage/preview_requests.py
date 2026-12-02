@@ -372,7 +372,7 @@ class RenderService:
                                     else deck_context.read_inputs(pdf) or ())
                     source = unit.source_path.resolve()
                     manifest = renderer.resolver.build_manifest([path for path in dependencies if Path(path).resolve() != source])
-                    manifest.entries.append([render_key.KIND_PROJECT, source.relative_to(target.context.root).as_posix(),
+                    manifest.entries.append([render_key.KIND_PROJECT, source.relative_to(target.context.root.resolve()).as_posix(),
                                              spec.revision.content_hash])
                     manifest.entries.sort()
                     try:
