@@ -17,6 +17,9 @@ jobs:
   python:
     name: Python ${{ matrix.python }} (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    # A passing job takes about 10 minutes on Linux and 25 on Windows. Without a limit a hung job runs for GitHub's
+    # six hours (Python 3.13, 2026-11-30).
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -44,6 +47,8 @@ jobs:
       - name: pytest
         env:
           SLIDEMAGE_TEST_TIME_FACTOR: ${{ runner.os == 'Windows' && '3' || '2' }}
+          # Above --timeout, so pytest-timeout's report comes first when it can run (tests/conftest.py).
+          SLIDEMAGE_TEST_HANG_LIMIT: "300"
         run: pytest -q -n ${{ runner.os == 'Windows' && '2' || 'auto' }} --timeout=180 --reruns 1 -rfER
 
   latex-linux:

@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
 # SPDX-License-Identifier: GPL-3.0-or-later
 import atexit
+import faulthandler
 import importlib.util
 import os
 import sys
@@ -343,6 +344,24 @@ def _free_windows():
         app.setStyleSheet(_KIT_QSS[0])    # a test that switched the theme: the next one starts as the app does
 
 
+# A last-resort watchdog for CI (ci.yml sets SLIDEMAGE_TEST_HANG_LIMIT): a test, or a worker's exit, that runs past
+# this many seconds dumps every thread's stack and ends the process. pytest-timeout (--timeout) cannot always do that:
+# its signal or thread needs the GIL, and a hang inside Qt can keep it from ever running (two CI jobs hung for six
+# hours, 2026-11-30). faulthandler's watchdog is a C thread. xdist then reports the worker as crashed and goes on.
+_HANG_LIMIT = float(os.environ.get("SLIDEMAGE_TEST_HANG_LIMIT") or 0)
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_protocol(item, nextitem):
+    if not _HANG_LIMIT:
+        return (yield)
+    faulthandler.dump_traceback_later(_HANG_LIMIT, exit=True)
+    try:
+        return (yield)
+    finally:
+        faulthandler.cancel_dump_traceback_later()
+
+
 def pytest_sessionfinish(session):
     """Delete the widgets the tests left behind (dialogs, menus, tabs) while
     their Python wrappers are still alive. Left to the interpreter's exit,
@@ -351,6 +370,8 @@ def pytest_sessionfinish(session):
     from PySide6.QtCore import QCoreApplication, QEvent
     from PySide6.QtWidgets import QApplication
 
+    if _HANG_LIMIT:
+        faulthandler.dump_traceback_later(_HANG_LIMIT, exit=True)    # not cancelled: it also covers the exit
     app = QApplication.instance()
     if app is None:
         return
