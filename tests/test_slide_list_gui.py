@@ -196,7 +196,13 @@ def test_a_thumbnail_is_reduced_once_to_the_screens_own_pixel_size_and_never_enl
 def test_an_empty_deck_says_so_and_a_missing_deck_shows_no_rows(make_list):
     slide_list, window, _path = make_list("")
     assert not slide_list.note.isHidden() and "no slides" in slide_list.note.text()
+    opened = []
+    window.open_add_slide_dialog = lambda deck, insert_at, indent, **kw: opened.append((deck, insert_at, kw["source"]))
+    assert not slide_list.add_first.isHidden()
+    slide_list.add_first.click()
+    assert opened == [(slide_list.deck, slide_list.deck.text.index("\\end{document}"), "new")]
     window.state.set_deck(None)
+    assert slide_list.add_first.isHidden()
     assert window.state.current_outline() is None
     assert slide_list.tree.topLevelItemCount() == 0
     assert slide_list.note.isHidden()

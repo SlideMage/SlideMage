@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QHBoxLayout, QInputDialog, QLineEdit, QPlainTextEd
 from .... import deck_scan, topic_blocks
 from ...background import run_in_background
 from ...kit.flow import FlowLayout
+from ...kit import kit_qss as q
 from ...kit.tokens import SPACE
 from ...kit.widgets import Button, Card, Chip, Field, RowButton, Surface, caption, clear_layout, text_label
 from .shared import load_picture, picture_label, resolver_of, show_picture
@@ -23,6 +24,8 @@ class BlockView(QScrollArea):
         self._write = None
         self.setWidgetResizable(True)
         self.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.setObjectName(q.SURFACE)            # on the centre's card, as the Library is a tab
+        self.viewport().setObjectName(q.SURFACE)
         content = Surface()
         self.setWidget(content)
         body = QVBoxLayout(content)
@@ -202,7 +205,7 @@ class BlockView(QScrollArea):
         if deck is None:
             self.app.open_slide_editor(self.block.path, tab=True)
             return
-        self.app.stack.setCurrentWidget(self.app.centre)
+        self.app.centre.leave_page()          # the deck's working tab, out of the Library's tab
         if not self.app.state.set_deck(deck_scan.read_deck(deck.path)):
             self.app.slide_list.rebuild(preserve_focus=True)
         self.app.slide_list.focus(block=self.block.path.stem)

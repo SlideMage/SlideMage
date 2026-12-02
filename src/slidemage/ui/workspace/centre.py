@@ -34,7 +34,7 @@ from typing import Callable, NamedTuple, Optional
 
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QFrame, QHBoxLayout, QMessageBox, QSplitter, QSplitterHandle, QVBoxLayout)
+    QCheckBox, QFrame, QHBoxLayout, QMessageBox, QSplitter, QSplitterHandle, QVBoxLayout, QWidget)
 
 from ... import app_settings, fileio, deck_editor, deck_language, deck_outline, languages, open_path, preview_build, slide_branch, slide_language, slide_source, slide_usage, slide_versioning
 from ...ai.tools.slidemage import slide_target
@@ -46,7 +46,7 @@ from .. import layout_settings
 from ..kit.tokens import SPACE
 from ..kit import kit_qss as q
 from ..kit.widgets import CurrentPageStack, ResetSplitterHandle, Surface
-from .centre_tabs import DECK, FILE, FOLLOW, CentreTab, CentreTabs, TabStrip
+from .centre_tabs import DECK, FILE, FOLLOW, PAGE, CentreTab, CentreTabs, TabStrip
 from .details_view import DetailsPane
 from .preview_view import PreviewPane
 from .source_file import NEW_SLIDE, OVERWRITE, RELOADED, autosave_on, prompt_version_level
@@ -160,6 +160,7 @@ class CentreColumn(QFrame):
     duplicate_requested = Signal(str)   # the details pane's Duplicate: the id-slug of the slide
     context_changed = Signal(object)    # the CentreTab now on show: the left column follows its context (None: placeholder)
     source_only_changed = Signal(bool)  # the tab shown has a file that is no slide: the Source view alone
+    page_changed = Signal(str)          # a page tab is shown ("images", "library"), or "" when a slide or file tab is again
 
     def __init__(self, app, state: WorkspaceState) -> None:
         super().__init__()
@@ -185,6 +186,8 @@ class CentreColumn(QFrame):
         self._ctrl = _CtrlWatch(self)       # watches for the end of a Ctrl+Tab series
         self._ctrl.released.connect(self.end_tab_cycle)
         self.tab_strip = TabStrip()
+        self._page_widgets: dict[str, QWidget] = {}     # the pages a page tab shows (docs/plans/page-tabs.md), by key
+        self._page_labels: dict[str, str] = {}
 
         self.source = SourcePane(app)
         self.preview = PreviewPane(app, state, self._preview_buffer)
@@ -1038,6 +1041,50 @@ class CentreColumn(QFrame):
         if self._show_slide_tab():
             self.refresh()
 
+    # -- page tabs (docs/plans/page-tabs.md)
+
+    def add_page(self, key: str, widget: QWidget, label: str) -> None:
+        """A page a page tab can show (the window's Images page and Library), kept in the views' stack. Its left panel is
+        in the window's left column (docs/plans/page-tabs.md); the rest sits on the card as the slide views do."""
+        frame = Surface()
+        frame.setObjectName(q.SURFACE)
+        inset = QVBoxLayout(frame)
+        inset.setContentsMargins(SPACE.md, SPACE.md, SPACE.md, SPACE.md)
+        inset.addWidget(widget)
+        self._page_widgets[key] = frame
+        self._page_labels[key] = label
+        self._pages.addWidget(frame)
+
+    @property
+    def active_page(self) -> str:
+        """The page of the tab on show, "" for a slide or file tab."""
+        tab = self.tabs.active
+        return tab.page if tab.kind == PAGE else ""
+
+    def open_page(self, key: str) -> None:
+        """Show the tab of the page `key`, opening it (at the end of the strip) unless it is open."""
+        tab = self.tabs.add_page(key)
+        self._update_strip()
+        self.tabs.activate(tab)
+
+    def close_page(self, key: str) -> None:
+        tab = self.tabs.page_tab(key)
+        if tab is not None:
+            self.close_tab(tab)
+
+    def toggle_page(self, key: str) -> None:
+        """The commands that opened and closed the pages before they were tabs: close the page's tab when it is the one
+        on show, else show it."""
+        if self.active_page == key:
+            self.close_page(key)
+        else:
+            self.open_page(key)
+
+    def leave_page(self) -> None:
+        """With a page tab on show: show the deck's working tab instead (a mode clicked, a slide or the chat asked for)."""
+        if self.active_page:
+            self.show_slide_tab()
+
     def _on_tab_active(self, tab: CentreTab) -> None:
         """Another tab is on show: its file is the Source view's, its mode the state's (a file that is no slide has
         the Source view alone). The file tab left is written, as a file out of view is, as the Source view does not
@@ -1048,6 +1095,13 @@ class CentreColumn(QFrame):
             if file is not None:
                 file.write_now()
         self.tab_strip.set_active(tab)
+        if tab.kind == PAGE:
+            # A page leaves the deck, its focus and mode alone: it only takes the views' place.
+            self._pages.setCurrentWidget(self._page_widgets[tab.page])
+            self.page_changed.emit(tab.page)
+            return
+        if left.kind == PAGE:
+            self.page_changed.emit("")
         self._follow(tab)                       # the left side, the panels and the top bar show this tab's deck
         self._switching = True
         try:
@@ -1077,6 +1131,8 @@ class CentreColumn(QFrame):
         """(text, tooltip) of a tab: a file tab names its file (a slide's as "1y8 · Title", a frozen version as
         "1y8 v1.2"); a working tab names its deck's slide (E7), the deck's name when none is chosen. With several decks
         open the tooltip names the deck."""
+        if tab.kind == PAGE:
+            return self._page_labels.get(tab.page, tab.page), ""
         deck = self.tab_deck(tab)
         named = deck.name if deck is not None and len(self.tabs.working_tabs) > 1 else ""
         if tab.kind == FILE:
@@ -1123,6 +1179,9 @@ class CentreColumn(QFrame):
             return False
         if tab.kind == DECK:
             return self._close_deck(tab)
+        if tab.kind == PAGE:
+            self._remove_tab(tab)              # leaving it saves what the page holds (the window, page_changed)
+            return True
         file = self.source.file_for(tab.path)
         shared = tab.path == self._slide_path
         if file is not None and not shared and file.dirty and not (autosave_on() and file.write_now(force=True)):
@@ -1233,6 +1292,8 @@ class CentreColumn(QFrame):
     def reveal_tab(self, tab: CentreTab) -> None:
         """Reveal in Explorer: open the folder of the tab's file (the focused slide's for the slide tab) in the
         OS's file manager."""
+        if tab.kind == PAGE:
+            return
         deck = self.tab_deck(tab)
         path = tab.path if tab.kind == FILE else (
             self._slide_path if tab is self._working_tab() and self._slide_path is not None
@@ -1270,13 +1331,18 @@ class CentreColumn(QFrame):
         series goes on until Ctrl is released."""
         if len(self.tabs.tabs) < 2:
             return
-        if not self.tabs.cycling:
-            QApplication.instance().installEventFilter(self._ctrl)
+        # Keys reach the native window before the widget with the focus. Not a filter on the application: that crashes
+        # with Qt WebEngine (see polling._Monitor). Every time: the first web view gives the window a new handle.
+        handle = self.window().windowHandle()
+        if handle is not None:
+            handle.installEventFilter(self._ctrl)
         self.tabs.cycle(step)
 
     def end_tab_cycle(self) -> None:
         """The Ctrl+Tab series is over: the tab it stopped at is the most recently used."""
-        QApplication.instance().removeEventFilter(self._ctrl)
+        handle = self.window().windowHandle()
+        if handle is not None:
+            handle.removeEventFilter(self._ctrl)
         self.tabs.end_cycle()
 
     def step_tab(self, direction: int) -> None:
@@ -1304,6 +1370,8 @@ class CentreColumn(QFrame):
         self._keep_work(slide_list.work() if slide_list is not None else None)      # the deck on show, as it is now
         saved, active = [], None
         for tab in self.tabs.tabs:
+            if tab.kind == PAGE:
+                continue           # not remembered (page-tabs.md 6): older versions read the saved tabs unchanged
             context = tab.context if isinstance(tab.context, Path) else None
             entry = {"kind": tab.kind, "deck": self._rel(context), "mode": tab.mode}
             if tab.kind == FILE:
@@ -1421,6 +1489,11 @@ class CentreColumn(QFrame):
         tab = self.tabs.active
         if self._adopting:                  # the deck's own mode, which is the working tab's (adopt_deck puts this tab's back)
             return
+        if tab.kind == PAGE:
+            # A mode clicked on a page tab: the working tab comes back in it (the window calls leave_page()).
+            if not self._switching:
+                self._working_tab().mode = mode
+            return
         if tab.source_only and mode != "source":
             self.state.set_mode("source")
             return
@@ -1510,6 +1583,12 @@ class CentreColumn(QFrame):
     def refresh(self) -> None:
         """Bring the visible views up to date with the state."""
         self._forget_missing_tabs()
+        if self.tabs.active.kind == PAGE:
+            # The page is on show: the slide views wait (showing the working tab again refreshes them).
+            for tab in self.tabs.tabs:
+                if tab.kind == DECK or tab.slide:
+                    self.tab_strip.set_label(tab, *self._tab_label(tab))
+            return
         mode = self.state.mode
         if self._slide_path is not None and not self._slide_path.is_file():
             self._slide_path = self._focused_path()   # renamed or deleted meanwhile

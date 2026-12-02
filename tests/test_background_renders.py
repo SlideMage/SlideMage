@@ -121,15 +121,36 @@ def manual_units(project, renderer, view="instructor", *, start_at=None, context
     return background_renders.deck_units(project, deck, view, "EN", start_at, context_ready)
 
 
-def test_units_of_a_deck_follow_deck_order_and_start_at_the_last_slide(project, store, raster):
+def test_around_renders_windows_round_the_active_slide_alternately_before_and_after():
+    around = background_renders.around
+    items = list(range(100))
+    order = around(items, 50, 16)
+    assert order[:16] == list(range(43, 59))            # A-7 .. A+8
+    assert order[16:32] == list(range(27, 43))          # A-23 .. A-8
+    assert order[32:48] == list(range(59, 75))          # A+9 .. A+24
+    assert order[48:64] == list(range(11, 27))
+    assert order[64:80] == list(range(75, 91))
+    # The start is reached: the rest before it (shorter than a window), then only outward after.
+    assert order[80:91] == list(range(0, 11)) and order[91:] == list(range(91, 100))
+    assert sorted(order) == items
+    near_start = around(items, 3, 16)
+    assert near_start[:12] == list(range(0, 12)) and near_start[12:] == list(range(12, 100))
+    near_end = around(items, 98, 16)
+    assert near_end[:9] == list(range(91, 100)) and near_end[9:25] == list(range(75, 91))
+    assert around(items, 5, 1)[:5] == [5, 4, 6, 3, 7]
+    assert around([], 0, 16) == [] and around(items[:5], 9, 16) == items[:5]
+
+
+def test_units_of_a_deck_follow_deck_order_and_start_round_the_last_slide(project, store, raster):
     r = make(project, store, raster)
     deck = deck_named(r, "slidemage-manual")
     units = manual_units(project, r)
     assert len(units) > 20 and units[0].frame_number == 1 and all(u.view == "instructor" for u in units)
     middle = units[10].id_slug
     bare = middle.split("-")[0]
-    wrapped = manual_units(project, r, start_at=bare)
-    assert wrapped[0].id_slug == middle and [u.id_slug for u in wrapped] == [u.id_slug for u in units[10:] + units[:10]]
+    windowed = background_renders.deck_units(project, deck, "instructor", "EN", bare, window=4)
+    assert [u.id_slug for u in windowed] == [u.id_slug for u in background_renders.around(units, 10, 4)]
+    assert [u.id_slug for u in windowed[:4]] == [u.id_slug for u in units[9:13]]
     for view in VIEWS:
         units = background_renders.deck_units(project, deck, view, "EN", context_ready=lambda: True)
         rows = deck_outline.outline_rows(project, deck, view, "EN")
@@ -137,6 +158,65 @@ def test_units_of_a_deck_follow_deck_order_and_start_at_the_last_slide(project, 
         assert [(u.id_slug, u.frame_number) for u in units] == [(row.call.id_slug, row.frame_number) for row in visible]
         # The manual repeats \slidestep calls, with hidden steps between the visible ones.
         assert any(row.frame_number != row.position for row in visible)
+
+
+def test_the_sweep_starts_with_the_view_and_slides_on_screen(project, store, raster, monkeypatch):
+    r = make(project, store, raster, batch=4)
+    manual = deck_named(r, "slidemage-manual")
+    monkeypatch.setattr(r, "ordered_decks", lambda: [manual])
+    bare = background_renders.deck_units(project, manual, "after-course", "EN")[10].id_slug.split("-")[0]
+    store.touch_deck(manual.name, opened=True, slide=bare, view="after-course", language="en")
+    plan = r.scan()
+    assert list(dict.fromkeys(u.view for _, u in plan)) == ["after-course", "instructor", "during-course"]
+    expected = background_renders.deck_units(project, manual, "after-course", "EN", bare, window=4)
+    assert [u.id_slug for _, u in plan if u.view == "after-course"] == [u.id_slug for u in expected]
+    assert background_renders._first(["EN", "DE"], "de") == ["DE", "EN"]
+    assert background_renders._first(list(VIEWS), None) == list(VIEWS)
+
+
+def test_a_move_during_the_rescan_is_kept_for_the_next_step(project, store, raster, monkeypatch):
+    """2026-11-30 review: the flag was cleared after the scan, so a move made while it ran was lost."""
+    r = make(project, store, raster)
+    manual = deck_named(r, "slidemage-manual")
+    monkeypatch.setattr(r, "_open_deck", lambda: manual)
+    limit_to_instructor(r, manual, monkeypatch)
+    scan = r.scan
+
+    def moved_meanwhile():
+        plan = scan()
+        r.refocus()                     # the user clicked another slide while the decks were read
+        return plan
+
+    monkeypatch.setattr(r, "scan", moved_meanwhile)
+    r.refocus()
+    r.tick()
+    assert r._refocus                   # still to answer at the next step
+
+
+def test_a_move_to_another_slide_reorders_the_queue_once_rendering_may_start(project, store, raster, monkeypatch):
+    r = make(project, store, raster)
+    manual = deck_named(r, "slidemage-manual")
+    monkeypatch.setattr(r, "_open_deck", lambda: manual)
+    limit_to_instructor(r, manual, monkeypatch)
+
+    def first_queued():
+        return min(r.scheduler.jobs(P_IDLE), key=lambda job: job.order()).payload[0][0].id_slug
+
+    units = manual_units(project, r)
+    r.tick()
+    assert first_queued() == units[0].id_slug
+    bare = units[10].id_slug.split("-")[0]
+    store.touch_deck(manual.name, slide=bare)
+    r.refocus()
+    r.gate.last_input = 999.0                   # the user is at work: no rescan yet, the queue stays as it is
+    r.tick()
+    assert r._refocus and first_queued() == units[0].id_slug
+    r.gate.last_input = 0.0
+    r.tick()
+    expected = background_renders.deck_units(project, manual, "instructor", "EN", bare, window=1)
+    assert not r._refocus and first_queued() == expected[0].id_slug
+    order = sorted(r.scheduler.jobs(P_IDLE), key=lambda job: job.order())
+    assert [job.payload[0][0].id_slug for job in order] == [u.id_slug for u in expected[:len(order)]]
 
 
 def test_inserting_a_slide_plans_only_the_new_numbers_and_units(project, store, raster):

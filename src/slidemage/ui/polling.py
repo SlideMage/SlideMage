@@ -34,7 +34,11 @@ POWER_CHECK_MS = 120_000        # how often the power state is read while the wi
 
 class _Monitor(QObject):
     """What the application looks like from outside: seen or not, active or not, on battery or not. One per
-    QApplication; tests set the state by hand with `set_seen`, `set_active` and `set_battery`."""
+    QApplication; tests set the state by hand with `set_seen`, `set_active` and `set_battery`.
+
+    It filters the events of the top-level windows only, never the application's: a Python filter there crashes in
+    Shiboken when it wraps Qt WebEngine's private focus objects (the first terminal). The main window is handed over
+    (`watch`); other windows are found at every look."""
 
     def __init__(self, app: QApplication) -> None:
         super().__init__(app)
@@ -45,8 +49,8 @@ class _Monitor(QObject):
         self.stretch_on_battery = lambda: True      # the window sets it: the setting "Only on mains power"
         self.inactive_since: Optional[float] = None
         self._polls: "weakref.WeakSet[PollTimer]" = weakref.WeakSet()
+        self._watched: "weakref.WeakSet[QWidget]" = weakref.WeakSet()
         self._app_hidden = False
-        app.installEventFilter(self)
         app.applicationStateChanged.connect(self._on_application_state)
         self._power = QTimer(self)
         self._power.setInterval(POWER_CHECK_MS)
@@ -55,15 +59,20 @@ class _Monitor(QObject):
 
     # -- what the application says -------------------------------------------------------------
 
-    def eventFilter(self, obj, event) -> bool:
-        kind = event.type()
-        if kind in (QEvent.Type.WindowStateChange, QEvent.Type.Show, QEvent.Type.Hide) \
-                and isinstance(obj, QWidget) and obj.isWindow():
+    def watch(self, window: QWidget) -> None:
+        if window not in self._watched:
+            window.installEventFilter(self)
+            self._watched.add(window)
+
+    def eventFilter(self, _window, event) -> bool:
+        if event.type() in (QEvent.Type.WindowStateChange, QEvent.Type.Show, QEvent.Type.Hide):
             self._look_at_windows()
         return False
 
     def _look_at_windows(self) -> None:
         windows = [w for w in self.app.topLevelWidgets() if w.isWindow()]
+        for window in windows:
+            self.watch(window)
         showing = any(w.isVisible() and not w.isMinimized() for w in windows)
         minimized = any(w.isVisible() and w.isMinimized() for w in windows)
         # Only a minimized window makes it "unseen": nothing shown at all is how a test or a closing app looks.

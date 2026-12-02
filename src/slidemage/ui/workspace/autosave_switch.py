@@ -10,11 +10,11 @@ from __future__ import annotations
 from typing import Callable
 
 from PySide6.QtCore import QEvent, QObject, Qt
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QMenuBar, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QMenuBar, QWidget
 
 from ..kit.tokens import SPACE
 from ..kit import kit_qss as q
-from ..kit.widgets import SegmentedControl
+from ..kit.widgets import SegmentedControl, set_property
 from .source_file import autosave_on
 
 ON, OFF = "on", "off"
@@ -33,16 +33,25 @@ class AutoSaveSwitch(QWidget):
         self.label = QLabel("AutoSave")
         self.label.setObjectName(q.TOPBAR_LABEL)
         layout.addWidget(self.label)
-        self.control = SegmentedControl([(ON, "On"), (OFF, "Off")], current=ON if autosave_on() else OFF, roving=True)
+        self.control = SegmentedControl([(ON, "On"), (OFF, "Off")], current=ON if autosave_on() else OFF,
+                                        tones={ON: "ok", OFF: "warning"}, icons={ON: "sync", OFF: "sync_disabled"},
+                                        roving=True)
         self.control.setToolTip(TOOLTIP)
         self.control.setAccessibleName("AutoSave")
         self.control.changed.connect(lambda key: set_autosave(key == ON))
-        layout.addWidget(self.control)
+        self.frame = QFrame()           # tinted with the state, as the AI switch's is with the route
+        self.frame.setObjectName(q.AUTOSAVE_FRAME)
+        frame_layout = QHBoxLayout(self.frame)
+        frame_layout.setContentsMargins(0, 0, 0, 0)
+        frame_layout.addWidget(self.control)
+        layout.addWidget(self.frame)
         self.setToolTip(TOOLTIP)
+        self.refresh()
 
     def refresh(self) -> None:
         """Show the setting as it is now (after Settings, File or Ctrl+K changed it)."""
         self.control.set_current(ON if autosave_on() else OFF)
+        set_property(self.frame, "on", self.is_on())
 
     def add_trailing(self, widget: QWidget) -> None:
         """A small indicator after the switch, which rides with it (the debug log's chip, debug_log_ui.py)."""
@@ -68,8 +77,8 @@ class AutoSaveSwitch(QWidget):
         # Slimmer segments than the top bar's, so that the bar keeps its own height (the window's 640 px minimum).
         room = bar.sizeHint().height() - 4
         self.control.layout().setContentsMargins(SPACE.s_2xs, SPACE.s_2xs, SPACE.s_2xs, SPACE.s_2xs)
+        self.control.set_segment_height(room - 6)      # the control's margins and the frame's border
         for button in self.control.buttons():
-            button.setFixedHeight(room - 4)
             # The kit's segment padding (and its focus ring's) is for the top bar's taller segments.
             button.setStyleSheet("QPushButton { padding-top: 0px; padding-bottom: 0px; }")
         self._placer = _Placer(self, bar)

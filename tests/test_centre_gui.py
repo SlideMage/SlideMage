@@ -1080,6 +1080,16 @@ def test_unsaved_edits_of_a_tab_out_of_view_are_counted_and_its_tab_is_shown_for
     assert not centre.state.dirty
 
 
+def test_releasing_ctrl_ends_the_tab_series(centre, files):
+    centre.open_file(files.deck)
+    centre.show()
+    centre.cycle_tabs(1)
+    assert centre.tabs.cycling
+    QTest.keyRelease(centre.windowHandle(), Qt.Key.Key_Control)       # as the keyboard does: to the native window
+    assert not centre.tabs.cycling
+    centre.hide()
+
+
 def test_ctrl_tab_cycles_in_most_recently_used_order_and_ctrl_pgdown_in_strip_order(centre, files):
     centre.open_file(files.deck)
     centre.open_file(files.bib)                              # bib, deck, slide

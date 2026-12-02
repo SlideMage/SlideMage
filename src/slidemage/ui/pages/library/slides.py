@@ -16,6 +16,7 @@ from .... import (alt_blocks, deck_context, deck_editor, deck_scan, library_data
 from ....slide_similarity import user_slides
 from ...background import run_in_background
 from ...kit.flow import FlowLayout
+from ...kit import kit_qss as q
 from ...kit.tokens import RADIUS_LG
 from ...kit.widgets import (Button, Card, Chip, Field, ModalSheet, Surface, ToggleChip,
                             RowButton, caption, clear_layout, enable_clear_button, text_label)
@@ -204,6 +205,8 @@ class SlidesView(Surface):
         self.status = caption("Loading slides…")
         column.addWidget(self.status)
         self.grid = QListView()
+        self.grid.setObjectName(q.SURFACE)          # on the centre's card, as the Library is a tab (page-tabs.md)
+        self.grid.viewport().setObjectName(q.SURFACE)
         self.grid.setViewMode(QListView.ViewMode.IconMode)
         self.grid.setResizeMode(QListView.ResizeMode.Adjust)
         self.grid.setMovement(QListView.Movement.Static)
@@ -486,7 +489,7 @@ class SlidesView(Surface):
 
     def _open_deck(self, deck, block=None):
         row = self._current
-        self.app.stack.setCurrentWidget(self.app.centre)
+        self.app.centre.leave_page()          # the deck's working tab, out of the Library's tab
         self.app.state.set_deck(deck_scan.read_deck(deck.path))
         self.app.slide_list.focus(block, {slide_language.bare_id(s) for s in row.members})
         self.app.state.set_mode("preview")

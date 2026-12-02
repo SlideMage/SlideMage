@@ -11,6 +11,9 @@ source, SlideMage.bib, test-slides.tex, or a slide's file), until it is closed. 
 Source, ...) it was last shown in; a file tab of a file that is no slide shows the Source view alone, a slide's file
 tab has every mode.
 
+A page tab (docs/plans/page-tabs.md) holds a page of its own instead of a slide or file: Image descriptions or the
+Library. It belongs to no deck, can always be closed, and there is at most one per page.
+
 `TabStrip` draws the tabs and says what the user did to them (activate, close with the "x", the middle button or a
 tab's right-click menu: Close, Close others, Close all to the right, Duplicate tab, Show in Explorer, D5 of the plan); what that
 means is the centre's (centre.py).
@@ -31,7 +34,7 @@ from ..kit import kit_qss as q
 from ..kit.widgets import ClickFrame, ElidedLabel, IconButton, PopoverMenu, Surface
 from .state import DeckWork
 
-DECK, FILE = "deck", "file"
+DECK, FILE, PAGE = "deck", "file", "page"
 SLIDE = DECK            # the working tab was "the slide tab" before docs/plans/tab-contexts.md step 3b
 DECK_COLORS = 6        # the stripes of the decks' tabs: one of this many hues, in the order the decks were opened
 FOLLOW = "follow"       # a tab's context (docs/plans/tab-contexts.md): "whatever state.deck is"; a Path would name a deck, None no deck
@@ -51,10 +54,11 @@ class CentreTab:
     context: object = FOLLOW                        # the deck it belongs to: a deck's Path, or None; FOLLOW (the deck on show) only before the window binds it
     work: Optional[DeckWork] = None                 # a working tab: its deck as it was left (kept when another deck is shown)
     deck_closable: bool = False                     # a working tab can be closed while another deck is open (set by CentreTabs)
+    page: str = ""                                  # a page tab: which page ("images", "library")
 
     @property
     def closable(self) -> bool:
-        return self.kind == FILE or (self.kind == DECK and self.deck_closable)
+        return self.kind in (FILE, PAGE) or (self.kind == DECK and self.deck_closable)
 
     @property
     def source_only(self) -> bool:
@@ -174,6 +178,20 @@ class CentreTabs(QObject):
     def tab_for(self, path: Path) -> Optional[CentreTab]:
         return next((t for t in self._tabs if t.kind == FILE and t.path == path), None)
 
+    def page_tab(self, page: str) -> Optional[CentreTab]:
+        return next((t for t in self._tabs if t.kind == PAGE and t.page == page), None)
+
+    def add_page(self, page: str) -> CentreTab:
+        """The tab of the page `page`, opened at the end of the strip unless it has one; it is not shown yet."""
+        tab = self.page_tab(page)
+        if tab is not None:
+            return tab
+        tab = CentreTab(PAGE, mode="", context=None, page=page)
+        self._tabs.append(tab)
+        self._mru.append(tab)
+        self.tabs_changed.emit()
+        return tab
+
     def add_file(self, path: Path, on_saved: Optional[Callable[[tuple[str, str]], None]] = None, *, slide: bool = False,
                  occurrence: Optional[tuple] = None, mode: str = "source") -> CentreTab:
         """The file tab of `path`, opened at the end of the strip unless it has one; it is not shown yet. `slide`:
@@ -218,13 +236,13 @@ class CentreTabs(QObject):
         return self._active
 
     def close_others(self, tab: CentreTab) -> list[CentreTab]:
-        """The other file tabs (the tab strip's context menu's Close others), in strip order; a deck is closed from its
-        own working tab."""
-        return [t for t in self._tabs if t.kind == FILE and t is not tab]
+        """The other file and page tabs (the tab strip's context menu's Close others), in strip order; a deck is closed
+        from its own working tab."""
+        return [t for t in self._tabs if t.kind in (FILE, PAGE) and t is not tab]
 
     def close_right(self, tab: CentreTab) -> list[CentreTab]:
-        """The file tabs after `tab` in strip order (Close all to the right)."""
-        return [t for t in self._tabs[self._tabs.index(tab) + 1:] if t.kind == FILE]
+        """The file and page tabs after `tab` in strip order (Close all to the right)."""
+        return [t for t in self._tabs[self._tabs.index(tab) + 1:] if t.kind in (FILE, PAGE)]
 
     def cycle(self, step: int = 1) -> CentreTab:
         """Ctrl+Tab (`step` 1) and Ctrl+Shift+Tab (-1): show the next (previous) tab in most-recently-used order.
@@ -278,7 +296,7 @@ class _TabButton(ClickFrame):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         row = QHBoxLayout(self)
-        row.setContentsMargins(SPACE.xl, 0, SPACE.xs if tab.kind in (FILE, DECK) else SPACE.xl, 0)
+        row.setContentsMargins(SPACE.xl, 0, SPACE.xs, 0)
         self.deck_name = ""
         row.setSpacing(SPACE.s_2xs)
         self.label = ElidedLabel()
@@ -286,10 +304,10 @@ class _TabButton(ClickFrame):
         self.label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         row.addWidget(self.label, 1)
         self.close_button: Optional[IconButton] = None
-        if tab.kind in (FILE, DECK):
+        if tab.kind in (FILE, DECK, PAGE):
             # Compact tab actions preserve the tab height and leave room for the filename. A working tab's is there
             # only while another deck is open (set_closable).
-            self.close_button = IconButton("close", "Close tab" if tab.kind == FILE else "Close deck", size=14)
+            self.close_button = IconButton("close", "Close deck" if tab.kind == DECK else "Close tab", size=14)
             self.close_button.clicked.connect(self.close_requested)
             row.addWidget(self.close_button)
             self.close_button.setVisible(tab.closable)
@@ -361,7 +379,8 @@ class _TabButton(ClickFrame):
         menu.add_item("duplicate", "Duplicate tab", enabled=self.tab.kind == DECK,
                       detail="" if self.tab.kind == DECK else "Only the slide tab can be duplicated",
                       tip="Open the same deck in a second tab")
-        menu.add_item("reveal", open_path.REVEAL_TEXT, tip="Show the tab's file in the file manager")
+        menu.add_item("reveal", open_path.REVEAL_TEXT, enabled=self.tab.kind != PAGE,
+                      tip="Show the tab's file in the file manager")
         menu.triggered.connect(self._on_menu_action)
         return menu
 
