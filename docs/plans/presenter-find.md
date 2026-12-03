@@ -4,7 +4,8 @@ Requested by the user on 2026-12-03: a find function in SlideMage Presenter that
 shows the matching slides as previews (thumbnails, matches highlighted). Choosing a hit jumps straight to that slide,
 for the audience too (user decision 2026-12-03). The audience never sees the search itself. Shortcut Ctrl+F.
 
-**Status: plan only.** Nothing is built until the user agrees to it and answers the open questions at the end.
+**Status: plan only.** Nothing is built until the user agrees to it. The user answered the open questions on
+2026-12-03 (see "Decisions" at the end); the design below follows those answers.
 
 It applies to SlideMage's Present mode and the standalone SlideMage Presenter alike: both run the same
 `PresentationController` (`src/slidemage/ui/presentation/controller.py`) and its two windows (`audience_window.py`).
@@ -40,30 +41,41 @@ presenter's screen during a talk is `PresenterWindow` in `audience_window.py`, s
   ligatures (ﬁ, ﬂ) come apart through NFKD; any run of whitespace, and line ends, become one space. A word
   hyphenated at a line end (`exam-` / `ple`) is joined when the hyphen is the last character of its line (small
   heuristic, tested). The mapping keeps every normalised character pointing at the box of its source character.
-- `FindIndex.search(query) -> list[Hit]`: plain substring search of the normalised query (no regular expressions,
+- `FindIndex.search(query, notes=True) -> list[Hit]`: the notes are always indexed (cheap); `notes=False` leaves
+  them out of the search, so the switch (section 3) needs no rebuild. Plain substring search of the normalised query (no regular expressions,
   no whole-word option in the first version). Empty or one-character queries return nothing.
 - **Grouping by slide:** with a `FrameMap`, the pages of one frame give **one** `Hit`: the slide number, the page to
   jump to, the boxes to highlight on that page, a line of context (about 60 characters around the first match) and
   whether the match is in the slide or only in its notes. Without a frame map each page is its own hit.
 - **Which page of a slide to jump to:** the first reveal step on which the match is visible (overlays repeat earlier
   text on later steps, so a match on step 1 jumps to step 1, a match that only appears on step 3 jumps to step 3).
-  See open question 3.
+  (Decided by the user 2026-12-03.)
 - Hits come in slide order. A count of matches per slide is kept for the label ("3 matches").
 
 ### 2. Building it in the background
 
-- The index is built **once per presentation, when Find is first opened** (most talks never open it), with
-  `ui.background.run_in_background` and a cancel event; the controller keeps it until the presentation ends and
-  cancels it in `end()`. Opening Find while it builds shows "Reading the slides… 40 / 120" and searches once it is
-  ready (typing is never blocked).
-- Measured target (step 1 measures it on a 100-slide presenter PDF): well under a second for a typical deck.
-  If it is fast enough, an alternative is to build it right after the presentation starts so Find opens ready.
+- The index is built **once per presentation, in the background right after the talk has started** (user,
+  2026-12-03), so Find usually opens ready. The controller starts it with `ui.background.run_in_background` and a
+  cancel event a moment after both windows are shown (a `QTimer.singleShot` of about 2 s, so the first slide and
+  the windows come up first), keeps the result until the presentation ends, and cancels the build in `end()`.
+- The worker opens **its own** PyMuPDF document of the PDF, so the deck's document stays on the GUI thread. It reads
+  one page at a time and yields between pages (`time.sleep(0)`), so even if MuPDF holds Python's lock while it
+  reads a page, the GUI thread waits at most one page's reading (a few milliseconds) and a key press never feels
+  slow. Step 1 measures this; if one page ever takes long enough to be felt, the build reads the slide half and the
+  notes half as separate calls.
+- Opening Find before the index is ready shows "Reading the slides… 40 / 120" and searches as soon as it is ready
+  (typing is never blocked). A failed build (the file vanished, a damaged page) is logged; Find then says "Find is
+  not available for this PDF" and the talk goes on.
 
 ### 3. The Find panel (`ui/presentation/find_panel.py`, new)
 
 - A panel laid **over** the presenter window's body (a child of `PresenterWindow`, like its toast, dimming the
   layout behind it), so the layout profile and its widgets are untouched and nothing changes on the projector.
-- Top: a search field (placeholder "Find in the slides"), the hit count ("12 slides"), a close button (x).
+- Top: a search field (placeholder "Find in the slides"), a **"Search notes too"** switch (a checkbox, on by
+  default; shown only when the PDF has notes), the hit count ("12 slides"), a close button (x). The switch is
+  remembered as a new presentation setting `find_in_notes: bool = True` in `PresentationSettings`
+  (`presentation/settings.py`), saved like the layout profile is (`_stored` and `save_settings`), and also offered
+  on the Presentation settings page (`settings_page.py`).
 - Below: a grid of thumbnails (`QListView` in icon mode with a small model and a delegate), one per hit, in slide
   order. Each shows the slide image with the matched words **highlighted** (translucent accent boxes painted over
   the image from the hit's boxes), its slide number and step ("Slide 14 · step 2"), and the context line with the
@@ -79,32 +91,37 @@ presenter's screen during a talk is `PresenterWindow` in `audience_window.py`, s
 - **Ctrl+F** (presenter window) opens the panel, or focuses and selects its field when it is open. A **Find** button
   in the toolbar does the same ("Find in the slides (Ctrl+F)").
 - In the panel: typing edits the query; **Up/Down** and **Page Up/Down** move through the hits while the text
-  cursor stays in the field (Left/Right/Home/End edit the query); **Enter** or a double-click (or a single click, see open question 5) jumps to
-  the selected hit and closes the panel; **Esc** closes the panel without moving.
+  cursor stays in the field (Left/Right/Home/End edit the query); **Enter** or a double-click jumps to
+  the selected hit and closes the panel; a single click only selects (user, 2026-12-03); **Esc** closes the panel
+  without moving.
 - While the panel is open **no key reaches the presentation controls**: Space, digits, B, F, Esc and the wheel act
   on the panel, so typing "Black" never blacks out the projector. Only Ctrl+F and the panel's own keys work.
 - The jump uses `session.jump_to(page)`, so **Alt+Left** returns to where the search started, and black ends as with
-  any navigation. A frozen projector stays frozen (as with any navigation), see open question 4.
+  any navigation. A frozen projector stays frozen, as with any navigation (user, 2026-12-03).
 - The panel remembers the last query for the presentation: Ctrl+F again shows it selected with its hits, so
   "next match" is Ctrl+F, Down, Enter. (A separate F3 / "find next without the panel" is not in the first version.)
 
 ### 5. Where Find is offered
 
 - **Two screens:** in the presenter window, as above. The audience window ignores Ctrl+F.
-- **One screen:** there is no presenter window, so whatever Find shows the audience sees. See open question 1.
+- **One screen:** there is no presenter window, so Find opens over the full-screen slide in the audience window
+  (the only window) and everyone sees it (user, 2026-12-03: offer it anyway). Same panel, keys and jump; the panel
+  is laid over the audience window there.
 
 ## Steps
 
 1. **Measure** index building and thumbnail rendering on a large presenter PDF and a plain PDF (time per page,
-   memory). Decide: build on first Ctrl+F (default) or at the start.
+   memory), and the longest single page read, i.e. the longest the GUI thread could wait while the background build
+   runs during a talk.
 2. **`find_index.py`** with normalising, the character-to-box mapping, the search and the grouping by frame;
    unit tests (below). No Qt.
 3. **`PresentationDeck.render_thumbnail`** with its own small cache.
-4. **Controller:** Ctrl+F before the `F` branch in `key_press`; the background build with cancel on `end()`;
-   `open_find()`, `jump_to_hit(hit)`; the Find button in `_toolbar`.
-5. **`find_panel.py`:** the overlay, field, grid, delegate with highlights and context, keys, debounce, the
-   "Reading the slides…" state, "No slide contains “…”" when nothing is found.
-6. **One-screen behaviour** as the user decides (open question 1).
+4. **Controller and settings:** Ctrl+F before the `F` branch in `key_press`; the background build started shortly
+   after `start()`, cancelled in `end()`; `open_find()`, `jump_to_hit(hit)`; the Find button in `_toolbar`;
+   `find_in_notes` in `PresentationSettings` and on the settings page.
+5. **`find_panel.py`:** the overlay, field, notes switch, grid, delegate with highlights and context, keys,
+   debounce, the "Reading the slides…" state, "No slide contains “…”" when nothing is found.
+6. **One screen:** the same panel over the audience window (the only window there).
 7. **Docs and changelog:** the Presenter's key list (wherever the shortcuts are documented, e.g. the help or
    README section on presenting), a `changes/` fragment (kind `new`).
 8. **Try it by hand** in both builds (Present mode in SlideMage and the standalone Presenter), with two screens and
@@ -118,7 +135,8 @@ presenter's screen during a talk is `PresenterWindow` in `audience_window.py`, s
     over two lines; a hyphenated word at a line end.
   - grouping: a frame of three reveal steps whose text appears on step 1 gives one hit jumping to step 1; text that
     appears only on step 3 jumps to step 3; without a frame map each page is a hit.
-  - slide vs notes: a match only in the notes half gives a hit marked "in notes"; a plain PDF has no notes part.
+  - slide vs notes: a match only in the notes half gives a hit marked "in notes"; with `notes=False` it gives none;
+    a plain PDF has no notes part.
   - boxes: the highlight boxes of a match lie inside the slide half and in 0..1.
   - empty, one-character and not-found queries.
 - GUI tests (`tests/test_presentation_gui.py` style, offscreen):
@@ -126,22 +144,24 @@ presenter's screen during a talk is `PresenterWindow` in `audience_window.py`, s
   - with the panel open, Space / digits / B / Esc do not change the session; Esc closes the panel and the page is
     unchanged.
   - Enter on a hit moves `session.page` (and so the audience view's page) to the hit's page; Alt+Left returns.
-  - the audience window shows no panel and ignores Ctrl+F.
-  - the background build is cancelled when the presentation ends during it.
+  - with two screens the audience window shows no panel and ignores Ctrl+F; with one screen Ctrl+F opens the panel
+    over the audience window.
+  - a single click selects a hit without moving; a double-click jumps.
+  - a jump while the projector is frozen moves the presenter's page and leaves `frozen_page` as it was.
+  - the notes switch changes the hits at once and is saved in the settings.
+  - the background build starts after `start()` without blocking it, and is cancelled when the presentation ends
+    during it; Find opened before it is ready shows the reading state, then the hits.
   - thumbnails do not evict the main render cache.
 
-## Open questions for the user
+## Decisions (user, 2026-12-03)
 
-1. **One screen** (laptop only, the slide full-screen): there is no separate presenter view, so a search would be
-   seen by everyone. Offer Find there anyway (the audience sees the search), or say "Find needs a second screen",
-   as Freeze does today? *Suggested: offer it anyway; with one screen the presenter usually is the audience (rehearsal).*
-2. **Search the notes too?** In a presenter PDF the notes half has text as well. *Suggested: yes, hits only in the
-   notes are marked "in notes" and jump to their slide.*
-3. **Which reveal step to jump to** for a slide with overlays: the first step on which the match is visible
-   (*suggested*), the slide's first step, or its last (complete) step?
-4. **Frozen projector:** a jump while the projector is frozen changes only the presenter's view, as all navigation
-   does today. Keep that (*suggested*), or should a Find jump also unfreeze the projector?
-5. **Single click on a thumbnail:** jump at once (fast, but a misclick shows the audience the wrong slide), or only
-   select it and jump on Enter / double-click (*suggested*)?
-6. **Build the index** when Find is first opened (*suggested*; a short "Reading the slides…" the first time) or right
-   when the presentation starts (Find always opens ready, a little work at the start of every talk)?
+1. **One screen** (no separate presenter view): offer Find anyway; the audience then sees the search.
+2. **Notes:** searched too, hits only in the notes marked "in notes"; with a switch to turn it off (remembered).
+3. **Reveal steps:** jump to the first step on which the match is visible.
+4. **Frozen projector:** stays frozen; a Find jump moves only the presenter's view, like any navigation.
+5. **Single click** on a thumbnail only selects it; Enter or a double-click jumps.
+6. **The index** is built in the background right after the talk has started, so Find usually opens ready.
+
+## Open questions
+
+None left. Next: the user agrees to the plan, then step 1.
