@@ -10,6 +10,7 @@ at most about 4 ms, without it up to about 16 ms.
 """
 from __future__ import annotations
 
+import re
 import threading
 import time
 import unicodedata
@@ -27,6 +28,33 @@ MIN_QUERY = 2             # shorter queries find nothing (one letter would list 
 CONTEXT = 80              # characters of context on each side of a match (the panel shows two lines of it)
 HYPHENS = "-­‐"   # a line ending in one of these continues the word on the next line
 Box = tuple[float, float, float, float]
+# SlideMage prints a slide's id in its corner in some versions: it is never the slide's title.
+SLIDE_ID_RE = re.compile(r"^\(slide id:.*\)$")
+
+
+def first_line(text: str) -> str:
+    """A slide's title: its first line of text (beamer's frame title comes first), the slide id skipped."""
+    for line in text.splitlines():
+        line = " ".join(line.split())
+        if line and not SLIDE_ID_RE.match(line):
+            return line
+    return ""
+
+
+def section_starts(toc: list) -> list[tuple[int, str]]:
+    """(first page, 0-based, title) of every section: the PDF outline's top level (beamer's \\section)."""
+    if not toc:
+        return []
+    top = min(entry[0] for entry in toc)
+    return sorted((entry[2] - 1, " ".join(str(entry[1]).split())) for entry in toc if entry[0] == top and entry[2] >= 1)
+
+
+def section_of(starts: list[tuple[int, str]], page: int) -> str:
+    found = ""
+    for first, title in starts:
+        if first <= page:
+            found = title
+    return found
 
 
 def normalise_char(char: str) -> str:
@@ -145,6 +173,8 @@ class Hit:
     count: int                    # matches on `page` (in the notes, if in_notes)
     boxes: tuple[Box, ...]        # the matches on the slide of `page`, slide fractions (none if in_notes)
     context: tuple[str, str, str]  # (before, match, after) of the first match
+    title: str = ""               # the slide's title (its first line of text)
+    section: str = ""             # the section it belongs to ("" without one)
 
 
 @dataclass
@@ -152,6 +182,8 @@ class FindIndex:
     slides: list[PartText]
     notes: list[Optional[PartText]]
     frames: tuple[tuple[int, int], ...]      # (first page, last page) of every slide
+    titles: list[str] = field(default_factory=list)      # per slide
+    sections: list[str] = field(default_factory=list)    # per slide, "" before the first section or without any
 
     @property
     def has_notes(self) -> bool:
@@ -170,13 +202,15 @@ class FindIndex:
         return hits
 
     def _hit(self, query: str, number: int, first: int, last: int, notes: bool) -> Optional[Hit]:
+        about = {"title": self.titles[number - 1] if number <= len(self.titles) else "",
+                 "section": self.sections[number - 1] if number <= len(self.sections) else ""}
         for page in range(first, last + 1):
             part = self.slides[page]
             starts = part.find(query)
             if starts:
                 boxes = tuple(box for start in starts for box in part.match_boxes(start, len(query)))
                 return Hit(number, page, page - first + 1, last - first + 1, False, len(starts), boxes,
-                           part.context(starts[0], len(query)))
+                           part.context(starts[0], len(query)), **about)
         if not notes:
             return None
         for page in range(first, last + 1):
@@ -184,7 +218,7 @@ class FindIndex:
             starts = part.find(query) if part is not None else []
             if starts:
                 return Hit(number, page, page - first + 1, last - first + 1, True, len(starts), (),
-                           part.context(starts[0], len(query)))
+                           part.context(starts[0], len(query)), **about)
         return None
 
 
@@ -202,6 +236,7 @@ def build_index(path: Path | str, frames: Optional[FrameMap], two_up: bool, *,
     notes: list[Optional[PartText]] = []
     with pymupdf.open(str(path)) as doc:
         total = doc.page_count
+        starts = section_starts(doc.get_toc())
         for number in range(total):
             if cancel is not None and cancel.is_set():
                 raise Cancelled()
@@ -222,4 +257,5 @@ def build_index(path: Path | str, frames: Optional[FrameMap], two_up: bool, *,
         grouped = frames.frames
     else:
         grouped = tuple((page, page) for page in range(total))
-    return FindIndex(slides, notes, grouped)
+    return FindIndex(slides, notes, grouped, titles=[first_line(slides[first].text) for first, _last in grouped],
+                     sections=[section_of(starts, first) for first, _last in grouped])

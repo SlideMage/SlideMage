@@ -232,5 +232,50 @@ def test_context_shows_the_match_in_bold_on_the_first_line_and_escapes_text(qapp
     assert before.startswith("…") and QFontMetrics(font).horizontalAdvance(before) <= THUMB_WIDTH * 0.7 + 1
 
 
+def test_hits_are_grouped_under_section_headings_that_up_down_skip(tmp_path, qapp):
+    import pymupdf
+    from PySide6.QtWidgets import QWidget
+    from slidemage.presentation.find_index import build_index
+    from slidemage.ui.presentation.find_panel import HIT_ROLE, SECTION_ROLE
+
+    path = make_pdf(tmp_path / "s.pdf")                 # "Slide 1" .. "Slide 6"
+    with pymupdf.open(str(path)) as doc:
+        doc.set_toc([[1, "First part", 1], [1, "Second part", 4]])
+        doc.save(str(tmp_path / "t.pdf"))
+    deck = PresentationDeck(tmp_path / "t.pdf")
+    host = QWidget()
+    host.resize(1400, 900)
+    panel = FindPanel(host, deck, notes=True, current_slide=lambda: 1)
+    panel.set_index(build_index(deck.path, None, True, pause=0))
+    host.show()
+    panel.open()
+    panel.field.setText("slide")
+    panel.search()
+    kinds = [("H", panel.list.item(row).data(SECTION_ROLE)) if panel.list.item(row).data(SECTION_ROLE) is not None
+             else ("S", panel.list.item(row).data(HIT_ROLE).slide) for row in range(panel.list.count())]
+    assert kinds == [("H", "First part"), ("S", 1), ("S", 2), ("S", 3), ("H", "Second part"), ("S", 4), ("S", 5), ("S", 6)]
+    assert panel.current_hit().slide == 1
+    for _ in range(3):
+        type_key(panel, Key.Key_Down)
+    assert panel.current_hit().slide == 4                # over the heading
+    type_key(panel, Key.Key_Up)
+    assert panel.current_hit().slide == 3
+    pause(50)
+    heading, first_hit = panel.list.visualItemRect(panel.list.item(4)), panel.list.visualItemRect(panel.list.item(5))
+    assert heading.width() > 2 * first_hit.width() and first_hit.top() > heading.top()      # a row of its own
+    assert panel.list.item(0).flags() == Qt.ItemFlag.NoItemFlags
+    host.close()
+    deck.close()
+
+
+def test_the_line_under_a_thumbnail_is_the_slide_number_and_title():
+    from slidemage.presentation.find_index import Hit
+    from slidemage.ui.presentation.find_panel import hit_title
+
+    hit = Hit(14, 20, 2, 3, True, 2, (), ("", "x", ""), title="Results", section="Findings")
+    assert hit_title(hit) == "Slide 14 · Results"         # no step, no count; "in notes" is drawn at the right
+    assert hit_title(Hit(3, 2, 1, 1, False, 1, (), ("", "x", ""))) == "Slide 3"
+
+
 def test_the_setting_defaults_to_searching_the_notes():
     assert PresentationSettings().find_in_notes is True

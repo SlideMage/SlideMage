@@ -13,8 +13,9 @@ from slidemage.presentation.find_index import Cancelled, build_index, normalise
 from slidemage.presentation.frame_map import FrameMap
 
 
-def make_text_pdf(path, pages, two_up=True):
-    """`pages`: one (slide lines, notes lines) per page; each line is written under the one before."""
+def make_text_pdf(path, pages, two_up=True, toc=None):
+    """`pages`: one (slide lines, notes lines) per page; each line is written under the one before. `toc`: the
+    outline, [level, title, 1-based page] entries."""
     doc = pymupdf.open()
     for slide_lines, note_lines in pages:
         page = doc.new_page(width=SLIDE_WIDTH * (2 if two_up else 1), height=HEIGHT)
@@ -23,13 +24,30 @@ def make_text_pdf(path, pages, two_up=True):
         if two_up:
             for row, line in enumerate(note_lines):
                 page.insert_text((SLIDE_WIDTH + 20, 30 + 20 * row), line, fontsize=12)
+    if toc:
+        doc.set_toc(toc)
     doc.save(str(path))
     doc.close()
     return path
 
 
-def index_of(tmp_path, pages, frames=None, two_up=True):
-    return build_index(make_text_pdf(tmp_path / "t.pdf", pages, two_up), frames, two_up, pause=0)
+def index_of(tmp_path, pages, frames=None, two_up=True, toc=None):
+    return build_index(make_text_pdf(tmp_path / "t.pdf", pages, two_up, toc), frames, two_up, pause=0)
+
+
+def test_hits_carry_the_slide_title_and_its_section_from_the_outline(tmp_path):
+    pages = [(["(slide id: 1jh )", "The talk", "budget"], []), (["Intro", "budget one"], []),
+             (["Intro", "budget one", "more"], []), (["Results", "budget two"], []), (["Close", "budget"], [])]
+    toc = [[1, "Opening", 2], [2, "A subsection", 3], [1, "Findings", 4]]
+    index = index_of(tmp_path, pages, FrameMap(((0, 0), (1, 2), (3, 3), (4, 4))), toc=toc)
+    hits = index.search("budget")
+    assert [(hit.slide, hit.title, hit.section) for hit in hits] == [
+        (1, "The talk", ""), (2, "Intro", "Opening"), (3, "Results", "Findings"), (4, "Close", "Findings")]
+
+
+def test_without_an_outline_there_are_no_sections(tmp_path):
+    index = index_of(tmp_path, [(["Only", "x y"], [])])
+    assert [(hit.title, hit.section) for hit in index.search("x y")] == [("Only", "")]
 
 
 def test_normalise_ignores_case_accents_ligatures_and_spacing():

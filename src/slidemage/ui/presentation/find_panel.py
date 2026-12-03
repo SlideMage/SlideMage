@@ -21,43 +21,62 @@ from ...presentation.find_index import MIN_QUERY, FindIndex, Hit
 from ...presentation.pdf_source import PresentationDeck
 from ..kit.tokens import SPACE, STAGE, with_alpha
 
-THUMB_WIDTH = 312         # px of a hit's slide image (240 until the user asked for 30 % more, 2026-12-03)
+# px of a hit's slide image: 240 at first, then 30 % and another 20 % wider at the user's request (2026-12-03)
+THUMB_WIDTH = 374
 CONTEXT_LINES = 2         # lines of context under the title line
-TEXT_LINES = 1 + CONTEXT_LINES      # under the image: "Slide 14 · step 2 / 3", then the context
+TEXT_LINES = 1 + CONTEXT_LINES      # under the image: "Slide 14 · Its title", then the context
 SEARCH_DELAY_MS = 150     # the search runs this long after the last key
 HIGHLIGHT = QColor(255, 200, 0, 120)
 HIT_ROLE = Qt.ItemDataRole.UserRole
+SECTION_ROLE = Qt.ItemDataRole.UserRole + 1      # a section heading's row (not a hit)
+IN_NOTES = "in notes"
 Key = Qt.Key
 
 
 def hit_title(hit: Hit) -> str:
-    parts = [f"Slide {hit.slide}"]
-    if hit.steps > 1:
-        parts.append(f"step {hit.step} / {hit.steps}")
-    if hit.in_notes:
-        parts.append("in notes")
-    if hit.count > 1:
-        parts.append(f"{hit.count} matches")
-    return " · ".join(parts)
+    """"Slide 14 · Its title" (the line under a thumbnail; "in notes" goes to its right end)."""
+    return f"Slide {hit.slide} · {hit.title}" if hit.title else f"Slide {hit.slide}"
 
 
 class HitDelegate(QStyledItemDelegate):
-    """A hit: the slide with its matches highlighted, its number and step, and a line of context with the match in
-    bold."""
+    """A hit: the slide with its matches highlighted, its number and title ("in notes" at the right when it was
+    found only there), and two lines of context with the match in bold. A section heading spans the whole row."""
 
-    def __init__(self, deck: PresentationDeck, current_slide: Callable[[], int], parent=None) -> None:
+    def __init__(self, deck: PresentationDeck, current_slide: Callable[[], int], row_width: Callable[[], int],
+                 parent=None) -> None:
         super().__init__(parent)
-        self.deck, self.current_slide = deck, current_slide
+        self.deck, self.current_slide, self.row_width = deck, current_slide, row_width
         self.thumb_height = round(THUMB_WIDTH / deck.aspect)
 
     def cell(self, font: QFont) -> QSize:
         return QSize(THUMB_WIDTH + 2 * SPACE.md,
                      self.thumb_height + TEXT_LINES * QFontMetrics(font).lineSpacing() + 3 * SPACE.md)
 
-    def sizeHint(self, option, _index) -> QSize:
+    @staticmethod
+    def heading_font(font: QFont) -> QFont:
+        heading = QFont(font)
+        heading.setBold(True)
+        heading.setPointSizeF(font.pointSizeF() * 1.15 if font.pointSizeF() > 0 else 11)
+        return heading
+
+    def sizeHint(self, option, index) -> QSize:
+        if index.data(SECTION_ROLE) is not None:
+            return QSize(max(1, self.row_width()), QFontMetrics(self.heading_font(option.font)).lineSpacing() + 2 * SPACE.md)
         return self.cell(option.font)
 
     def paint(self, painter: QPainter, option, index) -> None:
+        section = index.data(SECTION_ROLE)
+        if section is not None:
+            painter.save()
+            painter.setFont(self.heading_font(option.font))
+            painter.setPen(QColor(STAGE.stage_text))
+            rect = option.rect.adjusted(SPACE.sm, 0, -SPACE.sm, 0)
+            painter.drawText(rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom,
+                             painter.fontMetrics().elidedText(section, Qt.TextElideMode.ElideRight, rect.width()))
+            painter.setPen(QColor(STAGE.stage_muted))
+            painter.drawLine(rect.bottomLeft(), rect.bottomRight())
+            painter.restore()
+            return
         hit: Hit = index.data(HIT_ROLE)
         if hit is None:
             return
@@ -83,9 +102,14 @@ class HitDelegate(QStyledItemDelegate):
             painter.drawRect(thumb.adjusted(-1, -1, 0, 0))
         metrics = QFontMetrics(option.font)
         line = QRect(cell.x() + SPACE.sm, thumb.bottom() + SPACE.sm, cell.width() - 2 * SPACE.sm, metrics.height())
+        title_width = line.width()
+        if hit.in_notes:
+            painter.setPen(QColor(STAGE.stage_muted))
+            painter.drawText(line, Qt.AlignmentFlag.AlignRight, IN_NOTES)
+            title_width -= metrics.horizontalAdvance(IN_NOTES) + SPACE.md
         painter.setPen(QColor(STAGE.stage_text))
-        title = hit_title(hit) + ("  (showing now)" if hit.slide == self.current_slide() else "")
-        painter.drawText(line, Qt.AlignmentFlag.AlignLeft, metrics.elidedText(title, Qt.TextElideMode.ElideRight, line.width()))
+        painter.drawText(QRect(line.x(), line.y(), max(0, title_width), line.height()), Qt.AlignmentFlag.AlignLeft,
+                         metrics.elidedText(hit_title(hit), Qt.TextElideMode.ElideRight, max(0, title_width)))
         area = QRect(line.x(), line.bottom() + 1, line.width(), CONTEXT_LINES * metrics.lineSpacing())
         self._context(painter, option.font, area, hit.context)
         painter.restore()
@@ -161,12 +185,18 @@ class FindPanel(QWidget):
         self.list.setWrapping(True)
         self.list.setResizeMode(QListView.ResizeMode.Adjust)
         self.list.setMovement(QListView.Movement.Static)
-        self.list.setUniformItemSizes(True)
+        self.list.setUniformItemSizes(False)       # a section heading is as wide as a row
+        self.list.setSpacing(SPACE.sm)
         self.list.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.list.setStyleSheet(f"QListWidget {{ background: {STAGE.stage_canvas}; border: none; }}")
-        self.delegate = HitDelegate(deck, current_slide, self.list)
+        self.delegate = HitDelegate(deck, current_slide, self._row_width, self.list)
         self.list.setItemDelegate(self.delegate)
-        self.list.setGridSize(self.delegate.cell(self.list.font()))
+        self.relayout = QTimer(self)
+        self.relayout.setSingleShot(True)
+        self.relayout.setInterval(0)
+        self.relayout.timeout.connect(self.list.doItemsLayout)
+        self.list.viewport().installEventFilter(self)
+        self.rows: list[int] = []                   # the list row of every hit (headings sit between them)
         column.addWidget(self.list, 1)
         self.timer = QTimer(self)
         self.timer.setSingleShot(True)
@@ -204,6 +234,8 @@ class FindPanel(QWidget):
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         if watched is self.host and event.type() == QEvent.Type.Resize and self.isVisible():
             self._fit()
+        elif watched is self.list.viewport() and event.type() == QEvent.Type.Resize:
+            self.relayout.start()               # the section headings follow the new width (once, after it settles)
         elif watched is self.field and event.type() == QEvent.Type.KeyPress:
             return self._key(event)
         return False
@@ -229,14 +261,33 @@ class FindPanel(QWidget):
         self.hits = (self.index.search(query, self.notes_switch.isChecked() or not self.deck.has_notes)
                      if self.index is not None else [])
         self.list.clear()
+        self.rows = []
+        grouped = any(hit.section for hit in self.hits)
+        section = None
         for hit in self.hits:
+            if grouped and hit.section != section:
+                section = hit.section
+                heading = QListWidgetItem()
+                heading.setData(SECTION_ROLE, section or "Before the first section")
+                heading.setFlags(Qt.ItemFlag.NoItemFlags)
+                self.list.addItem(heading)
             item = QListWidgetItem()
             item.setData(HIT_ROLE, hit)
-            item.setToolTip(f"{hit_title(hit)}\n{''.join(hit.context)}")
+            notes = f" ({IN_NOTES})" if hit.in_notes else ""
+            item.setToolTip(f"{hit_title(hit)}{notes}\n{''.join(hit.context)}")
+            self.rows.append(self.list.count())
             self.list.addItem(item)
-        if self.hits:
-            self.list.setCurrentRow(0)
+        if self.rows:
+            self.list.setCurrentRow(self.rows[0])
         self._show_status()
+
+    def _row_width(self) -> int:
+        """A section heading's width: a whole row of the list, so the hits after it start on a new row."""
+        return self.list.viewport().width() - 2 * self.list.spacing() - 1
+
+    def current_hit(self) -> Optional[Hit]:
+        item = self.list.currentItem()
+        return item.data(HIT_ROLE) if item is not None else None
 
     def _show_status(self) -> None:
         query = self.field.text().strip()
@@ -269,12 +320,16 @@ class FindPanel(QWidget):
     # -- keys, wheel and mouse ----------------------------------------------------------
 
     def _move(self, step: int) -> None:
-        if self.hits:
-            self.list.setCurrentRow(max(0, min(len(self.hits) - 1, self.list.currentRow() + step)))
-            self.list.scrollToItem(self.list.currentItem())
+        """Move `step` hits on (headings are skipped)."""
+        if not self.rows:
+            return
+        row = self.list.currentRow()
+        position = self.rows.index(row) if row in self.rows else 0
+        self.list.setCurrentRow(self.rows[max(0, min(len(self.rows) - 1, position + step))])
+        self.list.scrollToItem(self.list.currentItem())
 
     def _per_page(self) -> int:
-        grid = self.list.gridSize()
+        grid = self.delegate.cell(self.list.font()) + QSize(self.list.spacing(), self.list.spacing())
         viewport = self.list.viewport().size()
         return max(1, viewport.width() // max(1, grid.width())) * max(1, viewport.height() // max(1, grid.height()))
 
@@ -285,8 +340,7 @@ class FindPanel(QWidget):
         elif key in (Key.Key_Return, Key.Key_Enter):
             if self.timer.isActive():
                 self.search()           # Enter right after typing: the hits for what was typed
-            item = self.list.currentItem()
-            self.choose(item.data(HIT_ROLE) if item is not None else None)
+            self.choose(self.current_hit())
         elif key == Key.Key_Down:
             self._move(1)
         elif key == Key.Key_Up:
