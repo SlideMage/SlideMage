@@ -217,5 +217,20 @@ def test_thumbnails_do_not_push_slides_out_of_the_render_cache(tmp_path, qapp):
     deck.close()
 
 
+def test_context_shows_the_match_in_bold_on_the_first_line_and_escapes_text(qapp):
+    from PySide6.QtGui import QFont, QFontMetrics, QTextDocument
+    from slidemage.ui.presentation.find_panel import HitDelegate, THUMB_WIDTH
+
+    font = QFont()
+    html = HitDelegate.context_html(font, THUMB_WIDTH, ("x " * 300 + " a < b ", "match", " & more"))
+    assert "<b" in html and "match</b>" in html and "&lt; b" in html and "&amp; more" in html
+    document = QTextDocument()
+    document.setHtml(html)
+    text = document.toPlainText()
+    before = text[:text.index("match")]
+    # the long text before the match is cut down to 70 % of a line, so the match starts on the first line
+    assert before.startswith("…") and QFontMetrics(font).horizontalAdvance(before) <= THUMB_WIDTH * 0.7 + 1
+
+
 def test_the_setting_defaults_to_searching_the_notes():
     assert PresentationSettings().find_in_notes is True

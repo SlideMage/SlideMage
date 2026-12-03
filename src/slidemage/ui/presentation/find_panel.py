@@ -8,11 +8,12 @@ the chosen one and closes the panel, a single click only selects, Esc closes wit
 no key and no wheel turn reaches the presentation."""
 from __future__ import annotations
 
+import html
 from collections.abc import Callable
 from typing import Optional
 
 from PySide6.QtCore import QEvent, QObject, QRect, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen, QTextDocument
 from PySide6.QtWidgets import (QCheckBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QListView, QListWidget,
                                QListWidgetItem, QStyle, QStyledItemDelegate, QToolButton, QVBoxLayout, QWidget)
 
@@ -20,8 +21,9 @@ from ...presentation.find_index import MIN_QUERY, FindIndex, Hit
 from ...presentation.pdf_source import PresentationDeck
 from ..kit.tokens import SPACE, STAGE, with_alpha
 
-THUMB_WIDTH = 240         # px of a hit's slide image
-TEXT_LINES = 2            # under it: "Slide 14 · step 2 / 3" and the context
+THUMB_WIDTH = 312         # px of a hit's slide image (240 until the user asked for 30 % more, 2026-12-03)
+CONTEXT_LINES = 2         # lines of context under the title line
+TEXT_LINES = 1 + CONTEXT_LINES      # under the image: "Slide 14 · step 2 / 3", then the context
 SEARCH_DELAY_MS = 150     # the search runs this long after the last key
 HIGHLIGHT = QColor(255, 200, 0, 120)
 HIT_ROLE = Qt.ItemDataRole.UserRole
@@ -50,7 +52,7 @@ class HitDelegate(QStyledItemDelegate):
 
     def cell(self, font: QFont) -> QSize:
         return QSize(THUMB_WIDTH + 2 * SPACE.md,
-                     self.thumb_height + TEXT_LINES * QFontMetrics(font).height() + 3 * SPACE.md)
+                     self.thumb_height + TEXT_LINES * QFontMetrics(font).lineSpacing() + 3 * SPACE.md)
 
     def sizeHint(self, option, _index) -> QSize:
         return self.cell(option.font)
@@ -84,28 +86,30 @@ class HitDelegate(QStyledItemDelegate):
         painter.setPen(QColor(STAGE.stage_text))
         title = hit_title(hit) + ("  (showing now)" if hit.slide == self.current_slide() else "")
         painter.drawText(line, Qt.AlignmentFlag.AlignLeft, metrics.elidedText(title, Qt.TextElideMode.ElideRight, line.width()))
-        line.translate(0, metrics.height())
-        self._context(painter, option.font, line, hit.context)
+        area = QRect(line.x(), line.bottom() + 1, line.width(), CONTEXT_LINES * metrics.lineSpacing())
+        self._context(painter, option.font, area, hit.context)
         painter.restore()
 
     @staticmethod
-    def _context(painter: QPainter, font: QFont, line: QRect, context: tuple[str, str, str]) -> None:
+    def context_html(font: QFont, width: int, context: tuple[str, str, str]) -> str:
+        """The context as rich text: the match in bold, so much text before it that the match starts on the first
+        line (the rest wraps onto the next ones)."""
         before, match, after = context
-        bold = QFont(font)
-        bold.setBold(True)
-        plain_metrics, bold_metrics = QFontMetrics(font), QFontMetrics(bold)
-        match = bold_metrics.elidedText(match, Qt.TextElideMode.ElideRight, line.width())
-        rest = max(0, line.width() - bold_metrics.horizontalAdvance(match))
-        before_width = min(plain_metrics.horizontalAdvance(before), max(rest // 2, rest - plain_metrics.horizontalAdvance(after)))
-        before = plain_metrics.elidedText(before, Qt.TextElideMode.ElideLeft, before_width) if before_width > 0 else ""
-        after = plain_metrics.elidedText(after, Qt.TextElideMode.ElideRight, rest - plain_metrics.horizontalAdvance(before))
-        x = line.x()
-        painter.setPen(QColor(STAGE.stage_muted))
-        for text, chosen, metrics in ((before, font, plain_metrics), (match, bold, bold_metrics), (after, font, plain_metrics)):
-            painter.setFont(chosen)
-            painter.setPen(QColor(STAGE.stage_text if chosen is bold else STAGE.stage_muted))
-            painter.drawText(QRect(x, line.y(), line.right() - x, line.height()), Qt.AlignmentFlag.AlignLeft, text)
-            x += metrics.horizontalAdvance(text)
+        before = QFontMetrics(font).elidedText(before, Qt.TextElideMode.ElideLeft, round(width * 0.7)) if before else ""
+        return (f"<span style='color:{STAGE.stage_muted}'>{html.escape(before)}</span>"
+                f"<b style='color:{STAGE.stage_text}'>{html.escape(match)}</b>"
+                f"<span style='color:{STAGE.stage_muted}'>{html.escape(after)}</span>")
+
+    @classmethod
+    def _context(cls, painter: QPainter, font: QFont, area: QRect, context: tuple[str, str, str]) -> None:
+        document = QTextDocument()
+        document.setDefaultFont(font)
+        document.setDocumentMargin(0)
+        document.setTextWidth(area.width())
+        document.setHtml(cls.context_html(font, area.width(), context))
+        painter.translate(area.topLeft())
+        document.drawContents(painter, QRectF(0, 0, area.width(), area.height()))      # whole lines only
+        painter.translate(-area.topLeft())
 
 
 class FindPanel(QWidget):

@@ -24,7 +24,7 @@ from .frame_map import FrameMap
 
 PAUSE = 0.001             # seconds after each page while the index is built in the background
 MIN_QUERY = 2             # shorter queries find nothing (one letter would list every slide)
-CONTEXT = 32              # characters of context on each side of a match
+CONTEXT = 80              # characters of context on each side of a match (the panel shows two lines of it)
 HYPHENS = "-­‐"   # a line ending in one of these continues the word on the next line
 Box = tuple[float, float, float, float]
 
