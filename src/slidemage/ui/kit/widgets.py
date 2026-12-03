@@ -564,6 +564,13 @@ class SegmentedControl(QFrame):
     def buttons(self) -> list[QPushButton]:
         return list(self._buttons.values())
 
+    def set_segment_height(self, height: int) -> None:
+        """Fix the segments' height (lower than usual, in the menu bar), with their icons in the middle."""
+        for button in self._buttons.values():
+            button.setFixedHeight(height)
+        for icon in self._icons.values():
+            icon.move(9, (height - icon.height()) // 2)
+
     def current_button(self) -> QPushButton | None:
         key = self.current()
         return None if key is None else self._buttons[key]

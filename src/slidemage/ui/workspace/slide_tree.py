@@ -142,7 +142,6 @@ class SlideDelegate(QStyledItemDelegate):
         return QRectF(rect.right() - 28, rect.bottom() - 25, 24, 20)
 
     def editorEvent(self, event, model, option, index) -> bool:
-        row = index.data(DATA)
         block = index.data(BLOCK)
         if (block is not None and event.type() == QEvent.Type.MouseButtonRelease
                 and event.button() == Qt.MouseButton.LeftButton

@@ -260,10 +260,12 @@ def test_the_gate_waits_for_a_compile_a_dialog_and_the_preview(window, monkeypat
 
 def test_opening_a_deck_records_usage_and_archiving_it_notifies_the_renderer(window, monkeypatch):
     deck = window.state.deck
+    window.background.wait_for_usage()
     assert next(u for u in window.background.store.deck_usage() if u["deck"] == deck.name)["open_count"] >= 1
     window.state.set_focused_slide("tnb")
     window.state.set_view("after-course")
     window.state.set_language("DE")
+    window.background.wait_for_usage()          # written on the usage thread, not the GUI thread
     usage = next(u for u in window.background.store.deck_usage() if u["deck"] == deck.name)
     assert (usage["last_slide"], usage["last_view"], usage["last_language"]) == ("tnb", "after-course", "DE")
     told = []

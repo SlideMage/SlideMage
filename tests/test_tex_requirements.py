@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""packaging/tex-requirements.toml and the installers made from it (packaging/tex_requirements.py)."""
+"""src/slidemage/assets/tex-requirements.toml and the installers made from it (packaging/tex_requirements.py)."""
 import importlib.util
 import re
 import subprocess
@@ -29,7 +29,7 @@ def test_every_requirement_names_its_packages():
         assert re.fullmatch(r"[A-Za-z0-9-]+\.(sty|cls|lua|otf|tex|tfm)", entry["file"]), entry
         assert entry.get("fedora"), entry
         assert entry.get("debian") or entry.get("optional"), entry
-        for key in ("ctan", "debian", "fedora", "miktex"):
+        for key in ("package", "debian", "fedora", "miktex"):
             assert re.fullmatch(r"[a-z0-9][a-z0-9.+-]*", entry.get(key, "x")), entry   # safe as shell words
     assert {p["name"] for p in data["programs"]} == {"lualatex", "latexmk", "biber", "kpsewhich"}
 

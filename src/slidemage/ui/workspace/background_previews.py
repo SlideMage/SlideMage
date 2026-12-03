@@ -18,6 +18,7 @@ from collections.abc import Callable
 import logging
 import os
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from weakref import WeakSet
 from typing import Optional
 
@@ -437,6 +438,9 @@ class BackgroundPreviews(QObject):
         self.project = window.project
         self.store: Optional[render_store.RenderStore] = None
         self.renderer: Optional[BackgroundRenderer] = None
+        # The deck usage the sweep orders by (touch_deck) is written here, one write after the other in the order asked:
+        # a commit on the GUI thread waited for the store's lock and the disk at every slide clicked.
+        self._usage = ThreadPoolExecutor(max_workers=1, thread_name_prefix="deck-usage")
         self.chip = Chip("", "info", pressable=True, parent=central)
         self.chip.setProperty("plain", True)      # a muted status is text on the card, not a black pill in dark mode
         self.chip.hide()
@@ -517,18 +521,42 @@ class BackgroundPreviews(QObject):
         if deck is None or self.store is None or getattr(deck, "archived", False):
             return          # an archived deck stays selectable but is no longer prepared: no usage row for it
         state = self.window.state
-        self.store.touch_deck(deck.name, opened=True, view=state.view, language=state.language)
-        self.renderer.replan()
+        self._record(deck.name, self.renderer.replan, opened=True, view=state.view, language=state.language)
 
     def _slide_focused(self, slide_id) -> None:
         deck = self.window.state.deck
         if slide_id and deck is not None and not deck.archived and self.store is not None:
-            self.store.touch_deck(deck.name, slide=slide_id)
+            self._record(deck.name, self.renderer.refocus, slide=slide_id)      # the sweep starts at the slide on screen
 
     def _touch(self, **fields) -> None:
         deck = self.window.state.deck
         if deck is not None and not deck.archived and self.store is not None:
-            self.store.touch_deck(deck.name, **fields)
+            self._record(deck.name, self.renderer.refocus, **fields)            # the view or language on screen first
+
+    def _record(self, deck: str, then: Callable[[], None], **fields) -> None:
+        """Write the deck's usage (touch_deck) on the usage thread, then call `then` (refocus or replan, which only set a
+        flag for the planner thread): the planner reads the new usage once it is committed."""
+        store = self.store
+
+        def write() -> None:
+            try:
+                store.touch_deck(deck, **fields)
+            except Exception:  # noqa: BLE001 -- the order of the sweep only; never worth an error in the window
+                logging.getLogger(__name__).warning("deck usage of %s not saved", deck, exc_info=True)
+                return
+            then()
+
+        try:
+            self._usage.submit(write)
+        except RuntimeError:            # stopped (the window is closing): nothing is rendered any more anyway
+            pass
+
+    def wait_for_usage(self, timeout: float = 10.0) -> None:
+        """Until the usage writes asked for so far are in the store (tests; stop() waits through shutdown)."""
+        try:
+            self._usage.submit(lambda: None).result(timeout)
+        except RuntimeError:
+            pass
 
     def deck_archived(self, deck) -> None:
         if self.renderer is not None:
@@ -570,6 +598,7 @@ class BackgroundPreviews(QObject):
                 QApplication.instance().applicationStateChanged.disconnect(self._application_state)
             except (RuntimeError, TypeError):
                 pass
+        self._usage.shutdown(wait=True)        # the last usage writes, before the store closes
         if self.renderer is not None:
             self.renderer.stop()
         if self.store is not None:

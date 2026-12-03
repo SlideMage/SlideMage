@@ -706,8 +706,10 @@ class PreviewPane(Surface):
             choice = self.model.steps.choice.get(target.source_path)
             hints = self._decode_hints(spec)
             missing = _PageResult(ticket, spec, 'missing')
+            # fresh: a lookup of the same revision may be out from before a render was stored; its answer would be
+            # the old state, and with `asked` set nothing would ask again (2026-11-30, CI). The new one replaces it.
             self._look_up('page', ident, lambda: _read_pages(renderer, ticket, spec, choice, hints),
-                          lambda result: self._page_found(result if result is not None else missing))
+                          lambda result: self._page_found(result if result is not None else missing), fresh=True)
         result = self.model.lookups.stored
         return result if result is not None and self._matches(result, revision) else None
 
@@ -738,11 +740,12 @@ class PreviewPane(Surface):
         deck = self.state.deck
         return deck.name if deck is not None else ""
 
-    def _look_up(self, slot, identity: tuple, work: Callable, arrive: Callable) -> None:
+    def _look_up(self, slot, identity: tuple, work: Callable, arrive: Callable, *, fresh: bool = False) -> None:
         """Run `work()` (a store lookup with its reads and decodes) on the display worker; `arrive(its result)` runs
-        on the GUI thread, if the selection is still the one asked for (the generation is part of the identity)."""
+        on the GUI thread, if the selection is still the one asked for (the generation is part of the identity).
+        `fresh`: start it even when a lookup of the same identity is out; that one's answer is then dropped."""
         identity = (self._generation, identity)
-        if self._closed or not self.model.lookups.begin(slot, identity):
+        if self._closed or not self.model.lookups.begin(slot, identity, fresh=fresh):
             return
         future = self._display_executor.submit(work)
         self.model.lookups.add(slot, identity, future)

@@ -29,6 +29,7 @@ from http.client import HTTPException
 from .. import diagnostics, tls_trust
 from ..fileio import atomic_write
 from ..plugin_api import SUPPORTED_API_VERSIONS
+from ..tex_needs import NO_NEEDS, Needs, NeedsError, from_manifest
 from ..version import VERSION_NUMBER
 from .loader import plugins_dir
 from .manifest import REQUIRES_RE, VERSION_RE, matches, valid_id
@@ -83,6 +84,7 @@ class CataloguePlugin:
     needs: tuple[str, ...]
     network: tuple[str, ...]
     releases: tuple[Release, ...]
+    tex_needs: Needs = NO_NEEDS         # the newest release's needs_tex and needs_programs (tex_needs.py)
 
 
 @dataclass(frozen=True)
@@ -110,6 +112,7 @@ class CatalogueCitation:
     maintainer: str
     recommended: bool
     releases: tuple[CitationRelease, ...]
+    tex_needs: Needs = NO_NEEDS         # the newest release's needs_tex
 
 
 @dataclass(frozen=True)
@@ -154,6 +157,15 @@ def _whole(data: dict, key: str, low: int) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value < low:
         raise _Bad(key)
     return value
+
+
+def _needs(data: dict, programs: bool = True) -> Needs:
+    """needs_tex and needs_programs of an entry (the website copies them from the newest release's manifest); an
+    entry without them has none."""
+    try:
+        return from_manifest(data, programs)
+    except NeedsError as e:
+        raise _Bad("needs_tex") from e
 
 
 def _release(data: dict) -> Release:
@@ -208,6 +220,7 @@ def _plugin(data: dict) -> CataloguePlugin:
         needs=_lines(data, "needs"),
         network=_lines(data, "network"),
         releases=tuple(_release(r) for r in releases),
+        tex_needs=_needs(data),
     )
 
 
@@ -241,6 +254,7 @@ def _citation(data: dict) -> CatalogueCitation:
         maintainer=_text(data, "maintainer"),
         recommended=recommended,
         releases=tuple(_citation_release(r) for r in releases),
+        tex_needs=_needs(data, programs=False),
     )
 
 

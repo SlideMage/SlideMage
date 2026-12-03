@@ -193,3 +193,29 @@ def test_competing_writers_only_commit_one_snapshot(tmp_path, monkeypatch):
     assert not second_replaced.is_set() and deck.read_bytes() == b"one"
     with pytest.raises(StaleFileError):
         write_texts({}, expected_stamp=stamp)
+
+
+@pytest.mark.parametrize("platform, raises", [("win32", False), ("linux", True)])
+def test_a_read_held_for_a_moment_on_windows_is_retried(tmp_path, monkeypatch, platform, raises):
+    """A virus scanner or the indexer holds a just-written file for a moment on Windows: the read waits for it."""
+    from slidemage import fileio
+
+    path = tmp_path / "slide.tex"
+    path.write_text("text", encoding="utf-8")
+    real_open, denied = open, []
+
+    def flaky_open(*args, **kwargs):
+        if len(denied) < 2:
+            denied.append(True)
+            raise PermissionError(13, "Permission denied")
+        return real_open(*args, **kwargs)
+
+    monkeypatch.setattr(fileio, "open", flaky_open, raising=False)
+    monkeypatch.setattr(fileio.sys, "platform", platform)
+    monkeypatch.setattr(fileio, "READ_DELAY", 0)
+    if raises:
+        with pytest.raises(PermissionError):
+            fileio.read_text_exact(path)
+        assert len(denied) == 1
+    else:
+        assert fileio.read_text_exact(path) == "text" and len(denied) == 2

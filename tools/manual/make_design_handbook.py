@@ -84,7 +84,7 @@ def text_snippets() -> dict[str, str]:
     groups = {
         'neutrals': ('bg', 'surface', 'text', 'text_2', 'text_3', 'text_4', 'line', 'hover', 'inverse', 'on_inverse', 'focus'),
         'status': tuple(f + s for f in ('info', 'ok', 'warning', 'error') for s in ('', '_bg', '_fg')),
-        'solids': ('error_solid', 'warning_solid', 'on_solid'),
+        'solids': ('error_solid', 'warning_solid', 'ok_solid', 'on_solid'),
         'views': tuple(f'view_{v}{s}' for v in t.VIEWS for s in ('', '_tint')),
         'fixed': tuple(t.FIXED),
     }

@@ -4,8 +4,9 @@
 
 `BackgroundRenderer` joins the pieces: the store and the render key (what is current), the scheduler (what
 runs when), the idle gate (when the machine is free), and a planner that lists what is outstanding in the
-owner's order -- decks by recency (the open deck first), within a deck the instructor version, then the
-other versions, within a version the slides from the last one looked at -- and feeds the scheduler a few
+owner's order -- decks by recency (the open deck first), within a deck the language and version last looked at,
+then the others (the instructor version first), within a version windows of slides around the last one looked at
+(`around`) -- and feeds the scheduler a few
 at a time. A render is one unrestricted latexmk run of the slide in the deck's preamble (every overlay step
 is a page), rasterised by a raster process of its own and stored with the files it read. Units of one deck, view and
 language are rendered several at a time in one document (`render_batch`) and split into the same records.
@@ -88,11 +89,38 @@ def deck_language_code(ctx: ProjectContext, deck: Deck) -> str:
     return deck_settings.read_settings(deck.text).language.upper()
 
 
+def around(items: list, start: int, window: int) -> list:
+    """`items` in windows of `window` around index `start`: first the window centred on it (start - 7 .. start + 8
+    for 16), then alternately the next window before and the next one after, each in deck order. A side that reaches
+    the start or end of the list gives its last, shorter window, and the other side then goes on alone."""
+    n = len(items)
+    if not n:
+        return []
+    start = min(max(start, 0), n - 1)
+    window = max(1, window)
+    before = (window - 1) // 2
+    lo, hi = max(0, start - before), min(n, start + window - before)
+    order = items[lo:hi]
+    take_before = True
+    while lo > 0 or hi < n:
+        if (take_before and lo > 0) or hi >= n:
+            new = max(0, lo - window)
+            order += items[new:lo]
+            lo = new
+        else:
+            new = min(n, hi + window)
+            order += items[hi:new]
+            hi = new
+        take_before = not take_before
+    return order
+
+
 def deck_units(ctx: ProjectContext, deck: Deck, view: str, language: str, start_at: Optional[str] = None,
                context_ready: Optional[Callable[[], bool]] = None, *,
-               resolution: deck_language.Resolution | None = None) -> list[render_key.Unit]:
-    """The units of `deck` in `view` and `language` in deck order, beginning at the slide `start_at` (a bare id)
-    and wrapping round; a call the view does not typeset, and one whose slide file is missing, have none. A slide
+               resolution: deck_language.Resolution | None = None, window: int = DEFAULT_BATCH_SIZE) -> list[render_key.Unit]:
+    """The units of `deck` in `view` and `language`: in deck order, or with `start_at` (a bare id: the slide last looked
+    at) in windows of `window` around it (`around`), so the first batch holds it and its neighbours; a call the view
+    does not typeset, and one whose slide file is missing, have none. A slide
     that needs its deck (a contents or agenda slide, a section divider) is typeset in the deck's last compile, so it
     is a unit only when `context_ready()` says there is one to use; without it (the default) it is left out."""
     if deck.preamble_end is None:
@@ -113,7 +141,7 @@ def deck_units(ctx: ProjectContext, deck: Deck, view: str, language: str, start_
         if target.needs_context and not (context_ready is not None and context_ready()):
             continue        # no deck compile to typeset it in: the Preview renders it on its own when it is shown
         units.append(render_key.unit_for(target, view, language, deck.name))
-    return units[start_index:] + units[:start_index] if start_index else units
+    return units if start_index is None else around(units, start_index, window)
 
 
 @dataclass
@@ -235,6 +263,7 @@ class BackgroundRenderer:
         self._replan = threading.Event()
         self._open_seen: Optional[tuple] = None         # (name, mtime) of the open deck's file at the last planner step
         self._open_changed = False                      # that file changed: its queued jobs hold the old preamble
+        self._refocus = False                           # the slide, view or language on screen changed (refocus)
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
         self.rescanning = False                 # the store's rescan runs (start() .. the planner's first step)
@@ -309,6 +338,13 @@ class BackgroundRenderer:
     def replan(self) -> None:
         """Something that decides what is outstanding changed (a deck opened, a setting): look again soon."""
         self._replan.set()
+
+    def refocus(self) -> None:
+        """The user moved to another slide, view or language of the open deck: the sweep is to start there. The plan
+        and the queued jobs are made again at the next planner step at which rendering may start, not at once: moving
+        through the slides would otherwise rescan the decks at every step (2026-11-30, direct request: a stale slide on
+        screen was not the first one rendered)."""
+        self._refocus = True
 
     def sweeping(self) -> bool:
         """The sweep is at work: a job runs, or it is between two jobs (the rest after one, the next being queued)
@@ -462,20 +498,24 @@ class BackgroundRenderer:
         # back and the template is named, instead of piling up failures (v0.14.1).
         templates = set(slide_templates.available_templates(self.ctx.root))
         missing: dict[str, list[str]] = {}
+        window = self.batch_size()
         for deck_rank, deck in enumerate(self.ordered_decks()):
             progress = DeckProgress(deck.name)
             decks_progress.append(progress)
-            start_at = usage.get(deck.name, {}).get("last_slide")
+            used = usage.get(deck.name, {})
+            start_at = used.get("last_slide")
             deck_clean = True
             resolution = None
-            for language_rank, language in enumerate(self.languages_for(deck)):
-                for view_rank, view in enumerate(self.versions_for(deck)):
+            # The language and view last looked at first (the slide on screen), then the others in their usual order.
+            for language_rank, language in enumerate(_first(self.languages_for(deck), used.get("last_language"))):
+                for view_rank, view in enumerate(_first(self.versions_for(deck), used.get("last_view"))):
                     ready = _Once(lambda deck=deck, view=view, language=language:
                                   deck_context.in_deck_ready(self.ctx, deck, view, language))
                     try:
                         if resolution is None:
                             resolution = deck_language.resolve(deck)
-                        units = deck_units(self.ctx, deck, view, language, start_at, ready, resolution=resolution)
+                        units = deck_units(self.ctx, deck, view, language, start_at, ready, resolution=resolution,
+                                           window=window)
                     except Exception:  # noqa: BLE001 -- a deck that cannot be read now is tried again next time
                         deck_clean = False          # and none of its renders is deleted
                         continue
@@ -638,9 +678,14 @@ class BackgroundRenderer:
             self._changed()
             return
         self._watch_open_deck()
+        if self._refocus and self.gate.reason() is None:
+            self._replan.set()
         if self._replan.is_set() or now - self._planned_at > REPLAN_SECONDS or (
                 not self._plan and self.progress.left and not self.scheduler.pending() and now - self._planned_at > MIN_REPLAN_SECONDS):
             self._replan.clear()
+            # Taken before the scan, which can run for seconds: a move to another slide while it runs (refocus() from
+            # the GUI thread) stays set for the next step instead of being cleared with the one this scan answers.
+            refocused, self._refocus = self._refocus, False
             plan = self.scan()
             with self._plan_lock:
                 self._plan = plan
@@ -649,7 +694,9 @@ class BackgroundRenderer:
             # opened the open deck's units would wait behind the old deck's. A queued job of another deck than the
             # plan's first goes back to the plan (this scan lists it as outstanding again); running ones finish.
             changed, self._open_changed = self._open_changed, False
-            if changed:         # an edit of the open deck's own file (its footer, say) made the queued renders of it stale
+            # An edit of the open deck's own file (its footer, say) made the queued renders of it stale; after a move to
+            # another slide, view or language they are in the old order: either way they go back to the plan.
+            if changed or refocused:
                 self.scheduler.drop_queued(P_IDLE, lambda job: (job.group or "").startswith("other:"))
             elif first is not None:
                 self.scheduler.drop_queued(P_IDLE, lambda job: job.group in (None, first) or job.group.startswith("other:"))
@@ -1049,6 +1096,12 @@ class _CurrentKeys:
     decks: frozenset
     scopes: frozenset
     at: float
+
+
+def _first(items: list[str], wanted: Optional[str]) -> list[str]:
+    """`items` with `wanted` (a view or language code, any case) moved to the front, if it is one of them."""
+    match = next((item for item in items if wanted and item.upper() == wanted.upper()), None)
+    return items if match is None else [match] + [item for item in items if item != match]
 
 
 def _scope_of(label: str) -> tuple:

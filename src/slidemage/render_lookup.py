@@ -43,6 +43,10 @@ def select(request: dict, *, strict=False) -> tuple[str, dict | None] | Lookup:
     return ("reference", reference) if reference is not None else ("missing", None)
 
 
+SLIDE_RENDERS_SQL = ("SELECT key FROM renders WHERE substr(unit, instr(unit, ':') + 1)=? "
+                     "ORDER BY rendered_at DESC, key DESC")
+
+
 def instructor_reference(request: dict, *, strict=False) -> dict | None:
     """The newest complete, stably published Instructor result matching the saved source and template.
 
@@ -55,11 +59,12 @@ def instructor_reference(request: dict, *, strict=False) -> dict | None:
     if sha is None or (spec is not None and spec.revision.content_hash != sha):
         return None
     source = [KIND_PROJECT, unit.source_path.relative_to(resolver.ctx.root).as_posix(), sha]
-    suffix = f":{unit.id_slug}:instructor:{unit.language}"
+    # The unit after its deck ("id-slug:instructor:EN"), through the store's index on it (renders_slide): a match on the
+    # end of the unit read every row of the store under its lock, which the GUI thread waits for. A deck whose name
+    # holds a colon is not found this way; such a slide just has no reference.
     store = resolver.store
     with store.lock:
-        rows = store.db.execute("SELECT key FROM renders WHERE substr(unit, -?)=? ORDER BY rendered_at DESC, key DESC",
-                                (len(suffix), suffix)).fetchall()
+        rows = store.db.execute(SLIDE_RENDERS_SQL, (f"{unit.id_slug}:instructor:{unit.language}",)).fetchall()
     for (key,) in rows:
         record = store.find(key)
         if (record is not None and record.get("template") == unit.template

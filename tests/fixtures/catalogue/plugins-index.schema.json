@@ -28,9 +28,28 @@
         "recommended": {"type": "boolean"},
         "needs": {"$ref": "#/$defs/lines"},
         "network": {"$ref": "#/$defs/lines"},
+        "needs_tex": {"$ref": "#/$defs/needs_tex"},
+        "needs_programs": {"type": "array", "maxItems": 64,
+                           "items": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"}},
         "releases": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/release"}}
       }
     },
+    "needs_tex": {
+      "type": "array", "maxItems": 64,
+      "items": {
+        "type": "object",
+        "required": ["file", "package"],
+        "properties": {
+          "file": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,99}\\.[A-Za-z0-9]{1,10}$"},
+          "package": {"$ref": "#/$defs/package"},
+          "miktex": {"$ref": "#/$defs/package"},
+          "texlive": {"$ref": "#/$defs/package"},
+          "debian": {"$ref": "#/$defs/package"},
+          "fedora": {"$ref": "#/$defs/package"}
+        }
+      }
+    },
+    "package": {"type": "string", "pattern": "^[a-z0-9][a-z0-9.+_-]{0,79}$"},
     "release": {
       "type": "object",
       "required": ["version", "api_version", "requires_slidemage", "url", "sha256", "size", "published"],

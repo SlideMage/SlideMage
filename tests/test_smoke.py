@@ -12,9 +12,10 @@ from conftest import EXAMPLE_PROJECT, EXAMPLE
 def test_project_discovery(monkeypatch, tmp_path, available):
     if available:
         assert project.is_project(EXAMPLE)
-        assert project.find_upward(EXAMPLE / "decks") == EXAMPLE
+        # The app resolves paths; on a CI runner TEMP is an 8.3 short path (RUNNER~1), EXAMPLE is not resolved.
+        assert project.find_upward(EXAMPLE / "decks").resolve() == EXAMPLE.resolve()
         monkeypatch.setenv(project.ENV_VAR, str(EXAMPLE))
-        assert project.discover() == EXAMPLE
+        assert project.discover().resolve() == EXAMPLE.resolve()
         assert any(deck.name == "slidemage-manual" for deck in deck_scan.scan_decks(EXAMPLE_PROJECT))
     else:
         # 2026-09-23: an unrelated cwd must not invent a last project on first run.

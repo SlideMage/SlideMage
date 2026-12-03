@@ -200,7 +200,7 @@ def test_an_existing_slide_is_found_by_id_or_title_and_added_live(make, project)
     assert sheet._picker_work.wait(5000)
     QCoreApplication.processEvents()
     sheet._select("xyz-EN-Other")
-    assert sheet._icon_work is not None and sheet._icon_work.wait(5000)
+    assert sheet._icon_work is not None and sheet._icon_work.wait(30_000)       # 5 s ran out on a CI runner
     QCoreApplication.processEvents()
     assert not sheet.listbox.currentItem().icon().isNull()
     assert "Instructor reference" in sheet.listbox.currentItem().toolTip()

@@ -188,8 +188,7 @@ deck switcher offers the rest). From top to bottom and left to right:
   and "stopping…", the task card's phase text, the end of an image batch, AI setup's confirmations); the dialogs
   that run or configure AI show the route as a `ModeBadge` under their title (`ai_models.add_route_badge`).
 - **Top bar Tab order** (v8.15.1): Tab (Shift+Tab) follows the bar from left to right -- ⇤ slide list, deck switcher,
-  the AI switch, View as, EN | DE, Preview | Split | Source | Details, Compile PDF and its ▾, Close images (when the
-  Images page is open), ⇥ -- and goes on into the slide list, the centre and the assistant (`TopBar._set_tab_order`).
+  the AI switch, View as, EN | DE, Preview | Split | Source | Details, Compile PDF and its ▾, Library, ⇥ -- and goes on into the slide list, the centre and the assistant (`TopBar._set_tab_order`).
   A segmented control is one stop (**←/→** change it); the deck switcher opens on the current deck with **Enter**,
   **Space** or **↓**, and **Esc** returns to it.
 - **Background previews** (`ui/workspace/background_previews.py`): the dial and the status text beside it both open the
@@ -312,10 +311,11 @@ this repository public -- then no token is needed.
 
 ## Images page
 
-Since 6.0 a full-window page (`ui/pages/images.py`; opened by View → *Image descriptions*, `Ctrl+K`, or a slide
-row's *Images* entry, and closed by the top bar's **Close images** button) that
-replaces the workspace's columns -- before, the third permanent tab (added 2026-08-14,
-labelled "Image descriptions" until 2026-08-15). It is where every image in the
+Since 6.0 a full-width page (`ui/pages/images.py`; opened by *Image descriptions* in the menu, `Ctrl+K`, or a slide
+row's *Images* entry). Since 2026-11-30 it is a tab of the centre column, as the Library is (`docs/plans/page-tabs.md`):
+its tab's x closes it, and while it is shown its list of slides takes the slide list's place in the left column and
+the side panels make room for it. Before 6.0 it was the
+third permanent tab (added 2026-08-14, labelled "Image descriptions" until 2026-08-15). It is where every image in the
 project gets described for screen-reader users. The design, the decisions and the
 measured findings are in `ALT_TEXT_NOTES.md` (not part of this copy); the
 user-facing workflow is in the main README's "Describing images" section.

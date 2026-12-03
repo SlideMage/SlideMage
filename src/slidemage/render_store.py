@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS renders (
     key TEXT PRIMARY KEY, unit TEXT NOT NULL,
     bytes INTEGER NOT NULL, rendered_at REAL NOT NULL, last_used REAL NOT NULL, decks TEXT NOT NULL, meta TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS renders_unit ON renders(unit);
+CREATE INDEX IF NOT EXISTS renders_slide ON renders(substr(unit, instr(unit, ':') + 1));
 CREATE TABLE IF NOT EXISTS failures (
     fast_key TEXT PRIMARY KEY, kind TEXT NOT NULL, attempts INTEGER NOT NULL, error TEXT NOT NULL,
     first_at REAL NOT NULL, next_try_at REAL NOT NULL, manifest TEXT NOT NULL, last_try REAL);
@@ -127,38 +128,52 @@ class RenderStore:
             raise ValueError("a render needs page images")
         encoded = [webp(page) for page in pages]        # before the lock: about 0.3 s a page
         small = webp(pages[-1], THUMBNAIL_MAX)
+        # The files are written before the lock too: the GUI thread waits for it (a lookup of the slide on screen), and
+        # copying a PDF and a dozen pictures on a slow or scanned disk made clicking through slides stutter during a sweep.
+        tmp = self.root / "tmp" / uuid.uuid4().hex
+        try:
+            tmp.mkdir(parents=True)
+            shutil.copyfile(pdf, tmp / "slide.pdf")
+            sizes = {"slide.pdf": (tmp / "slide.pdf").stat().st_size}
+            for number, data in enumerate(encoded, start=1):
+                (tmp / f"p{number:03d}.webp").write_bytes(data)
+                sizes[f"p{number:03d}.webp"] = len(data)
+            (tmp / "thumb.webp").write_bytes(small)
+            sizes["thumb.webp"] = len(small)
+        except BaseException:
+            shutil.rmtree(tmp, ignore_errors=True)
+            raise
         with self.lock:
             decks = set(decks)
             row = self.db.execute("SELECT decks FROM renders WHERE key=?", (key,)).fetchone()
             if row:
                 decks.update(json.loads(row[0]))
             target = object_dir(self.root, key)
-            tmp = self.root / "tmp" / uuid.uuid4().hex
-            tmp.mkdir(parents=True)
             try:
-                shutil.copyfile(pdf, tmp / "slide.pdf")
-                sizes = {"slide.pdf": (tmp / "slide.pdf").stat().st_size}
-                for number, data in enumerate(encoded, start=1):
-                    (tmp / f"p{number:03d}.webp").write_bytes(data)
-                    sizes[f"p{number:03d}.webp"] = len(data)
-                (tmp / "thumb.webp").write_bytes(small)
-                sizes["thumb.webp"] = len(small)
                 meta = dict(meta)
                 tex_files = meta.pop("tex_files", None)
                 meta.update(format=STORE_FORMAT, key=key, pages=len(pages), files=sizes,
                             bytes=sum(sizes.values()), decks=sorted(set(decks)))
                 write_json(tmp / "meta.json", meta, indent=0)       # last: the object is complete only now
                 target.parent.mkdir(parents=True, exist_ok=True)
-                self._remove(key)
+                # What this render replaces (the object of this key, the unit's obsolete ones) is renamed away here and
+                # deleted after the lock, as clear() does: one rename each instead of deleting a dozen files each.
+                obsolete = [key] + [old for (old,) in self.db.execute(
+                    "SELECT key FROM renders WHERE unit=? AND key!=?", (meta["unit"], key)).fetchall()
+                    if old not in self.current_keys]
+                trash = self._trash(*(folder for folder in (object_dir(self.root, k) for k in obsolete) if folder.exists()))
+                for old in obsolete[1:]:
+                    self.db.execute("DELETE FROM renders WHERE key=?", (old,))
+                if target.exists():
+                    shutil.rmtree(target, ignore_errors=True)     # it could not be renamed (a file open on Windows)
                 os.replace(tmp, target)
                 self._index(key, meta, tex_files)
-                for (old_key,) in self.db.execute("SELECT key FROM renders WHERE unit=? AND key!=?", (meta["unit"], key)).fetchall():
-                    if old_key not in self.current_keys:
-                        self._remove(old_key)
             finally:
                 shutil.rmtree(tmp, ignore_errors=True)
             self.db.commit()
-            return key
+        if trash is not None:
+            shutil.rmtree(trash, ignore_errors=True)
+        return key
 
     def _exists(self, key: str) -> bool:
         return (object_dir(self.root, key) / "meta.json").is_file()
@@ -358,16 +373,17 @@ class RenderStore:
             self.db.execute("DELETE FROM renders")
             self.db.commit()
 
-    def _trash(self, *folders: Path) -> None:
-        """Move `folders` into a new `trash-*` folder, one rename each. A folder that cannot move (open on Windows)
-        stays; rescan() removes the objects no row knows."""
+    def _trash(self, *folders: Path) -> Optional[Path]:
+        """Move `folders` into a new `trash-*` folder, one rename each, and return that folder (None for no folders). A
+        folder that cannot move (open on Windows) stays; rescan() removes the objects no row knows."""
         if not folders:
-            return
+            return None
         trash = self.root / f"trash-{uuid.uuid4().hex}"
         trash.mkdir()
         for folder in folders:
             with suppress(OSError):
                 os.replace(folder, trash / folder.name)
+        return trash
 
     def purge_trash(self) -> None:
         """Delete what clear() and drop_deck() moved away. Without the lock: nothing refers to it any more."""

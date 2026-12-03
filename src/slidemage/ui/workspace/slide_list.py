@@ -133,6 +133,14 @@ class SlideList(QWidget):
         self.review_filter.toggled.connect(self._apply_filter)
         layout.addWidget(self.review_filter)
 
+        self.note = QLabel()
+        self.note.setObjectName(q.SLIDES_NOTE)
+        self.note.setWordWrap(True)
+        layout.addWidget(self.note)
+        self.add_first = Button("Add first slide", "secondary", compact=True)
+        self.add_first.clicked.connect(lambda: self.add_slide())
+        layout.addWidget(self.add_first)
+
         self.tree = SlideTree(theme, state)
         self.tree.currentItemChanged.connect(self._on_current_changed)
         self.tree.itemSelectionChanged.connect(self._on_selection_changed)
@@ -150,11 +158,6 @@ class SlideList(QWidget):
         self.stack.addWidget(self.tree)
         self.stack.addWidget(self.placeholder)
         layout.addWidget(self.stack, 1)
-
-        self.note = QLabel()
-        self.note.setObjectName(q.SLIDES_NOTE)
-        self.note.setWordWrap(True)
-        layout.addWidget(self.note)
 
         self.bulk_bar = self._build_bulk_bar()
         layout.addWidget(self.bulk_bar)
@@ -234,7 +237,7 @@ class SlideList(QWidget):
             self.placeholder_back.setText(back)
             self.placeholder_back.setVisible(bool(back))
         self.stack.setCurrentWidget(self.placeholder if shown else self.tree)
-        for part in (self.find, self.review_filter, self.bulk_bar):
+        for part in (self.find, self.review_filter, self.add_first, self.bulk_bar):
             part.setEnabled(not shown)
 
     def _build_bulk_bar(self) -> QWidget:
@@ -350,7 +353,7 @@ class SlideList(QWidget):
             try:
                 widget._thumbnails_finished.emit((ticket, deck.path, view, language,
                                                    selected_paths, buffers, value))
-            except RuntimeError:
+            except (RuntimeError, TypeError):    # the list is being deleted (PySide says TypeError then)
                 pass
 
         future.add_done_callback(done)
@@ -619,9 +622,11 @@ class SlideList(QWidget):
             head.setHidden((bool(words) or self.review_filter.isChecked()) and not shown)
             matches += shown
         self.tree.show_sections(all_open=bool(words) or self.review_filter.isChecked())
+        empty = bool(self.deck) and not self.tree.slide_items() and not words
+        self.add_first.setVisible(empty)
         if not self.deck:
             self.note.setText("")
-        elif not self.tree.slide_items() and not words:
+        elif empty:
             self.note.setText("This deck has no slides yet.")
         elif not matches:
             self.note.setText("No slide matches. Search all files with Ctrl+K.")

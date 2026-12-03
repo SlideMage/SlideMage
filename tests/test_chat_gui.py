@@ -667,7 +667,7 @@ def test_create_slide_shows_its_returned_preview_in_the_real_window(env, monkeyp
     monkeypatch.setattr(preview_target, "render_text", render)
     monkeypatch.setattr(preview_target, "render", lambda target, *a, **k: render(target, "", *a, **k))
     box = build_toolbox(workspace, lambda _event: None, compiler.CancelToken(), EDIT_AUTO)
-    result = on_thread(lambda: box.execute(call("create_slide", title="New", slug="New", deck="test",
+    result = on_thread(lambda: box.execute(call("create_slide", slug="New", deck="test",
         language=language, body="\\begin{standardframe}{New}\nContent.\n\\end{standardframe}\n")))
     assert not result.is_error, result.text
     path, = (env.root / "slides").glob(f"*-{language}-New-current.tex")
@@ -697,6 +697,11 @@ def test_show_slide_keeps_the_focused_occurrence(env):
 def test_modify_slide_uses_fresh_real_editor_snapshot(env, monkeypatch, dirty):
     from slidemage import ai_review, preview_target, slide_snapshot
     from slidemage.ai.tools import build_toolbox
+    from slidemage.ui.workspace import source_file
+
+    # No autosave: the edit must stay in the buffer for the checks below, and on a slow CI runner the 1.5 s autosave
+    # wrote it first (2026-11-30). Which text the edit starts from does not depend on autosave.
+    monkeypatch.setattr(source_file, "autosave_on", lambda: False)
 
     ws = env.chat.workspace
     file = open_buffer(env, dirty=dirty)

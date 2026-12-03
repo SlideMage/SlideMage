@@ -10,6 +10,7 @@ import hashlib
 import json
 import logging
 import os
+import sys
 import tempfile
 import threading
 import time
@@ -163,10 +164,25 @@ def atomic_write(path: Path, data: str | bytes, *, expected_text: str | None = N
             _log.warning("Could not remove staging file %s", temporary, exc_info=True)
 
 
+READ_ATTEMPTS = 20          # read_text_exact on Windows: 20 x 0.1 s
+READ_DELAY = 0.1
+
+
 def read_text_exact(path: Path) -> str:
-    """The file's text with its line endings untouched ("\\r\\n" stays), so edits and regexes see what is on disk."""
-    with open(path, encoding="utf-8", newline="") as f:
-        return f.read()
+    """The file's text with its line endings untouched ("\\r\\n" stays), so edits and regexes see what is on disk.
+    On Windows a "permission denied" is retried for up to 2 s, as in replace_with_retry: a virus scanner or the search
+    indexer holds a just-written file for a moment (2026-11-30, CI: marking a new translation for review could not
+    read the slide it had just written). Elsewhere it is real and raised at once."""
+    attempts = READ_ATTEMPTS if sys.platform == "win32" else 1
+    for attempt in range(attempts):
+        try:
+            with open(path, encoding="utf-8", newline="") as f:
+                return f.read()
+        except PermissionError:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(READ_DELAY)
+    raise AssertionError("unreachable")
 
 
 def write_text_exact(path: Path, text: str, *, expected_text: str | None = None) -> None:
