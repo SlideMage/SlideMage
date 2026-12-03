@@ -63,8 +63,10 @@ presenter's screen during a talk is `PresenterWindow` in `audience_window.py`, s
   reads a page, the GUI thread waits at most one page's reading (a few milliseconds) and a key press never feels
   slow. Step 1 measures this; if one page ever takes long enough to be felt, the build reads the slide half and the
   notes half as separate calls.
-- Opening Find before the index is ready shows "Reading the slides… 40 / 120" and searches as soon as it is ready
-  (typing is never blocked). A failed build (the file vanished, a damaged page) is logged; Find then says "Find is
+- Opening Find before the index is ready **switches the build to full speed** (user, 2026-12-03): the controller
+  sets a `hurry` event that the worker checks between pages, and from then on it no longer pauses between pages
+  (nor waits out the start delay, if it had not started yet). The panel shows "Reading the slides… 40 / 120" and
+  searches as soon as the index is ready (typing is never blocked). Closing Find again does not slow it back down. A failed build (the file vanished, a damaged page) is logged; Find then says "Find is
   not available for this PDF" and the talk goes on.
 
 ### 3. The Find panel (`ui/presentation/find_panel.py`, new)
@@ -150,7 +152,8 @@ presenter's screen during a talk is `PresenterWindow` in `audience_window.py`, s
   - a jump while the projector is frozen moves the presenter's page and leaves `frozen_page` as it was.
   - the notes switch changes the hits at once and is saved in the settings.
   - the background build starts after `start()` without blocking it, and is cancelled when the presentation ends
-    during it; Find opened before it is ready shows the reading state, then the hits.
+    during it; Find opened before it is ready sets the hurry event (the worker stops pausing between pages; Find
+    opened before the start delay starts the build at once), shows the reading state, then the hits.
   - thumbnails do not evict the main render cache.
 
 ## Decisions (user, 2026-12-03)
@@ -160,7 +163,8 @@ presenter's screen during a talk is `PresenterWindow` in `audience_window.py`, s
 3. **Reveal steps:** jump to the first step on which the match is visible.
 4. **Frozen projector:** stays frozen; a Find jump moves only the presenter's view, like any navigation.
 5. **Single click** on a thumbnail only selects it; Enter or a double-click jumps.
-6. **The index** is built in the background right after the talk has started, so Find usually opens ready.
+6. **The index** is built in the background right after the talk has started, so Find usually opens ready. If Find
+   is opened before it is ready, the rest is read at full speed.
 
 ## Open questions
 
