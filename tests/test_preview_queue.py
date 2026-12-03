@@ -1042,3 +1042,30 @@ def test_dependency_change_updates_the_label_with_identical_pixels(pane):
     view._poll_selection()
     wait_for(lambda: not view._checking())
     assert_page(view, record, 0, 'Previous render · Instructor · EN · v1.0.0 · Step 1/2')
+
+
+def test_a_fresh_render_the_store_did_not_keep_stays_on_show(pane, stored_pages):
+    """2026-12-03: a render whose input changed while it ran is not stored; the store's answer is then an older
+    record ('previous'), which replaced the new picture with "Previous render · Unknown revision" until a second
+    click. The fresh render of exactly this text stays, marked as temporary."""
+    view, target, path = pane
+    choices, _, answer = stored_pages
+    view.buffer[0] = None
+    path.write_text(r'\setSlideVersion{1-0-0}')
+    view.show_slide(target, None, 'One', '')
+    spec = request_for(view, target)
+    fresh = page_record(spec, 'green')
+    view._remember(view._rendered_page(spec, view._generation, fresh['images'][0]), spec.revision.text)
+    previous = page_record(spec, 'red', source_hash='old content')
+    choices[target.id_slug, 'instructor', False] = 'previous', previous
+    view.model.lookups.asked = None
+    view._refresh()
+    answer()
+    assert_page(view, fresh, 0, 'Temporary preview · Instructor · EN · v1.0.0')
+    assert 'Unknown revision' not in view._status_chip.text()
+    current = page_record(spec, 'blue')                     # once the store has it, its record is shown
+    choices[target.id_slug, 'instructor', False] = 'current', current
+    view.model.lookups.asked = None
+    view._refresh()
+    answer()
+    assert_page(view, current, 0, 'Instructor · EN · v1.0.0')

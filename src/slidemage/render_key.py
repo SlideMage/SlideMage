@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import csv
 import io
+import logging
 import json
 import os
 import platform
@@ -33,6 +34,8 @@ from .dep_hash import HashCache, norm
 from .fileio import text_sha256
 from .preview_target import PreviewTarget, preamble_sha
 from .project import ProjectContext
+
+_log = logging.getLogger("slidemage.preview")
 
 # Bump when the wrapper logic (slide_preview) or this key changes what a render looks like. A test
 # guards the wrapper helpers' source (tests/test_render_key.py).
@@ -200,9 +203,23 @@ class Resolver:
         return dict(started=started, inventory=inventory, key=self.fast_key(unit, text, strict=True), text=text)
 
     def publishable(self, unit: Unit, evidence: dict, manifest: Manifest) -> bool:
+        reason = self.unpublishable_reason(unit, evidence, manifest)
+        if reason:
+            # Not kept in the store: the preview shows the render anyway, as a temporary preview. The reason goes to
+            # the debug log, since a render that is never stored costs a second compile next time (2026-12-03).
+            _log.debug("render of %s not stored: %s", unit.label, reason)
+        return not reason
+
+    def unpublishable_reason(self, unit: Unit, evidence: dict, manifest: Manifest) -> str:
+        """Why a finished render may not be stored ("" when it may): its inputs must be what they were when it
+        started, or the stored record would claim a picture of files that look different now."""
         text = evidence.get("text")
-        if not manifest.stable or evidence["key"] is None or self.fast_key(unit, text, strict=True) != evidence["key"]:
-            return False
+        if not manifest.stable:
+            return "its inputs were not stable while it ran"
+        if evidence["key"] is None:
+            return "it has no store key"
+        if self.fast_key(unit, text, strict=True) != evidence["key"]:
+            return "the slide or its inputs changed while it ran (the store key differs)"
         paths = [unit.source_path, *[self._resolve(kind, rel) for kind, rel, _sha in manifest.entries]]
         if text is not None:
             paths = [path for path in paths if path != unit.source_path]
@@ -212,14 +229,17 @@ class Resolver:
         try:
             for path in paths:
                 if path is None:
-                    return False
+                    return "an input of the manifest cannot be found"
                 info = path.stat()
                 if max(info.st_mtime, info.st_ctime) >= evidence["started"]:
-                    return False
+                    which = "modified" if info.st_mtime >= evidence["started"] else "created or replaced"
+                    return f"{path} was {which} while it ran"
             current = render_evidence.search_inventory(self.ctx.root, compiler.build_env(self.ctx))
-            return render_evidence.inventory_state(current, paths) == render_evidence.inventory_state(evidence["inventory"], paths)
-        except (OSError, ValueError):
-            return False
+            if render_evidence.inventory_state(current, paths) != render_evidence.inventory_state(evidence["inventory"], paths):
+                return "a file it searched for appeared or disappeared while it ran"
+            return ""
+        except (OSError, ValueError) as exc:
+            return f"an input could not be checked ({exc})"
 
     # -- manifests ---------------------------------------------------------------
 
