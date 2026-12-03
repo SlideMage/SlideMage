@@ -15,8 +15,8 @@ Free of Qt: the window supplies the gate's input events and the status chip read
 """
 from __future__ import annotations
 
-import os
 import logging
+import os
 import tempfile
 import threading
 import time
@@ -41,6 +41,9 @@ STORE_WIDTH = 1920      # as wide as the Preview's own image (slide_snapshot.FUL
 RASTER_CHUNK = 4                # pages per raster request, so another reader of a raster child never waits long
 JOB_SECONDS = 300.0             # a background render running longer than this (plus UNIT_SECONDS a unit) is stopped
 UNIT_SECONDS = 30.0
+# Renders running side by side share the processor: the time limit grows with how many run per core, up to this
+# factor (2026-12-03: 12 at once on a laptop took 2.5 minutes for one slide, and 16-slide batches hit the limit).
+MAX_LOAD_FACTOR = 3.0
 TIMEOUTS_BEFORE_GIVING_UP = 2   # a slide that times out on its own this often is left alone until the next start
 QUEUE_AHEAD = 12                # idle jobs handed to the scheduler at a time
 STORE_FULL = "disk limit reached"            # Settings → Background previews → Disk limit
@@ -269,7 +272,10 @@ class BackgroundRenderer:
         self.rescanning = False                 # the store's rescan runs (start() .. the planner's first step)
         self._working: list[str] = []
         self._working_lock = threading.Lock()
-        self._slow: set[str] = set()            # labels of units whose batch timed out: each is rendered on its own
+        # label -> the largest batch the unit may be rendered in, after a batch holding it timed out: half the size
+        # of that batch each time (16, 8, 4, 2, then on its own), not straight to one render per slide (2026-12-03).
+        self._cap: dict[str, int] = {}
+        self._finished_at: dict[str, float] = {}    # label -> when a job last found it current (self._clock())
         self._timeouts: Counter = Counter()     # label -> how many times a render of it was stopped as too slow
         self._gave_up: set[str] = set()         # labels that timed out on their own often enough
         self._timed_out: set[str] = set()       # keys of the running jobs the watchdog stopped
@@ -580,7 +586,7 @@ class BackgroundRenderer:
                 single.add(unit.label)
                 last_try.add(unit.label)
         self._last_try = last_try
-        self._single = single | self._slow
+        self._single = single | {label for label, cap in self._cap.items() if cap <= 1}
         self._counted = counted
         with self._working_lock:
             self._failure_keys = failure_keys
@@ -686,7 +692,9 @@ class BackgroundRenderer:
             # Taken before the scan, which can run for seconds: a move to another slide while it runs (refocus() from
             # the GUI thread) stays set for the next step instead of being cleared with the one this scan answers.
             refocused, self._refocus = self._refocus, False
+            scan_started = self._clock()
             plan = self.scan()
+            plan = self._without_finished(plan, scan_started)
             with self._plan_lock:
                 self._plan = plan
                 first = plan[0][1].deck if plan else None
@@ -713,6 +721,23 @@ class BackgroundRenderer:
         if self.progress.paused_because != before:
             self.trace(f"planner: {self.progress.paused_because or 'may render'}")
         self._changed()
+
+    def _without_finished(self, plan: list, scan_started: float) -> list:
+        """`plan` without the units a job found current while the scan ran: the scan looked at them before, and they
+        went round again as a store hit each (2026-12-03: a slide finished at 12:01:35 was started again at 12:01:50).
+        They count as current in the progress the scan made."""
+        with self._working_lock:
+            done = {label for label, at in self._finished_at.items() if at >= scan_started}
+            self._finished_at = {label: at for label, at in self._finished_at.items() if at >= scan_started}
+        if not done:
+            return plan
+        kept = []
+        for rank, unit in plan:
+            if unit.label in done:
+                self._count_fresh(unit)
+            else:
+                kept.append((rank, unit))
+        return kept
 
     def _watch_open_deck(self) -> None:
         """Replan at once when the open deck's file was edited (2026-11-23: after a change of the footer wording the
@@ -761,6 +786,7 @@ class BackgroundRenderer:
         batch = [first]
         if first.label in self._single:
             return batch
+        size = min(size, self._cap.get(first.label, size))
         ids = {slide_language.bare_id(first.id_slug)}
         same = lambda u: (u.deck, u.view, u.language, u.preamble_text) == (first.deck, first.view, first.language, first.preamble_text)
         while len(batch) < size and i < len(self._plan) and same(self._plan[i][1]):
@@ -768,8 +794,8 @@ class BackgroundRenderer:
             bare = slide_language.bare_id(unit.id_slug)
             if unit.label in on_its_way:
                 del self._plan[i]
-            elif bare in ids or unit.label in self._single:
-                i += 1                  # waits for a later batch, or for its own job
+            elif bare in ids or unit.label in self._single or self._cap.get(unit.label, size) < size:
+                i += 1                  # waits for a later batch (a smaller one, after a timeout), or for its own job
             else:
                 ids.add(bare)
                 batch.append(self._plan.pop(i)[1])
@@ -900,7 +926,7 @@ class BackgroundRenderer:
         units, requests = job.payload
         self._set_working(job.key, True)
         self.trace(f"start {job.key}")
-        watchdog = threading.Timer(JOB_SECONDS + UNIT_SECONDS * len(units), self._job_too_slow, args=(job, cancel))
+        watchdog = threading.Timer(self.time_limit(len(units)), self._job_too_slow, args=(job, cancel))
         watchdog.daemon = True
         watchdog.start()
         try:
@@ -914,6 +940,8 @@ class BackgroundRenderer:
                     found = self.resolver.lookup(unit, validation=validation)
                     if found.state is render_key.Freshness.FRESH:
                         self.store.link_decks(found.record['key'], [unit.deck])
+                        with self._working_lock:
+                            self._finished_at[unit.label] = self._clock()
                         self._count_fresh(unit)
                 elif result.status == 'failed':
                     self._failed(unit, RuntimeError(result.error))
@@ -931,28 +959,37 @@ class BackgroundRenderer:
             self._after_timeout(job, units)
             self.trace(f"end {job.key}{' (stopped)' if cancel.is_set() else ''}")
 
+    def time_limit(self, units: int) -> float:
+        """Seconds a job of `units` slides may run: JOB_SECONDS + UNIT_SECONDS a slide, times how many renders run
+        per processor core now (at least 1, at most MAX_LOAD_FACTOR)."""
+        running = len(self.scheduler.running_jobs())
+        load = min(MAX_LOAD_FACTOR, max(1.0, running / max(1, os.cpu_count() or 1)))
+        return (JOB_SECONDS + UNIT_SECONDS * units) * load
+
     def _job_too_slow(self, job: Job, cancel) -> None:
         """The watchdog: a render ran far longer than any slide needs (a hung LaTeX or helper process). Stop it; its
-        units are not current, so the planner hands them out again, one slide at a time (_after_timeout)."""
+        units are not current, so the planner hands them out again, in batches half as large (_after_timeout)."""
         self.trace(f"timeout {job.key}: stopped after {self.scheduler._clock() - job.started:.0f} s")
         with self._working_lock:
             self._timed_out.add(job.key)
         cancel.request_stop(wait=False)
 
     def _after_timeout(self, job: Job, units) -> None:
-        """A job the watchdog stopped: its slides are rendered on their own next time, and one that is too slow
-        even then is left alone until the next start."""
+        """A job the watchdog stopped: its slides go into batches half as large next time (a batch of 2 or 1: each
+        on its own), and one that is too slow even on its own is left alone until the next start."""
+        half = max(1, len(units) // 2)
         with self._working_lock:
             if job.key not in self._timed_out:
                 return
             self._timed_out.discard(job.key)
             for unit in units:
                 self._timeouts[unit.label] += 1
-                self._slow.add(unit.label)
+                self._cap[unit.label] = min(self._cap.get(unit.label, half), half)
                 if len(units) == 1 and self._timeouts[unit.label] >= TIMEOUTS_BEFORE_GIVING_UP:
                     self._gave_up.add(unit.label)
         self.trace(f"timeout {job.key}: {len(units)} units will be tried again" + (
-            " (left alone)" if len(units) == 1 and units[0].label in self._gave_up else ""))
+            " (left alone)" if len(units) == 1 and units[0].label in self._gave_up else
+            f", in batches of at most {half}" if half > 1 else ", each on its own"))
         self.replan()
 
     def _count_fresh(self, unit: render_key.Unit) -> None:
