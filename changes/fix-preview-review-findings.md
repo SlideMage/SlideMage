@@ -7,6 +7,9 @@ render. preview_view._on_batch_finished reports a view whose publication failed 
 views ready". preview_raster_client.RasterClient.close waits at most CLOSE_GRACE (2 s) for a pending request and then
 kills the child, which ends that request with a RuntimeError, instead of waiting up to the request's timeout (300 s for
 a deck's layout). Tests: tests/test_preview_queue.py, tests/test_preview_raster.py.
+finish_render also returns for a request that was cancelled and has already ended. Quitting:
+ui/app registers preview_raster_client.quit() with ui/background.before_quit_wait, so it runs before
+_wait_for_threads waits; it limits every pending and later raster request to CLOSE_GRACE; close() alone runs at exit, after that wait.
 
 NEW: Three problems with slide previews are fixed.
 - Stopping the AI assistant while it renders a slide no longer cancels the preview you were waiting for.

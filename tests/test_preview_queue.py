@@ -739,6 +739,33 @@ def test_an_unfinished_tool_request_leaves_the_panes_queued_render(pane):
     view._debounce.stop()
 
 
+def test_a_cancelled_tool_request_that_already_ended_leaves_the_panes_queued_render(pane, monkeypatch):
+    view, target, _ = pane
+    running, stop = threading.Event(), threading.Event()
+
+    def build(*args, cancel, **kwargs):
+        running.set()
+        while not cancel.is_set():
+            time.sleep(.01)
+        raise RuntimeError('Preview canceled')
+
+    monkeypatch.setattr(preview_target, 'render_text', build)
+    job = view._job(target, buffer_text='BODY', revision_text='BODY')
+    job.request = old = view._renders.request(target, 'BODY', 'instructor', 'EN', view.app.log)
+    view._start(lambda: None, job, debounce=True)
+    queued = view._pending
+    stopper = WorkerThread(target=lambda: (running.wait(5), stop.set()), daemon=True)
+    stopper.start()
+    with pytest.raises(RuntimeError, match='canceled'):
+        old.wait(stop)                   # the tool is stopped while the build runs
+    assert old.done.wait(5)              # and the build ends before the GUI thread gets to finish_render
+    view.finish_render(old)
+    assert view._pending is queued and not view.logged
+    view._debounce.stop()
+    view._launch_pending()
+    assert view._active is job and job.request is not old and not job.request.cancelled()
+
+
 @pytest.mark.parametrize('failure', ['missing', 'prepare'])
 def test_ui_batch_preparation_error_is_reported_without_worker(pane, monkeypatch, failure):
     view, _, path = pane

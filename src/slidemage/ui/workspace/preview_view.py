@@ -1975,8 +1975,8 @@ class PreviewPane(Surface):
     def finish_render(self, request: RenderRequest) -> None:
         """Publish a tool's settled request on the GUI thread before returning its image."""
         job = self._remote.pop(request, None)
-        if not request.done.is_set():
-            return      # the tool gave up waiting: the pane's own job that shares the request stays queued
+        if not request.done.is_set() or request.cancelled():
+            return      # the tool gave up: a job of the pane that shares the request stays queued and renders it again
         if self._active is not None and self._active.request is request and self._active.generation == self._generation:
             job = self._active
         elif (self._pending is not None and self._pending[1].request is request

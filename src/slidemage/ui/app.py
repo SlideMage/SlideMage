@@ -11,10 +11,11 @@ from pathlib import Path
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
-from .. import diagnostics, splash
+from .. import diagnostics, preview_raster_client, splash
 from ..plugins import installer, loader, session
 from ..plugins.host import PluginHost
 from ..project import ProjectContext
+from . import background
 from .plugin_ui import HOST_UI
 from .kit.fonts import load_fonts
 from .kit.theme import ThemeManager
@@ -23,6 +24,8 @@ from .workspace.window import WorkspaceWindow
 
 ICON_PATH = Path(__file__).resolve().parents[1] / "assets" / "icon.ico"
 _startup = logging.getLogger("slidemage.startup")
+# A thread in a stuck raster request would otherwise hold the quit for minutes
+background.before_quit_wait(preview_raster_client.quit)
 
 
 def load_plugins(project_context: ProjectContext) -> None:

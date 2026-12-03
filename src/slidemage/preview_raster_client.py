@@ -25,6 +25,9 @@ REQUEST_TIMEOUT = 15.0
 LAYOUT_TIMEOUT = 300.0      # reading the text and drawings of every page of a deck
 CLOSE_GRACE = 2.0           # how long closing lets a pending request or the child end by itself
 
+_clients: list[RasterClient] = []     # every client of this process (atexit keeps them alive anyway)
+_quitting = threading.Event()
+
 
 class RasterClient:
     """One raster child process and the lock that serializes requests to it."""
@@ -35,7 +38,23 @@ class RasterClient:
     def __init__(self) -> None:
         self._lock = threading.RLock()
         self._process = None
+        self._expire = None     # ends the pending request as timed out
+        _clients.append(self)
         atexit.register(self.close)
+
+    def hurry(self) -> None:
+        """Give the pending request, if any, CLOSE_GRACE more before its child is killed. Does not block."""
+        expire = self._expire
+        if expire is None:
+            return
+
+        def end():
+            if self._expire is expire:      # still the same request
+                expire()
+
+        timer = threading.Timer(CLOSE_GRACE, end)
+        timer.daemon = True
+        timer.start()
 
     def close(self) -> None:
         """End the child. A pending request is not waited for beyond CLOSE_GRACE: its child is killed, which
@@ -125,6 +144,9 @@ class RasterClient:
 
             # Killing the child unblocks both a full stdin pipe and a stalled read.
             # The timer captures this process, never a later replacement.
+            self._expire = expire       # published before _quitting is read: quit() misses no request
+            if _quitting.is_set():
+                timeout = min(timeout, CLOSE_GRACE)
             deadline = threading.Timer(timeout, expire)
             deadline.daemon = True
             deadline.start()
@@ -157,6 +179,7 @@ class RasterClient:
                     exc = RuntimeError("Preview image request timed out")
                 raise RuntimeError(f"{failure}: {exc}") from exc
             finally:
+                self._expire = None
                 deadline.cancel()
 
 
@@ -202,6 +225,14 @@ _pool = RasterPool(_shared, POOL_SIZE)
 
 def close():
     _pool.close()
+
+
+def quit():
+    """The application is quitting and will wait for its threads: from now on no raster request, pending or new,
+    takes longer than CLOSE_GRACE. Quick ones still succeed. Does not block."""
+    _quitting.set()
+    for client in list(_clients):
+        client.hurry()
 
 
 def render(data, sizes, full_size, raw=None):
