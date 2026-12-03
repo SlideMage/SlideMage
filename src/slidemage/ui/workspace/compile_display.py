@@ -8,13 +8,15 @@ the panel and the drawer are handed back to it (or to the flows of compile_actio
 """
 from __future__ import annotations
 
+from functools import partial
 from pathlib import Path
 
 from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QWidget
 
-from ... import open_path
+from ... import font_fix, open_path
 from ...compile_status import DONE, FAILED, JobRow, RunStatus
+from .. import font_fix_ui
 from ..kit.widgets import Toast
 from . import compile_actions
 from .job_panel import JobPanel
@@ -77,6 +79,9 @@ class CompileDisplay(QObject):
             text = f"Compile failed in {row.error.slide_id or row.error.path.name}" if row.error \
                 else f"{row.label} failed"
             actions = [("source", "Open in Source")] if row.error else []
+            if row.error and font_fix.missing_fonts(row.error.message):
+                text = f"{text}: a font is missing"
+                actions = [("fonts", "Fix fonts…")] + actions
             self.toast.show_message(text, actions + [("log", "Log")], error=True)
         elif row.state == DONE:
             actions = [("pdf", "Open PDF")] if row.pdf is not None else []
@@ -89,6 +94,9 @@ class CompileDisplay(QObject):
             self.drawer.open()
         elif key == "source" and row is not None:
             self.show_error(row)
+        elif key == "fonts" and row is not None and row.error is not None:
+            from .maintenance import say_to_window
+            font_fix_ui.fix(self.window, font_fix.missing_fonts(row.error.message), partial(say_to_window, self.window))
         elif key == "pdf" and row is not None and row.pdf is not None:
             self.open_pdf(row.pdf)
 

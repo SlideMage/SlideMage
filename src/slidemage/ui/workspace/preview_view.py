@@ -22,6 +22,7 @@ language stays), and back from there: it is typeset in its own language.
 from __future__ import annotations
 
 import threading
+from functools import partial
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 import hashlib
@@ -38,6 +39,7 @@ from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal, QTimer
 from PySide6.QtGui import QColor, QImage, QKeySequence, QPainter, QPixmap, QShortcut
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
+from ... import font_fix
 from ... import (deck_context, deck_editor, deck_language, languages, latex_lint, render_key, render_lookup, reveal_steps, slide_preview, slide_snapshot, slide_source,
                  slide_versioning, timing)
 from ...ai.workspace import WorkspaceContext
@@ -58,6 +60,7 @@ from ..polling import PollTimer
 from .version_bar import VersionBar
 from ..kit.widgets import Button, Chip, ElidedLabel, PopoverMenu, SplitButton, Surface, clear_layout
 from . import render_check
+from .. import font_fix_ui
 from .menus import VIEW_LABELS
 from .preview_model import (DISPLAY_BYTES, DISPLAY_ENTRIES, DISPLAY_WIDTH, PREFETCHED, PRELOAD_BYTES, PRELOAD_PAUSE,  # noqa: F401
                             PRELOAD_RETRY, STEP_CACHE, DisplayCache, PreviewModel, display_pixmap)
@@ -535,6 +538,12 @@ class PreviewPane(Surface):
         self._status_button.clicked.connect(self._status_clicked)
         self._status_draft = False   # the button renders the unsaved buffer, not the saved file
         status.addWidget(self._status_button)
+        # A render that stopped because a font is not found: refresh LuaLaTeX's font list, install the font's TeX
+        # package (font_fix_ui.py).
+        self._fix_fonts = Button("Fix fonts…", "primary", compact=True)
+        self._fix_fonts.clicked.connect(self.fix_fonts)
+        self._fix_fonts.hide()
+        status.addWidget(self._fix_fonts)
         self._stop_batch = Button("Stop", "secondary", compact=True)
         self._stop_batch.clicked.connect(self.cancel_batch)
         self._stop_batch.hide()
@@ -926,7 +935,8 @@ class PreviewPane(Surface):
             status = f"{status} · {progress}" if self._page.pixmap is not None else progress
             tone, can_render = "info", False
         elif self._error:
-            status = f"{status} · Render failed" if self._page.pixmap is not None else "Render failed"
+            failed = "Font missing" if font_fix.missing_fonts(self._error) else "Render failed"
+            status = f"{status} · {failed}" if self._page.pixmap is not None else failed
             tone, can_render = "error", target is not None
         self._status_draft = bool(revision is not None and saved is not None and not busy_here
                                   and revision.text != saved.text and local is None)
@@ -953,6 +963,7 @@ class PreviewPane(Surface):
         self._status_button.setVisible(can_render)
         self._error_label.setText(self._error)
         self._error_label.setVisible(bool(self._error))
+        self._fix_fonts.setVisible(bool(self._error and not busy_here and font_fix.missing_fonts(self._error)))
         self._rebuild_menu()
 
     def _page_pixmap(self, result: _PageResult, index: int) -> QPixmap | None:
@@ -1738,6 +1749,12 @@ class PreviewPane(Surface):
     def render_now(self) -> None:
         """Compile the saved slide in the view and language being edited."""
         self._render_saved(precheck=True)
+
+    def fix_fonts(self) -> None:
+        """Fix fonts…: the fonts the last render did not find (font_fix_ui.fix), then render again."""
+        from .maintenance import say_to_window
+        font_fix_ui.fix(self, font_fix.missing_fonts(self._error or ''), partial(say_to_window, self.app),
+                        then=self.render_now)
 
     def _status_clicked(self) -> None:
         if self._status_draft:
