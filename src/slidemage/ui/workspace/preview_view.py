@@ -1020,8 +1020,11 @@ class PreviewPane(Surface):
             return empty
         choice = self.model.steps.choice.get(target.source_path)
         result = whole if whole is not None and whole.count else None
-        if local is not None and (result is None or (local.request.target.needs_context and result.status != 'current')
-                                  or not local.request.complete):
+        # The render the user just made (local: of exactly this text, in this pane's generation) beats any store
+        # answer that is not current. A render the store refused to keep (an input changed while it ran) left the
+        # store's older record as its answer, which replaced the new picture with "Previous render · Unknown
+        # revision" until a second click found the result in the cache (2026-12-03).
+        if local is not None and (result is None or result.status != 'current' or not local.request.complete):
             result = local
         if step_state is not None:
             key, step_revision, _draft, scan = step_state
