@@ -24,6 +24,7 @@ from .frame_map import FrameMap, from_labels
 # A slide is 16:9 or 4:3 (at most 1.78 wide); two of them side by side are at least 2.67 wide.
 TWO_UP_MIN_RATIO = 2.2
 CACHE_IMAGES = 24
+CACHE_THUMBNAILS = 48     # Find's list of hits
 
 SLIDE, NOTES = "slide", "notes"
 
@@ -61,6 +62,7 @@ class PresentationDeck:
         first = self._doc[0].rect
         self.two_up = first.width / first.height >= TWO_UP_MIN_RATIO
         self._images: OrderedDict[tuple, QImage] = OrderedDict()
+        self._thumbnails: OrderedDict[tuple, QImage] = OrderedDict()
         self._links: dict[int, list[Link]] = {}
 
     @property
@@ -89,23 +91,32 @@ class PresentationDeck:
 
     def render(self, page: int, part: str, width: int, height: int) -> Optional[QImage]:
         """`part` ("slide" or "notes") of `page`, scaled to fit inside width x height pixels."""
+        return self._render(self._images, CACHE_IMAGES, page, part, width, height)
+
+    def render_thumbnail(self, page: int, width: int, height: int) -> Optional[QImage]:
+        """The slide of `page` for Find's list, from a cache of its own: a list of hits never pushes the current,
+        next and notes images out of the main one."""
+        return self._render(self._thumbnails, CACHE_THUMBNAILS, page, SLIDE, width, height)
+
+    def _render(self, cache: OrderedDict, size: int, page: int, part: str, width: int,
+                height: int) -> Optional[QImage]:
         if not 0 <= page < self.page_count or width < 1 or height < 1:
             return None
         rect = self.slide_rect(page) if part == SLIDE else self.notes_rect(page)
         if rect is None:
             return None
         key = (page, part, width, height)
-        image = self._images.get(key)
+        image = cache.get(key)
         if image is not None:
-            self._images.move_to_end(key)
+            cache.move_to_end(key)
             return image
         scale = min(width / rect.width, height / rect.height)
         pixmap = self._doc[page].get_pixmap(matrix=pymupdf.Matrix(scale, scale), clip=rect, alpha=False)
         image = QImage(pixmap.samples, pixmap.width, pixmap.height, pixmap.stride,
                        QImage.Format.Format_RGB888).copy()
-        self._images[key] = image
-        while len(self._images) > CACHE_IMAGES:
-            self._images.popitem(last=False)
+        cache[key] = image
+        while len(cache) > size:
+            cache.popitem(last=False)
         return image
 
     def links(self, page: int) -> list[Link]:
@@ -155,4 +166,5 @@ class PresentationDeck:
 
     def close(self) -> None:
         self._images.clear()
+        self._thumbnails.clear()
         self._doc.close()

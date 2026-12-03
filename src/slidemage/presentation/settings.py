@@ -33,6 +33,7 @@ class PresentationSettings:
     timer_flash: bool = True
     timer_warn: bool = True
     clock_format: str = "system"       # "system", "12" or "24"
+    find_in_notes: bool = True         # Find (Ctrl+F) also searches the notes of a presenter PDF
 
     @classmethod
     def load(cls) -> "PresentationSettings":
