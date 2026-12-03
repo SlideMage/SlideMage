@@ -72,7 +72,15 @@ def window(monkeypatch, qapp):
         fake.asked.append((name, have, release.version))
         return fake.answer
 
+    def restart_question(parent, installed):
+        fake.restart_asked.append(list(installed))
+        return fake.restart_answer
+
+    fake.restart_asked, fake.restart_answer, fake.restarted = [], False, []
+    fake.project = SimpleNamespace(root=Path("/project"))
+    fake.relaunch_with_project = fake.restarted.append
     monkeypatch.setattr(maintenance, "ask_plugin_update", ask)
+    monkeypatch.setattr(maintenance, "ask_restart", restart_question)
     return fake
 
 
@@ -118,13 +126,46 @@ def test_ask_mode_offers_and_keeps_each_update_pending(window, work_calls, monke
         "hello": "0.2.0", "other": "0.4.0"}
 
 
-def test_install_now_installs_on_a_thread_and_says_so(window, work_calls):
+def test_install_now_installs_on_a_thread_and_asks_to_restart(window, work_calls):
     window.answer = "install"
+    window.restart_answer = True
     deliver(window, "ask")
     assert wait_for_thread(window)
     assert work_calls["installed"] == ["0.2.0"] and "hello" not in window.plugin_updates_pending
     maintenance.on_plugin_updates_done(window, window.threads[0])
-    assert window.toast.shown[-1][0] == "Plugin updates installed: Hello 0.2.0. They take effect after a restart."
+    assert window.restart_asked == [["Hello 0.2.0"]]
+    assert window.restarted == [Path("/project")]
+
+
+def test_several_chosen_installs_ask_to_restart_once(window):
+    window.plugin_installs_running = 2
+    for text in ("Hello 0.2.0", "Other 0.4.0"):
+        maintenance.on_plugin_updates_done(window, maintenance.PluginUpdates({}, [], [text], [], asked=True))
+    assert window.restart_asked == [["Hello 0.2.0", "Other 0.4.0"]] and window.restarted == []
+
+
+def test_a_chosen_install_that_fails_says_so(window, monkeypatch):
+    warned = []
+    monkeypatch.setattr(maintenance.QMessageBox, "warning", lambda parent, title, text: warned.append(text))
+    maintenance.on_plugin_updates_done(window, maintenance.PluginUpdates({}, [], [], ["Hello: checksum"], asked=True))
+    assert warned == ["Hello: checksum"] and window.restart_asked == []
+
+
+def test_an_update_waiting_for_a_restart_is_not_offered_again(app, tmp_path, window, monkeypatch):    # noqa: F811
+    installer.install(zip_plugin(tmp_path))
+    session.set_loaded(loader.load_all(Registrar, "v8.64.0"))
+    (tmp_path / "new").mkdir()
+    installer.install(zip_plugin(tmp_path / "new", version="0.2.0"))          # staged: 0.1.0 keeps running
+    assert installer.staged_version("hello") == "0.2.0"
+    monkeypatch.setattr(catalogue, "fetch", lambda timeout=10: parsed(entry("hello", "Hello", version="0.2.0")))
+    maintenance.on_plugin_updates_done(window, maintenance.plugin_update_work("ask"), manual=True)
+    assert window.asked == [] and not any("up to date" in text for text, _ in window.toast.shown)
+    assert len(window.restart_asked) == 1 and window.restart_asked[0][0].endswith(" 0.2.0")
+    monkeypatch.setattr(catalogue, "fetch", lambda timeout=10: parsed(entry("hello", "Hello", version="0.3.0")))
+    found = updates.available_updates(session.loaded(), catalogue.fetch())
+    assert [(i, have, r.version) for i, have, r in found] == [("hello", "0.2.0", "0.3.0")]
+    installer.remove("hello")
+    assert updates.available_updates(session.loaded(), catalogue.fetch()) == []
 
 
 def test_skip_this_version_is_not_offered_again_but_a_later_one_is(window, work_calls, monkeypatch):
@@ -142,7 +183,11 @@ def test_skip_this_version_is_not_offered_again_but_a_later_one_is(window, work_
 def test_auto_mode_installs_and_says_so(window, work_calls):
     deliver(window, "auto")
     assert work_calls["installed"] == ["0.2.0"] and window.asked == []
-    assert window.toast.shown == [("Plugin updates installed: Hello 0.2.0. They take effect after a restart.", [])]
+    assert window.toast.shown == [("Plugin updates installed: Hello 0.2.0. Restart SlideMage to use them.",
+                                   [(maintenance.RESTART_NOW, "Restart now")])]
+    assert window.restart_asked == []
+    maintenance.on_plugin_toast_action(window, maintenance.RESTART_NOW)
+    assert window.restarted == [Path("/project")]
 
 
 def test_a_plugins_own_choice_wins_over_the_apps_update_mode(window, work_calls):

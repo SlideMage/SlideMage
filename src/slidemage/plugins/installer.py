@@ -256,6 +256,20 @@ def _pending(plugin_id: str) -> Path:
     return plugins_dir() / ".pending" / plugin_id
 
 
+def staged_version(plugin_id: str) -> str:
+    """The version of the install of `plugin_id` waiting for the next start, "" when none is."""
+    try:
+        if removal_queued(plugin_id):
+            return ""
+        return read_manifest(_pending(plugin_id)).version
+    except (ManifestError, OSError):
+        return ""
+
+
+def removal_queued(plugin_id: str) -> bool:
+    return (_pending(plugin_id) / ".remove").is_file()
+
+
 def row_state(plugin_id: str, current: tuple[str, str, str]) -> tuple[str, str, str]:
     """The Extensions tab reflects a queued operation while the live folder stays intact."""
     pending = _pending(plugin_id)
