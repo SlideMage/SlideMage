@@ -45,7 +45,7 @@ from PySide6.QtCore import QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout,
                                QInputDialog, QLabel, QLineEdit, QMessageBox, QPlainTextEdit,
-                               QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
+                               QScrollArea, QVBoxLayout, QWidget)
 
 from ... import (citation_sources, citations, deck_snapshot, open_path, packages, slide_templates, theme_export,
                  theme_source_folder, theme_sources, themes, updater)
@@ -57,8 +57,9 @@ from ...plugins.manifest import Manifest, parse_version
 from ...tex_needs import Needs, describe
 from .. import background, tex_needs_ui
 from ..kit import kit_qss as q
+from ..kit.flow import title_line
 from ..kit.tokens import SPACE
-from ..kit.widgets import BusyIndicator, Button, Card, Chip, ModalSheet, Page, Surface, caption, clear_layout, row
+from ..kit.widgets import BusyIndicator, Button, Card, Chip, ModalSheet, Page, Surface, breakable, caption, clear_layout, row
 
 log = logging.getLogger(__name__)
 
@@ -399,14 +400,13 @@ class _ListRow(Card):
         self.layout().setSpacing(SPACE.s_2xs)
 
     def add_title_line(self, left: list[QWidget], buttons: list[QWidget]) -> None:
-        """`left` at the left, `buttons` at the right, the width between them empty. The buttons are the line's
-        tallest: what is on its left keeps its own height, centred (a chip would stretch), on one line (a wrapping
-        caption squeezed by the buttons was cut to an unreadable sliver)."""
+        """`left` at the left, `buttons` at the right; where the sheet is too narrow for both, the buttons wrap onto
+        the lines below (they were cut off at the right edge before). What is on the left stays on one line (a
+        wrapping caption squeezed by the buttons was cut to an unreadable sliver)."""
         for widget in left:
             if isinstance(widget, QLabel):
                 widget.setWordWrap(False)
-            widget.setSizePolicy(widget.sizePolicy().horizontalPolicy(), QSizePolicy.Policy.Fixed)
-        self.layout().addWidget(row(*left, Surface(), *buttons, stretch=len(left)))
+        self.layout().addWidget(title_line(left, buttons))
 
     manifest = None                     # the installed package's manifest, for the TeX needs check
     tex_note: QWidget | None = None
@@ -622,7 +622,7 @@ class ThemeRow(_ListRow):
         self.source_folder_label: QLabel | None = None
         if self.source_folder is not None and not theme.problem:
             here = theme_source_folder.version(self.source_folder)
-            self.source_folder_label = caption(f"Source folder: {self.source_folder}"
+            self.source_folder_label = caption(f"Source folder: {breakable(str(self.source_folder))}"
                                                + (f" (version {here})" if here else ""))
             change = Button("Change…", "ghost", compact=True)
             change.clicked.connect(partial(tab.choose_theme_source_folder, theme.key))
@@ -659,7 +659,7 @@ class PersonalThemeRow(_ListRow):
         self.export_button.clicked.connect(partial(tab.export_personal_theme, theme.key, theme.path))
         self.add_title_line([title, caption(f"template {theme.key}"), Chip("Personal (project folder)", "info")],
                             [self.edit_button, self.export_button, self.reveal_button])
-        self.location_label = caption(str(theme.path))
+        self.location_label = caption(breakable(str(theme.path)))
         layout.addWidget(self.location_label)
         if theme.replaces:
             layout.addWidget(caption(f"Decks that choose {theme.key!r} use this file, not {theme.replaces} of the "
@@ -776,8 +776,8 @@ class PluginsTab(Page):
         self.new_theme_button.setToolTip("Make a theme of your own in this project from one SlideMage ships, and open "
                                          "it with the theme form")
         self.new_theme_button.clicked.connect(self.new_theme_from_dialog)
-        layout.addWidget(row(self._heading("Themes"), self.new_theme_button, self.theme_file_button,
-                             self.github_button))
+        layout.addWidget(title_line([self._heading("Themes")], [self.new_theme_button, self.theme_file_button,
+                                                                self.github_button]))
         self._themes_box = QVBoxLayout()
         self._themes_box.setSpacing(LIST_GAP)
         layout.addLayout(self._themes_box)
@@ -792,8 +792,8 @@ class PluginsTab(Page):
         self.citation_file_button.clicked.connect(self.add_citation_file_from_dialog)
         self.citation_github_button = Button("Add from GitHub…", compact=True)
         self.citation_github_button.clicked.connect(self.add_citation_from_dialog)
-        layout.addWidget(row(self._heading("Citation formats"), self.citation_file_button,
-                             self.citation_github_button))
+        layout.addWidget(title_line([self._heading("Citation formats")],
+                                    [self.citation_file_button, self.citation_github_button]))
         self._citations_box = QVBoxLayout()
         self._citations_box.setSpacing(LIST_GAP)
         layout.addLayout(self._citations_box)
@@ -813,7 +813,8 @@ class PluginsTab(Page):
         self.check_button.clicked.connect(self.check_catalogue)
         self.file_button = Button("Install from file…", compact=True)
         self.file_button.clicked.connect(self.install_from_dialog)
-        self.plugins_heading = row(self._heading("Plugins"), self.page_button, self.check_button, self.file_button)
+        self.plugins_heading = title_line([self._heading("Plugins")],
+                                          [self.page_button, self.check_button, self.file_button])
         layout.addWidget(self.plugins_heading)
         layout.addWidget(caption("Installed"))
         self._installed_box = QVBoxLayout()

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
+import re
 import threading
 import time
 
@@ -369,6 +370,16 @@ def caption(text: str = "", tone: str = "") -> QLabel:
     if tone:
         label.setProperty("tone", tone)
     return label
+
+
+BREAK_AFTER = re.compile(r"([/\\_.])(?=\S)")
+
+
+def breakable(text: str) -> str:
+    """`text` with a zero-width space after each slash, backslash, _ and . inside a word: a wrapping label cannot be
+    narrower than its longest word, and a path (above all a Windows path without spaces) is one word wider than a
+    sheet."""
+    return BREAK_AFTER.sub("\\1\u200b", text)
 
 
 def row(*widgets: QWidget, stretch: int = 0) -> QWidget:
