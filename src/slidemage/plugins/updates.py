@@ -15,6 +15,7 @@ from collections.abc import Iterable
 from ..fileio import write_json
 from ..updater import UPDATE_MODE_AUTO
 from ..version import VERSION_NUMBER
+from . import installer
 from .catalogue import Catalogue, CataloguePlugin, Release, best_release
 from .loader import LoadedPlugin, plugins_dir
 from .manifest import parse_version
@@ -45,16 +46,27 @@ def installed_plugins(loaded: Iterable[LoadedPlugin]) -> list[LoadedPlugin]:
 def available_updates(loaded: Iterable[LoadedPlugin], catalogue: Catalogue,
                       app_version: str = VERSION_NUMBER) -> list[tuple[str, str, Release]]:
     """(id, installed version, release) for each installed plugin whose newest release this SlideMage can run is
-    newer than the installed one."""
+    newer than the installed one. An update that waits for a restart counts as installed (the running plugin still
+    has the old version, and offering it again looked as if installing had done nothing); a plugin queued for
+    removal gets none."""
     entries = {entry.id: entry for entry in catalogue.plugins}
     found: list[tuple[str, str, Release]] = []
     for plugin in installed_plugins(loaded):
+        if installer.removal_queued(plugin.id):
+            continue
         entry = entries.get(plugin.id)
         release = best_release(entry, app_version) if entry else None
-        have, offered = _version(plugin.manifest.version), _version(release.version) if release else None
+        text = installer.staged_version(plugin.id) or plugin.manifest.version
+        have, offered = _version(text), _version(release.version) if release else None
         if release is not None and have is not None and offered is not None and offered > have:
-            found.append((plugin.id, plugin.manifest.version, release))
+            found.append((plugin.id, text, release))
     return found
+
+
+def awaiting_restart(loaded: Iterable[LoadedPlugin]) -> list[str]:
+    """"Name version" for each installed plugin with an update that waits for the next start."""
+    staged = [(p.manifest.name, installer.staged_version(p.id)) for p in installed_plugins(loaded)]
+    return [f"{name} {version}" for name, version in staged if version]
 
 
 def is_withdrawn(plugin: LoadedPlugin, entry: CataloguePlugin | None) -> bool:

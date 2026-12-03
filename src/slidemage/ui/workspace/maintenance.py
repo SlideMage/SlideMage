@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Optional
 
 from PySide6.QtCore import QObject, QTimer
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
 
 from ... import alt_images, app_settings, bundled_copies, compat, housekeeping, open_path, project, project_access
 from ... import slide_preview, slide_rename, timing, updater
@@ -48,7 +48,8 @@ from ..dialogs.housekeeping import ARCHIVE_PAGE, LIST_PAGE, HousekeepingJobs, Ho
 from ..dialogs.open_project import NewerProjectSheet
 from ..dialogs.plugin_offer import PluginOfferSheet
 from ..dialogs.project_compat import DONT_ASK, MARK_READ, UPDATE, CompatSheet, ProjectUpdatedSheet
-from ..dialogs.settings_plugins import (ask_citation_update, ask_plugin_update, ask_theme_update, download_release,
+from ..dialogs.settings_plugins import (ask_citation_update, ask_plugin_update, ask_restart, ask_theme_update,
+                                        download_release,
                                         install_downloaded)
 from ..kit.widgets import BusySheet
 from . import compile_actions
@@ -62,6 +63,8 @@ RENDER_SWEEP_DELAY_MS = 8000
 TEX_NEEDS_CHECK_DELAY_MS = 7000
 # The first-start plugin sheet opens once the window has settled, after the checks that may ask something.
 PLUGIN_OFFER_DELAY_MS = 4000
+RESTART_NOW = "restart-now"        # the toast action after plugins were updated without asking
+RESTART_NOTICE_RETRY_MS = 2000     # the restart question waits while another dialog is open
 OPEN_PLUGINS = "open-plugins"      # the key of the toast action that opens Settings → Extensions at its plugins
 # The project hint for decks with a course link while the CampusOnline plugin is not loaded (v9.0.0 moved the feature
 # into the plugin). Dismissed per project: app_settings key (a project one), set by "Don't show again" or by opening Plugins.
@@ -870,11 +873,14 @@ def plugin_update_check(window) -> None:
 
 
 class PluginUpdates:
-    """What one plugin update check found: (id, installed version, release) for each update to offer (not skipped,
-    not installed automatically), the "name version" texts installed automatically, and what failed."""
+    """What one plugin update check or install found: (id, installed version, release) for each update to offer (not
+    skipped, not installed automatically), the "name version" texts just installed, what failed, those still waiting
+    for a restart (`waiting`), and whether the user chose this install (`asked`)."""
 
-    def __init__(self, names: dict[str, str], updates: list, installed: list[str], failed: list[str]) -> None:
+    def __init__(self, names: dict[str, str], updates: list, installed: list[str], failed: list[str],
+                 waiting: list[str] | None = None, asked: bool = False) -> None:
         self.names, self.updates, self.installed, self.failed = names, updates, installed, failed
+        self.waiting, self.asked = waiting or [], asked
 
 
 def plugin_update_work(mode: str) -> PluginUpdates | Exception:
@@ -900,12 +906,13 @@ def plugin_update_work(mode: str) -> PluginUpdates | Exception:
             offered.append((plugin_id, have, release))       # offered by hand instead
         else:
             installed.append(f"{manifest.name} {manifest.version}")
-    return PluginUpdates(names, offered, installed, failed)
+    return PluginUpdates(names, offered, installed, failed, plugin_updates.awaiting_restart(loaded))
 
 
 def on_plugin_updates_done(window, result, manual: bool = False) -> None:
-    """A failed check is only logged and tried again at the next start. Updates installed automatically are said in a
-    notice; each other update is offered in a dialog that stays until answered (Install now / Not now / Skip this
+    """A failed check is only logged and tried again at the next start. Updates start only with a restart: after an
+    install the user chose, or on Help → Check for updates, a dialog says so and offers it; updates installed
+    automatically at a start are said in a notice with "Restart now". Each other update is offered in a dialog that stays until answered (Install now / Not now / Skip this
     version), and is kept in `window.plugin_updates_pending` for the assistant's note until it is installed or
     skipped. The check runs at most once a day, so a "Not now" is asked again the next day. `manual`: Help → Check
     for updates asked, so an app update mode of off does not hide what is found, and "nothing new" is said."""
@@ -914,14 +921,23 @@ def on_plugin_updates_done(window, result, manual: bool = False) -> None:
         if manual:
             window.toast.show_message(f"The plugin update check failed: {result}", error=True, timeout_ms=8000)
         return
-    plugin_updates.mark_checked()
+    if result.asked:
+        window.plugin_installs_running = max(getattr(window, "plugin_installs_running", 1) - 1, 0)
+    else:
+        plugin_updates.mark_checked()
     for line in result.failed:
         window.log(f"Plugin update failed: {line}")
+    if result.asked and result.failed:
+        QMessageBox.warning(_dialog_parent(window), "Plugin update failed", "\n".join(result.failed))
     if result.installed:
         window.log("Plugin updates installed: " + ", ".join(result.installed))
+    if result.asked or manual:
+        restart_notice(window, result.installed + [t for t in result.waiting if t not in result.installed])
+    elif result.installed:
         window.toast.show_message("Plugin updates installed: " + ", ".join(result.installed)
-                                  + ". They take effect after a restart.", timeout_ms=10000)
-    if manual and not (result.updates or result.installed or result.failed):
+                                  + ". Restart SlideMage to use them.", [(RESTART_NOW, "Restart now")],
+                                  timeout_ms=20000)
+    if manual and not (result.updates or result.installed or result.failed or result.waiting):
         window.toast.show_message("Your plugins are up to date.", timeout_ms=6000)
     if updater.get_update_mode() == updater.UPDATE_MODE_OFF and not manual:
         return
@@ -933,6 +949,32 @@ def on_plugin_updates_done(window, result, manual: bool = False) -> None:
     plugin_updates_changed(window)
     for plugin_id, have, release in result.updates:
         offer_plugin_update(window, plugin_id, result.names.get(plugin_id, plugin_id), have, release)
+
+
+def _dialog_parent(window):
+    return window if isinstance(window, QWidget) else None
+
+
+def restart_notice(window, installed: list[str] = ()) -> None:
+    """Ask to restart for the plugins in `installed`, once for all of them: it waits while another install is still
+    running or another dialog is open."""
+    waiting = getattr(window, "plugin_restart_waiting", None)
+    if waiting is None:
+        waiting = window.plugin_restart_waiting = []
+    waiting.extend(text for text in installed if text not in waiting)
+    if not waiting or getattr(window, "plugin_installs_running", 0):
+        return
+    if QApplication.activeModalWidget() is not None:
+        QTimer.singleShot(RESTART_NOTICE_RETRY_MS, partial(restart_notice, window))
+        return
+    texts = list(waiting)
+    waiting.clear()
+    if ask_restart(_dialog_parent(window), texts):
+        restart_for_plugins(window)
+
+
+def restart_for_plugins(window) -> None:
+    window.relaunch_with_project(window.project.root)
 
 
 def plugin_updates_changed(window) -> None:
@@ -961,18 +1003,19 @@ def offer_plugin_update(window, plugin_id: str, name: str, have: str, release) -
 
 def install_plugin_update(window, plugin_id: str, release) -> None:
     """Download and install `release` on a thread (the window stays usable); the outcome comes back through
-    `plugin_updates_done` as a PluginUpdates of what was installed or failed."""
+    `plugin_updates_done` as a PluginUpdates of what was installed or failed, and ends in the restart question."""
     name = getattr(window, "plugin_updates_pending", {}).get(plugin_id, (plugin_id,))[0]
     window.toast.show_message(f"Downloading {name} {release.version}…", timeout_ms=4000)
 
     def work() -> PluginUpdates:
         manifest = install_downloaded(download_release(release), release)
-        return PluginUpdates({plugin_id: name}, [], [f"{manifest.name} {manifest.version}"], [])
+        return PluginUpdates({plugin_id: name}, [], [f"{manifest.name} {manifest.version}"], [], asked=True)
 
     window.plugin_updates_pending.pop(plugin_id, None)
     plugin_updates_changed(window)
+    window.plugin_installs_running = getattr(window, "plugin_installs_running", 0) + 1
     _deliver(window, window.plugin_updates_done, work, "Plugin update install",
-             failed=lambda exc: PluginUpdates({plugin_id: name}, [], [], [f"{name}: {exc}"]))
+             failed=lambda exc: PluginUpdates({plugin_id: name}, [], [], [f"{name}: {exc}"], asked=True))
 
 
 def schedule_theme_update_check(window) -> None:
@@ -1156,7 +1199,9 @@ def on_theme_installed(window, key: str) -> None:
 
 
 def on_plugin_toast_action(window, key: str) -> None:
-    if key == OPEN_PLUGINS:
+    if key == RESTART_NOW:
+        restart_for_plugins(window)
+    elif key == OPEN_PLUGINS:
         window.open_plugins()
     elif key == COURSE_HINT_DISMISS:
         app_settings.set(window.project, COURSE_HINT_DISMISSED_KEY, True)

@@ -297,6 +297,24 @@ def ask_plugin_update(parent: QWidget, name: str, installed_version: str, releas
     return {install: "install", skip: "skip"}.get(box.clickedButton(), "later")
 
 
+def ask_restart(parent: QWidget, installed: list[str]) -> bool:
+    """Whether to restart now: the "name version" texts in `installed` are in place but start only with the next
+    start of SlideMage. It stays until it is answered."""
+    one = len(installed) == 1
+    box = QMessageBox(parent)
+    box.setIcon(QMessageBox.Icon.Information)
+    box.setWindowTitle("Restart needed")
+    box.setText(f"{', '.join(installed)} {'is' if one else 'are'} installed. Restart SlideMage to use "
+                f"{'it' if one else 'them'}.")
+    box.setInformativeText("Until then the previous version keeps running.")
+    now = box.addButton("Restart now", QMessageBox.ButtonRole.AcceptRole)
+    later = box.addButton("Later", QMessageBox.ButtonRole.RejectRole)
+    box.setDefaultButton(now)
+    box.setEscapeButton(later)
+    box.exec()
+    return box.clickedButton() is now
+
+
 def ask_auto_update(parent: QWidget, what: str) -> bool:
     """After an install: should later releases of `what` ("the plugin Claude") be installed without asking?"""
     return QMessageBox.question(
