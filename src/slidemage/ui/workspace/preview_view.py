@@ -1939,6 +1939,8 @@ class PreviewPane(Surface):
         for result in results:
             if result.status in ('hidden', 'failed', 'cancelled'):
                 details.append(f"{VIEW_LABELS[result.request.view]}: {result.status}")
+            elif result.publication_status == 'failed':
+                details.append(f"{VIEW_LABELS[result.request.view]}: rendered, not shown")
         self._batch_status = error or ('; '.join(details) if details else 'All views ready')
         for result in results:
             if result.error:
@@ -1973,6 +1975,8 @@ class PreviewPane(Surface):
     def finish_render(self, request: RenderRequest) -> None:
         """Publish a tool's settled request on the GUI thread before returning its image."""
         job = self._remote.pop(request, None)
+        if not request.done.is_set() or request.cancelled():
+            return      # the tool gave up: a job of the pane that shares the request stays queued and renders it again
         if self._active is not None and self._active.request is request and self._active.generation == self._generation:
             job = self._active
         elif (self._pending is not None and self._pending[1].request is request
@@ -1981,7 +1985,7 @@ class PreviewPane(Surface):
             self._pending = None
             self._debounce.stop()
             job.remote = True
-        if job is None or not request.done.is_set():
+        if job is None:
             return
         if request.error is not None:
             job.error = str(request.error)
