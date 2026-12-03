@@ -353,11 +353,14 @@ def test_a_render_whose_input_changed_while_it_ran_is_not_stored_and_says_which(
     write(unit.source_path, r"\begin{frame}A\includegraphics{pic}\end{frame}")
     picture = write(ctx.media_dir / "pic.png", "png")
     evidence = resolver.capture(unit)
+    # The files were just created: on Windows their creation time (st_ctime) can round to the capture's own second
+    # (seen on the CI runner), so the render "starts" a little later here than the files were written.
+    evidence["started"] += 5
     manifest = resolver.build_manifest([str(unit.source_path), str(picture)])
     assert resolver.unpublishable_reason(unit, evidence, manifest) == ""
     assert resolver.publishable(unit, evidence, manifest)
-    now = time.time() + 1
-    os.utime(picture, (now, now))                       # a sync client or another render touches it meanwhile
+    later = evidence["started"] + 1
+    os.utime(picture, (later, later))                   # a sync client or another render touches it meanwhile
     reason = resolver.unpublishable_reason(unit, evidence, manifest)
     assert "pic.png" in reason and "modified while it ran" in reason
     with caplog.at_level("DEBUG", logger="slidemage.preview"):
