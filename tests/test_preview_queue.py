@@ -706,7 +706,8 @@ def test_ui_batch_progress_partial_failure_and_close_cancellation(pane):
     assert view._batch_status == 'Rendering all views · 1/3 done'
     view._on_batch_progress(BatchProgress('instructor', 1, 3, 'rendered', done=2))   # views finish in any order
     assert view._batch_status == 'Rendering all views · 2/3 done'
-    view._on_batch_finished(tuple(SimpleNamespace(request=SimpleNamespace(view=key), status=status, error=error)
+    view._on_batch_finished(tuple(SimpleNamespace(request=SimpleNamespace(view=key), status=status, error=error,
+                                                  publication_status='cached')
                                   for key, status, error in (
                                       ('instructor', 'rendered', ''), ('during-course', 'hidden', ''),
                                       ('after-course', 'failed', 'TeX error'))), '')
@@ -716,6 +717,26 @@ def test_ui_batch_progress_partial_failure_and_close_cancellation(pane):
     view._batch_cancel = cancel
     view._dispose()
     assert cancel.is_set()
+
+
+def test_ui_batch_does_not_say_ready_when_a_view_could_not_be_shown(pane):
+    view, _, _ = pane
+    view._on_batch_finished((SimpleNamespace(request=SimpleNamespace(view='instructor'), status='rendered',
+                                             publication_status='failed', error='disk full'),), '')
+    assert view._batch_status == 'Instructor: rendered, not shown'
+    assert view.logged[-1] == 'Preview · Instructor: disk full'
+
+
+def test_an_unfinished_tool_request_leaves_the_panes_queued_render(pane):
+    view, target, _ = pane
+    job = view._job(target, buffer_text='BODY', revision_text='BODY')
+    job.request = view._renders.request(target, 'BODY', 'instructor', 'EN', view.app.log)
+    view._start(lambda: None, job, debounce=True)
+    queued = view._pending
+    assert queued is not None and not job.request.done.is_set()
+    view.finish_render(job.request)      # the tool was cancelled or timed out
+    assert view._pending is queued and view._debounce.isActive()
+    view._debounce.stop()
 
 
 @pytest.mark.parametrize('failure', ['missing', 'prepare'])

@@ -23,6 +23,7 @@ from .processes import no_console_kwargs
 
 REQUEST_TIMEOUT = 15.0
 LAYOUT_TIMEOUT = 300.0      # reading the text and drawings of every page of a deck
+CLOSE_GRACE = 2.0           # how long closing lets a pending request or the child end by itself
 
 
 class RasterClient:
@@ -37,18 +38,29 @@ class RasterClient:
         atexit.register(self.close)
 
     def close(self) -> None:
-        with self._lock:
+        """End the child. A pending request is not waited for beyond CLOSE_GRACE: its child is killed, which
+        ends it with a RuntimeError."""
+        while not self._lock.acquire(timeout=CLOSE_GRACE):
+            process = self._process
+            if process is not None:
+                try:
+                    process.kill()
+                except OSError:
+                    pass
+        try:
             process, self._process = self._process, None
             if process is None:
                 return
             try:
                 process.stdin.close()
-                process.wait(timeout=2)
+                process.wait(timeout=CLOSE_GRACE)
             except (OSError, subprocess.TimeoutExpired):
                 process.kill()
                 process.wait()
             finally:
                 process.stdout.close()
+        finally:
+            self._lock.release()
 
     def render(self, data, sizes, full_size, raw=None):
         request = dict(pdf=base64.b64encode(data).decode("ascii"), sizes=sizes, full_size=full_size)
