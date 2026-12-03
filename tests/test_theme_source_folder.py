@@ -120,7 +120,7 @@ def test_settings_edits_and_forgets_a_source_folder_and_reports_invalid_folders(
     monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *a, **k: str(repo_folder))
     tab.theme_rows[KEY].source_folder_button.click()
     row = tab.theme_rows[KEY]
-    assert row.source_folder_button is None and str(repo_folder) in row.source_folder_label.text()
+    assert row.source_folder_button is None and str(repo_folder) in row.source_folder_label.text().replace(chr(0x200B), "")
     path = repo_folder / TEMPLATE
     assert theme_source_folder.template(KEY) == path
     row.edit_source_button.click()
