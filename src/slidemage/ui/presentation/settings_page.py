@@ -75,6 +75,11 @@ class PresentationTab(Page):
         self.offer_resume.toggled.connect(lambda on: self._set("offer_resume", bool(on)))
         body.addWidget(Field("Continuing a talk", self.offer_resume))
 
+        self.find_in_notes = QCheckBox("Find (Ctrl+F) also searches the notes")
+        self.find_in_notes.setChecked(values.find_in_notes)
+        self.find_in_notes.toggled.connect(lambda on: self._set("find_in_notes", bool(on)))
+        body.addWidget(Field("Find in the slides", self.find_in_notes))
+
         self.timer_mode = QComboBox()
         for key, label in TIMER_MODES:
             self.timer_mode.addItem(label, key)
@@ -157,6 +162,7 @@ class PresentationTab(Page):
         self.eraser_size.setValue(defaults.eraser_size * 100)
         self.confirm_links.setChecked(defaults.confirm_links)
         self.offer_resume.setChecked(defaults.offer_resume)
+        self.find_in_notes.setChecked(defaults.find_in_notes)
         self.timer_mode.setCurrentIndex(self.timer_mode.findData(defaults.timer_mode))
         self.timer_minutes.setValue(defaults.timer_duration_minutes)
         for check, key in ((self.timer_start, "timer_start_on_navigation"), (self.timer_flash, "timer_flash"),

@@ -4,8 +4,14 @@ Requested by the user on 2026-12-03: a find function in SlideMage Presenter that
 shows the matching slides as previews (thumbnails, matches highlighted). Choosing a hit jumps straight to that slide,
 for the audience too (user decision 2026-12-03). The audience never sees the search itself. Shortcut Ctrl+F.
 
-**Status: plan only.** Nothing is built until the user agrees to it. The user answered the open questions on
-2026-12-03 (see "Decisions" at the end); the design below follows those answers.
+**Status: built** (user agreed 2026-12-03). The user answered the open questions on 2026-12-03 (see "Decisions" at
+the end); the design below follows those answers.
+
+**Measured (step 1, 2026-12-03)** on the 87-page manual and a 102-page instructor PDF: reading a page's characters
+with boxes takes about 1.5 ms (the worst page 12 ms), so a whole deck about 0.15 s. Reading holds Python's lock:
+with no pause between pages the GUI thread waited up to about 16 ms at a time, with `time.sleep(0)` even worse (56
+ms), with a 1 ms pause at most about 4 ms (the build then takes about 0.25 s). So the background build pauses 1 ms
+after each page (`find_index.PAUSE`), and Find opened early reads on without pauses.
 
 It applies to SlideMage's Present mode and the standalone SlideMage Presenter alike: both run the same
 `PresentationController` (`src/slidemage/ui/presentation/controller.py`) and its two windows (`audience_window.py`).
@@ -65,7 +71,8 @@ presenter's screen during a talk is `PresenterWindow` in `audience_window.py`, s
   notes half as separate calls.
 - Opening Find before the index is ready **switches the build to full speed** (user, 2026-12-03): the controller
   sets a `hurry` event that the worker checks between pages, and from then on it no longer pauses between pages
-  (nor waits out the start delay, if it had not started yet). The panel shows "Reading the slides… 40 / 120" and
+  (nor waits out the start delay, if it had not started yet). The worker pauses with `time.sleep(0.001)`, not
+  `sleep(0)`, which measured worse (see "Measured"). The panel shows "Reading the slides… 40 / 120" and
   searches as soon as the index is ready (typing is never blocked). Closing Find again does not slow it back down. A failed build (the file vanished, a damaged page) is logged; Find then says "Find is
   not available for this PDF" and the talk goes on.
 
