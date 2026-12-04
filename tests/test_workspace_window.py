@@ -557,7 +557,8 @@ def test_an_edit_rescans_and_the_slide_list_keeps_what_it_takes_to_undo_it(windo
 
 def test_the_slide_lists_slides_are_compiled_as_the_frames_they_have_in_the_last_pdf(ctx, window, monkeypatch):
     seen, warned = [], []
-    monkeypatch.setattr(compile_actions, "compile_current", lambda _window, kind, pages=None: seen.append((kind, pages)))
+    monkeypatch.setattr(compile_actions, "compile_current",
+                        lambda _window, kind, pages=None, separate_pages=False: seen.append((kind, pages, separate_pages)))
     monkeypatch.setattr(window_module.QMessageBox, "warning", lambda *a: warned.append(a[2]))
     monkeypatch.setattr(window_module.QMessageBox, "information", lambda *a: warned.append(a[2]))
     asked = []
@@ -566,7 +567,7 @@ def test_the_slide_lists_slides_are_compiled_as_the_frames_they_have_in_the_last
                         lambda ctx, job, ids: asked.append(ids) or [4, 7])
     window.state.set_view("during-course")
     compile_actions.compile_slides(window, ["1ab", "1cd"])
-    assert asked == [["1ab", "1cd"]] and seen == [("during-course", [4, 7])]
+    assert asked == [["1ab", "1cd"]] and seen == [("during-course", [4, 7], True)]
     monkeypatch.setattr(partial_compile, "frames_for_slides", lambda ctx, job, ids: [])
     compile_actions.compile_slides(window, ["1ab"])
     assert "None of these slides" in warned[-1] and len(seen) == 1
