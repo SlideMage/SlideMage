@@ -129,6 +129,7 @@ class RenderRequest:
         self.metrics = None
         self.spec = None
         self.preview_result = None
+        self.page_size = None               # the last page's (width, height) in PDF points, when measured
         self._store_record = None
         self._published_record = None
         self._artifact_owner = None
@@ -237,6 +238,15 @@ class RenderRequest:
                         self._work = self._finished = None
 
 
+def _last_page_size(pdf: Path) -> tuple[float, float] | None:
+    """The last page's (width, height) of pdf in PDF points; None when it cannot be read."""
+    try:
+        sizes = preview_raster_client.page_sizes(pdf)
+    except RuntimeError:
+        return None
+    return sizes[-1] if sizes else None
+
+
 class RenderService:
     def __init__(self):
         self._requests = {}
@@ -245,6 +255,7 @@ class RenderService:
         self._closed = False
         self._background = None
         self._owns_background = False
+        self.measure_pages = False     # requests measure their last page (RenderRequest.page_size): a tool over the Preview
 
     def close(self):
         with self._lock:
@@ -319,6 +330,8 @@ class RenderService:
                             self._completed.add(owner)
                         png = renderer.store.page(stored, stored['pages'])
                         if pdf is not None and png is not None:
+                            if self.measure_pages and not presenter:
+                                request.page_size = _last_page_size(pdf)
                             return pdf, png, (), png
                         owner.__exit__(None, None, None)
                         request._store_record = None
@@ -358,6 +371,8 @@ class RenderService:
                 else:
                     displays, images = slide_snapshot.prepare_preview_images(
                         pdf, False, (slide_snapshot.FULL_SIZE[0], 1280))
+                if self.measure_pages and not presenter:
+                    request.page_size = _last_page_size(pdf)
                 artifact = pdf, displays[0], images, None if raw else displays[1]
                 request.preview_result = request._result_of(artifact)
                 request.metrics = request._metrics_of(request._collector)
