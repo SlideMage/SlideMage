@@ -5274,3 +5274,142 @@ NEW: Image descriptions and the Library become tabs, SlideMage installs the TeX 
 - Clicking through slides no longer stutters while background previews are being saved.
 - When you move to another slide while the background renderer is planning, it now starts from the slide you moved to.
 - Switching the AI assistant to Claude Code on Linux no longer closes SlideMage.
+
+v1.2.0 (2026-12-04, release of 11 changes): Plugins can now read and edit slides and add tools that work directly on the slide preview; presentations get Find, missing fonts can be fixed from SlideMage, and six fixes.
+
+New (direct request: "let SlideMage warn whenever a font is missing or not listed and offer to fix it"; the Waseda deck stopped on a missing TeX Gyre Termes although tex-gyre was installed): fontspec stops a compile with "The font "X" cannot be found" both when the font is not installed and when it is
+installed but luaotfload's font-name index was built before it came. New font_fix.py reads the font names from a
+log or an error line (missing_fonts), knows the TeX packages of common free fonts (KNOWN: TeX Gyre, TeX Gyre Math,
+Latin Modern, Open Sans, Carlito, Fira, Libertinus, Source Sans Pro, Noto, Roboto, Lato) and sorts the names after
+`luaotfload-tool --update` into found, installable and unknown (diagnose). ui/font_fix_ui.py runs that in a busy
+sheet, offers the install through tex_needs_ui's question (MiKTeX, tlmgr, or the command for apt/dnf), refreshes the
+index after the install and renders again; for fonts it cannot get it says how to install them. The Preview's status
+line says "Font missing" and shows a Fix fonts… button (preview_view.py); a deck compile that stops on a missing font
+gets a Fix fonts… action on its toast (compile_display.py). Tests: test_font_fix.py,
+test_centre_gui.py::test_a_render_that_lacks_a_font_offers_to_fix_it.
+
+New (direct request: a find function in SlideMage Presenter, docs/plans/presenter-find.md): Find (Ctrl+F, and a Find button in the presenter toolbar) in Present mode and SlideMage Presenter. The PDF's text is
+indexed in a worker thread from a PyMuPDF document of its own (`presentation/find_index.py`), two seconds after the
+talk starts, pausing 1 ms after each page so the GUI thread waits at most a few milliseconds; opening Find earlier
+starts it at once at full speed. Search is case-, accent- and ligature-insensitive, joins words hyphenated at a line
+end, and groups the reveal steps of a slide (the frame map) into one hit that jumps to the first step showing the
+match. The panel (`ui/presentation/find_panel.py`) lies over the presenter window (with one screen, over the only
+window), shows the hits as thumbnails from a cache of their own (`PresentationDeck.render_thumbnail`), 374 px wide,
+with the matches highlighted, grouped under the sections of the PDF's outline (its top level, beamer's sections),
+each labelled "Slide n · title" (the slide's first text line), "in notes" at the right of that line for a hit found
+only in the notes, and two lines of context; while it is open no key or wheel turn reaches the presentation. A jump
+uses `PresentationSession.jump_to` (Alt+Left returns; a frozen projector stays frozen). Ctrl+F no longer freezes the
+projector (the F key ignored Ctrl). New setting `find_in_notes` (default on), also on the Presentation settings page.
+Tests: tests/test_presentation_find.py, tests/test_presentation_find_gui.py.
+
+New (direct request: a plugin API for reading and editing a slide's text): Plugin API 1 additions: Host.slide_text(path) and Host.edit_slide_text(path, change) (plugin_api.py, "Since
+SlideMage 1.2."), implemented in plugins/host.py. slide_text reads the Source view's buffer when the slide is open
+there (the window's GuiWorkspace, found through the new optional HostUi.edit_workspace(ctx) in ui/plugin_ui.py, used
+only for a window of the same project), else the file, always with "\n" line endings. edit_slide_text refuses a
+frozen version (EditRefusedError, before change is called) and a change to the protected parts (protected_problem);
+an open slide gets the change in its buffer as one undo step (Workspace.apply_to_buffer, which keeps the "+" on the
+version line); otherwise slide_versioning.save_slide writes it with the file's line endings, a backup and the "+", a
+file changed on disk meanwhile raising StaleFileError, and alt_images.flag_edited_sources and Workspace.file_changed
+run as after the assistant's disk edits. The edit is the user's own: no ai_review mark. tests/fixtures/plugin_api_1.json
+records the additions; docs/PLUGIN_GUIDE.md has a section "Reading and editing a slide". Tests:
+tests/test_plugin_slide_edits.py (reading current and frozen files, the disk save with line endings, "+" and backup,
+no change writes nothing, protected parts and frozen versions refused, exceptions from change, a stale file, only
+slide files of the project, the open buffer as one undo step with unsaved typing kept, a window of another project not
+used).
+
+New (direct request: tools that draw over the Preview need to know where the page lies and what it was typeset from): The Preview pane now says what the page on show was typeset from: PreviewPane.shown_page() gives a ShownPage (the
+source file, view, language, which page of how many, the rendered text when the record proves it, the render's PDF in
+the store, and the page size in PDF points when measured), and the page_shown signal says when it changes; it is None
+while a message, Loading or an older render of unknown source is on show. PageView.page_rect() is where the page's
+image lies in the widget. PreviewPane.set_measure_pages(True) makes renders measure their last page
+(RenderService.measure_pages, RenderRequest.page_size), since the pane's own quick render keeps no PDF in the store.
+The raster child has a new "page_sizes" op (preview_raster_client.page_sizes) that reads every page's size in points.
+Tests: test_preview_queue.py (page rect, shown page), test_preview_raster.py (page sizes).
+
+New (direct request: a plugin API for tools that work directly on the slide preview): Plugin API 1 additions, since SlideMage 1.2: Host.add_preview_tool(key, title, icon, build) puts a toggle button
+above the Preview's page (ui/workspace/preview_tools.PreviewTools, in the pane's top row). While a tool is on, the
+widget build(context) returns lies over the PageView and gets mouse and keyboard input; Esc, the button or
+context.close() turn it off. PreviewToolContext gives page() (a PreviewPage: slide, editable and reason, size_pt,
+rendered_text, step), page_rect() and on_page_changed(callback); PreviewPage is built from PreviewPane.shown_page(),
+with the size measured by the pane's renders while a tool is on and read from a stored render's PDF on a worker
+otherwise. Not editable: a pinned version, the translation partner shown by the language chip, a slide typeset from
+the deck's contents. Registrar records the tools (registry.PreviewTool); the contract fixture and PLUGIN_GUIDE
+("Drawing on the preview") are updated. Tests: test_plugin_preview_tool.py.
+
+Fixed (direct report: Settings → Extensions was cut off at the right again in SlideMage 1.1.0 on Windows): The earlier fix (ModalSheet.fit_to_screen widens the sheet to the widest tab's minimum width) cannot help once the
+rows are wider than the screen allows, which a GitHub theme's row (since "Revert to online version" with six
+controls) is on a scaled laptop screen; the tabs never scroll sideways, so the rest was cut off, headings included.
+The title lines of the Extensions rows and the section headings now use ui/kit/flow.TitleFlowLayout: the buttons
+stay at the right of the title when they fit and otherwise wrap onto the lines below. The project theme's path and a
+theme's source folder may break after each slash, backslash, _ and . (kit/widgets.breakable, formerly the chat
+bubble's BREAK_AFTER): a Windows path without spaces was one word that widened the whole tab. Test in
+test_settings_extensions_width_gui.py.
+
+Fixed (handover task sm-textbox-followups item 2: a screen reader read the HTML transcript's maths as dollar signs and backslashes): The HTML transcript (transcript.py) wrote each formula's LaTeX as it stands, delimiters included, so a screen reader read
+`$...$`, `$$...$$`, `\(...\)` and `\[...\]` character by character. Each maths span is now converted to MathML with
+latex2mathml (MIT, a new dependency in pyproject.toml, uv.lock and THIRD_PARTY_NOTICES.md); display maths becomes a
+block. Dollars inside code spans and currency amounts ("costs $5 and $10") stay as written, and a formula the converter
+rejects keeps its LaTeX text without the delimiters. The Markdown transcript keeps its plain-text reading. Tests:
+test_transcript_maths.py.
+
+Fixed (direct report: a Render now often had to be clicked twice; the first render showed, then the preview went back to "Previous render · Unknown revision"): The debug log of 2026-12-03 showed the first render finishing without error and the second click finding it in the
+store in half a second. A finished render is stored only when none of its inputs changed while it ran
+(render_key.Resolver.publishable compares their times with its start: a save, a sync client or a background render
+of the slide's other views can touch one). When it was not stored, the store's answer for the slide was its older
+record, and preview_view._show_selected_page preferred any store answer to the render just made, so the new picture
+was replaced by the old one. The render made in the pane, of exactly the text on show, now stays unless the store
+has a current record; it is labelled Temporary preview until it is stored. Why a render was not stored now goes to
+the debug log (render_key.Resolver.unpublishable_reason, logger slidemage.preview), with the file that changed.
+Tests: test_preview_queue.py (test_a_fresh_render_the_store_did_not_keep_stays_on_show), test_render_key.py.
+
+Fixed (direct report: the background previews rendered many slides one at a time, and the progress hardly moved): Seen in the debug log of 2026-12-03 (11 decks, 4931 renders to make again after the update): with 12 renders side by
+side on a laptop one slide took up to 2.5 minutes, so 16-slide batches hit the watchdog's limit (300 s + 30 s a slide),
+and every slide of a batch that timed out was then rendered on its own for the rest of the session, each paying
+LaTeX's start-up again. Now (background_renders.BackgroundRenderer):
+- A timed-out batch is split in halves (16, 8, 4, 2, then one slide each, `_cap`); a slide too slow even on its own is
+  still left alone until the next start.
+- The time limit grows with the number of renders running per processor core, up to three times (`time_limit`,
+  MAX_LOAD_FACTOR).
+- A slide a render finished while the planner's scan ran (10-50 s on large projects) is no longer planned again and
+  rendered a second time as a store hit; it counts as current at once (`_without_finished`).
+Tests: test_background_renders.py (the watchdog test, the time limit, the scan).
+
+Fixed (direct request: after "Install now" on a plugin update nothing seemed to happen, and the same update was found again): A plugin update is only staged until the next start, but plugins.updates.available_updates compared the catalogue with
+the running plugin's version, so the staged update was offered again, and the only word of a restart was a ten-second
+notice. available_updates now counts a staged version (installer.staged_version) as installed and leaves out plugins
+queued for removal. ui/workspace/maintenance.py: after an install the user chose, and on Help → Check for updates, a
+dialog (settings_plugins.ask_restart) says a restart is needed and offers it, once for several installs; a failed
+chosen install shows a warning instead of only a log line; the notice after automatic updates has "Restart now".
+Tests: tests/test_plugin_updates.py.
+
+Fixed (direct request: fix findings 1-3 of the review of the preview files): preview_view.finish_render returns before it touches the pane's active or queued job when the tool's request is not
+done, so a cancelled or timed-out render of the AI assistant that shared the request no longer drops the user's queued
+render. preview_view._on_batch_finished reports a view whose publication failed ("rendered, not shown") instead of "All
+views ready". preview_raster_client.RasterClient.close waits at most CLOSE_GRACE (2 s) for a pending request and then
+kills the child, which ends that request with a RuntimeError, instead of waiting up to the request's timeout (300 s for
+a deck's layout). Tests: tests/test_preview_queue.py, tests/test_preview_raster.py.
+finish_render also returns for a request that was cancelled and has already ended. Quitting:
+ui/app registers preview_raster_client.quit() with ui/background.before_quit_wait, so it runs before
+_wait_for_threads waits; it limits every pending and later raster request to CLOSE_GRACE; close() alone runs at exit, after that wait.
+
+NEW: Plugins can now read and edit slides and add tools that work directly on the slide preview; presentations get Find, missing fonts can be fixed from SlideMage, and six fixes.
+- The preview says "Font missing" and has a Fix fonts… button; a failed deck compile offers the same.
+- Fix fonts… updates LuaLaTeX's list of fonts, which is often all that is needed for a font that is already installed.
+- For common free fonts (TeX Gyre, Open Sans, Fira, Libertinus, Noto and others) it offers to install the TeX package; for other fonts it says how to install them yourself.
+- Press Ctrl+F (or click Find) while presenting to search the whole PDF. The matching slides show as thumbnails with the text highlighted, grouped by section, with each slide's number and title, on your screen only.
+- Choose a slide with the arrow keys and press Enter (or double-click it) to show it, on the projector too; Alt+Left goes back.
+- Case and accents do not matter; the notes are searched too, unless you switch that off in the panel or the presentation settings.
+- Plugins can now read a slide as you see it in the editor, unsaved changes included, and change it: an open slide changes in the editor, where Ctrl+Z takes the change back.
+- Groundwork for tools that draw on top of the slide preview; nothing changes in how the preview looks or works.
+- Plugins can add tools that work directly on the slide preview, with a button above the slide.
+- Where a theme's or plugin's buttons do not fit beside its name, they now continue on the lines below.
+- Long folder paths wrap instead of widening the page.
+- Formulas in the HTML transcript are written as MathML, so screen readers read them as maths instead of as LaTeX code.
+- Render now no longer has to be clicked twice: a render that finished no longer gives way to an older one.
+- Background previews finish sooner on a busy computer: a batch of slides that takes too long is split in smaller batches instead of rendering each slide on its own, and slides that just finished are not rendered again.
+- After installing a plugin update, SlideMage says so and offers to restart.
+- An update that is waiting for a restart is no longer offered again.
+- A plugin update that fails now shows a message.
+- Stopping the AI assistant while it renders a slide no longer cancels the preview you were waiting for.
+- "Render all views" no longer reports success when a finished view could not be shown.
+- Closing SlideMage no longer waits for a preview image task that is stuck.
