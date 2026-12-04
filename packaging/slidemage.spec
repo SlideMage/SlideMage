@@ -145,6 +145,7 @@ a = Analysis(
         (str(STDLIB_LIST_FILE), "slidemage/plugins"),
         *TEMPLATE_DATAS,
         *WINPTY_HELPERS,
+        *collect_data_files("latex2mathml"),      # unimathsymbols.txt, read when transcript.py imports it
     ],
     hiddenimports=HIDDEN_IMPORTS,
 )
