@@ -1558,7 +1558,7 @@ class PluginsTab(Page):
             if error is not None:
                 self._fail(error)
             else:
-                self._say(f"{manifest.name} {manifest.version} is installed. It starts after a restart.")
+                self._say(self._start_now(manifest))
                 if ask_auto:
                     self.set_plugin_auto_update(manifest.id, ask_auto_update(self, f"the plugin {manifest.name}"))
                 pending = getattr(self.app, "plugin_updates_pending", None)
@@ -1588,12 +1588,29 @@ class PluginsTab(Page):
         def done(_result, error: Exception | None) -> None:
             if plan.end(error, self._say):
                 if isinstance(plan.manifest, Manifest):
+                    self._say(self._start_now(plan.manifest))
                     self.set_plugin_auto_update(plan.manifest.id,
                                                 ask_auto_update(self, f"the plugin {plan.manifest.name}"))
                 self.refresh()
                 self.check_tex(plan.manifest)
 
         self._start(plan.work, done, f"Installing {plan.manifest.name}…")
+
+    def _start_now(self, manifest: Manifest) -> str:
+        """Start `manifest`'s plugin, installed just now, without a restart where it can (app.start_installed_plugin:
+        a plugin that was not there at start); what to tell the user."""
+        from .. import app as app_module      # here: app.py loads the window, which loads this sheet
+
+        name = f"{manifest.name} {manifest.version}"
+        project = getattr(self.app, "project", None)
+        plugin = app_module.start_installed_plugin(project, manifest.id) if project is not None else None
+        if plugin is None:
+            return f"{name} is installed. It starts after a restart."
+        if plugin.state != "loaded":
+            return f"{name} is installed but did not start ({plugin.state}); see its row."
+        later = app_module.parts_after_restart(plugin)
+        return f"{name} is installed and ready." + (
+            f" Its {' and '.join(later)} appear after a restart." if later else "")
 
     # -- updates without asking
 

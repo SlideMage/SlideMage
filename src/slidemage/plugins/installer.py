@@ -130,6 +130,11 @@ def mark_changed(plugin_id: str) -> None:
     _changed.add(plugin_id)
 
 
+def mark_started(plugin_id: str) -> None:
+    """Record that a plugin installed in this session was loaded at once: it needs no restart."""
+    _changed.discard(plugin_id)
+
+
 def changed_ids() -> frozenset[str]:
     return frozenset(_changed)
 

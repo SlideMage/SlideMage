@@ -38,7 +38,7 @@ from PySide6.QtWidgets import (
 from ...ai import routes
 from . import color_picker
 from .version_bar import VersionState
-from ... import languages, latex_edit, slide_templates, slide_versioning, theme_colors, view_themes
+from ... import languages, latex_edit, slide_versioning, theme_colors
 from ...latex_edit import (ASKS, INSERT_BLOCK_COMMANDS, INSERT_EXTERNAL_COMMANDS, INSERT_LIST_COMMANDS,
                            INSERT_PLACEMENT_COMMANDS, INSERT_VISIBILITY_COMMANDS, Insert, multilingual_for)
 from ...selection import NO_SELECTION, Selection, SelectionError, capture
@@ -649,15 +649,8 @@ class SourcePane(Surface):
         theme shows at once."""
         state = getattr(self.app, "state", None)
         deck = getattr(state, "deck", None)
-        project = self.app.project
-        mode = ""
-        if deck is not None:
-            view = getattr(state, "view", None)
-            template = view_themes.template_for(deck.text, view)
-            mode = view_themes.mode_for(deck.text, view)
-        else:
-            template = slide_templates.render_template(project)
-        return theme_colors.swatches(template, project.root, mode)
+        return theme_colors.deck_swatches(self.app.project, deck.text if deck is not None else None,
+                                          getattr(state, "view", None))
 
     def _open_color_menu(self) -> None:
         menu = PopoverMenu(self, min_width=300)

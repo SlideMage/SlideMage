@@ -17,7 +17,7 @@ from PySide6.QtCore import QEvent, QObject, Qt, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QHBoxLayout, QWidget
 
-from ... import preview_raster_client
+from ... import preview_raster_client, theme_colors
 from ...plugin_api import PreviewPage
 from ...plugins import session
 from ...slide_protection import slide_kind
@@ -34,8 +34,22 @@ PARTNER = "This is the slide in the other language: switch the language to draw 
 DECK_PAGE = "This slide is typeset from the deck's contents and cannot be drawn on."
 
 
-def page_of(pane, sizes: dict[Path, tuple[float, float]]) -> Optional[PreviewPage]:
-    """The PreviewPage of what `pane` shows; None while no rendered page is on show. `sizes`: PDFs measured so far."""
+def page_colors(pane, view: str) -> dict[str, str]:
+    """The colors the page on show is typeset with: the open deck's theme and color mode in `view` (the state's view
+    when the render does not say), else the project's template. {} when they cannot be read."""
+    try:
+        deck = getattr(pane.state, "deck", None)
+        return theme_colors.deck_swatches(pane.state.project, deck.text if deck is not None else None,
+                                          view or getattr(pane.state, "view", None))
+    except Exception:
+        log.exception("the page's colors could not be read")
+        return {}
+
+
+def page_of(pane, sizes: dict[Path, tuple[float, float]],
+            colors: Callable[[str], dict[str, str]] | None = None) -> Optional[PreviewPage]:
+    """The PreviewPage of what `pane` shows; None while no rendered page is on show. `sizes`: PDFs measured so far;
+    `colors(view)`: the page colors (default page_colors, read every time)."""
     shown, target = pane.shown_page(), pane.preview_target()
     if shown is None or target is None:
         return None
@@ -54,7 +68,9 @@ def page_of(pane, sizes: dict[Path, tuple[float, float]]) -> Optional[PreviewPag
     else:
         reason = ""
     step = shown.index + 1 if shown.count > 1 else None
-    return PreviewPage(shown.source, not reason, reason, (float(size[0]), float(size[1])), shown.text, step)
+    palette = colors(shown.view) if colors is not None else page_colors(pane, shown.view)
+    return PreviewPage(shown.source, not reason, reason, (float(size[0]), float(size[1])), shown.text, step,
+                       palette, shown.count or None)
 
 
 class _Context:
@@ -100,22 +116,37 @@ class PreviewTools(QWidget):
         self._sizes: dict[Path, tuple[float, float]] = {}
         self._measuring: set[Path] = set()
         self._last: tuple | None = None
+        self._colors: dict[tuple, dict[str, str]] = {}
         self._measured.connect(self._on_measured)
-        row = QHBoxLayout(self)
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(SPACE.xs)
+        self._row = QHBoxLayout(self)
+        self._row.setContentsMargins(0, 0, 0, 0)
+        self._row.setSpacing(SPACE.xs)
         self._tools = {}
-        for plugin in session.active():
-            for tool in plugin.contributions.preview_tools:
-                key = (plugin.id, tool.key)
-                self._tools[key] = (plugin, tool)
-                button = IconButton(tool.icon, tool.title)
-                button.clicked.connect(lambda _=False, key=key: self.toggle(key))
-                row.addWidget(button)
-                self.buttons[key] = button
-        self.setVisible(bool(self.buttons))
+        self.rebuild()
+        stop = session.on_change(self.rebuild)
+        self.destroyed.connect(lambda *_: stop())
         pane.page_shown.connect(self._changed)
         pane.page_view.installEventFilter(self)
+
+    def rebuild(self) -> None:
+        """One button per preview tool of the active plugins, in their order. Called again when a plugin is loaded
+        while SlideMage runs (session.on_change), so a newly installed plugin's tool is there without a restart."""
+        tools = {(plugin.id, tool.key): (plugin, tool)
+                 for plugin in session.active() for tool in plugin.contributions.preview_tools}
+        if self.active is not None and self.active not in tools:
+            self.turn_off()
+        for key in [key for key in self.buttons if key not in tools]:
+            button = self.buttons.pop(key)
+            self._row.removeWidget(button)
+            button.deleteLater()
+        for index, (key, (plugin, tool)) in enumerate(tools.items()):
+            if key not in self.buttons:
+                button = IconButton(tool.icon, tool.title)
+                button.clicked.connect(lambda _=False, key=key: self.toggle(key))
+                self.buttons[key] = button
+            self._row.insertWidget(index, self.buttons[key])
+        self._tools = tools
+        self.setVisible(bool(self.buttons))
 
     # -- on and off -----------------------------------------------------------------------------------------------
 
@@ -130,6 +161,7 @@ class PreviewTools(QWidget):
         plugin, tool = self._tools[key]
         context = _Context(self)
         self.context, self.active = context, key
+        self._colors.clear()
         self.pane.set_measure_pages(True)
         try:
             widget = tool.build(context)
@@ -168,11 +200,22 @@ class PreviewTools(QWidget):
     # -- what the page is ----------------------------------------------------------------------------------------
 
     def page(self) -> Optional[PreviewPage]:
-        page = page_of(self.pane, self._sizes)
+        page = page_of(self.pane, self._sizes, self._page_colors)
         shown = self.pane.shown_page()
         if shown is not None and shown.size is None and shown.pdf is not None and shown.pdf not in self._sizes:
             self._measure(shown.pdf)
         return page
+
+    def _page_colors(self, view: str) -> dict[str, str]:
+        """page_colors(), kept per deck text and view while the tool is on (a new tool reads them afresh)."""
+        deck = getattr(self.pane.state, "deck", None)
+        key = (deck.path if deck is not None else None, deck.text if deck is not None else None,
+               view or getattr(self.pane.state, "view", None))
+        if key not in self._colors:
+            if len(self._colors) > 16:
+                self._colors.clear()
+            self._colors[key] = page_colors(self.pane, view)
+        return self._colors[key]
 
     def _measure(self, pdf: Path) -> None:
         if pdf in self._measuring:
