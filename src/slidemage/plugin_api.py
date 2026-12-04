@@ -618,6 +618,50 @@ class RouteTaskLease(Protocol):
     def __exit__(self, exc_type: Any, exc: Any, traceback: Any) -> None: ...
 
 
+@dataclass(frozen=True)
+class PreviewPage:
+    """The page the Preview shows, as a preview tool sees it (PreviewToolContext.page). Since SlideMage 1.2."""
+
+    slide: Path
+    """The slide file the page was typeset from (a live slide, or a frozen version's file)."""
+    editable: bool
+    """Whether a tool may change that file: a live slide in the language being edited. False for a pinned (frozen)
+    version, the translation partner the language chip shows, and a slide typeset from the deck's contents."""
+    reason: str
+    """Why the page is not editable, ready to show ("" when it is)."""
+    size_pt: tuple[float, float]
+    """The page's (width, height) in PDF points (1/72 in, TeX's bp). Until the render on show was measured it is
+    SlideMage's page size, 160 x 90 mm (453.54 x 255.12)."""
+    rendered_text: str | None
+    """The source text the page on show was rendered from ("\\n" line ends); None when that is not known (a render
+    from the store whose record does not prove it)."""
+    step: int | None
+    """The reveal step on show, from 1; None when the render has one page."""
+
+
+class PreviewToolContext(Protocol):
+    """What the widget of a preview tool gets (Host.add_preview_tool). UI thread only. Since SlideMage 1.2."""
+
+    def page(self) -> PreviewPage | None:
+        """The page on show; None while there is none (a message, Loading, an older render of another text)."""
+        ...
+
+    def page_rect(self) -> tuple[float, float, float, float]:
+        """(x, y, width, height) of the page in the tool widget's pixels. A point maps to the page as
+        x_pt = (px - x) / width * size_pt[0], y_pt = (py - y) / height * size_pt[1] (from the top)."""
+        ...
+
+    def on_page_changed(self, callback: Callable[[PreviewPage | None], None]) -> Callable[[], None]:
+        """Call callback(page()) when the page on show, its size or where it lies changes (another slide, a render
+        arrived, a reveal step, view or language, the pane resized). Returns a function that stops it. Callbacks
+        end when the tool closes."""
+        ...
+
+    def close(self) -> None:
+        """Leave the tool: its widget is destroyed, as when the user turns the button off or presses Esc."""
+        ...
+
+
 class Host(Protocol):
     """The calls SlideMage offers a plugin. activate(host) gets one object of this type."""
 
@@ -697,6 +741,16 @@ class Host(Protocol):
         """Say that the box key of this plugin shows data that has changed (a cache it reads was filled, say). The
         box is built again at once if it is shown, and otherwise the next time it is shown. Call it from the UI
         thread only: from done of run_in_background, or from a timer. An unknown key raises ValueError."""
+        ...
+
+    def add_preview_tool(self, key: str, title: str, icon: str,
+                         build: Callable[[PreviewToolContext], Widget]) -> None:
+        """Add a toggle button above the Preview's page (icon: a Material Icons ligature, title: its tooltip). While
+        it is on, build(context)'s widget lies over the whole page area, on top of the slide, and gets mouse and
+        keyboard input (a wheel event it ignores still steps through the reveals); Esc, the button or
+        context.close() turn it off and destroy the widget. One tool is on at a time. While a tool is on, the
+        Preview's renders measure their page (PreviewPage.size_pt). key is unique within the plugin; a duplicate
+        raises ValueError. A build that raises is logged and the tool stays off. Since SlideMage 1.2."""
         ...
 
     def add_render_priority(self, soon: Callable[[Deck], bool]) -> None:

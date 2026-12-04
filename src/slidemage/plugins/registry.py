@@ -71,6 +71,14 @@ class SidebarBox:
     when: Callable[[Any], bool]
 
 
+@dataclass(frozen=True)
+class PreviewTool:
+    key: str
+    title: str
+    icon: str
+    build: Callable[[Any], Any]
+
+
 @dataclass
 class Contributions:
     """Everything a plugin registered, in registration order."""
@@ -81,6 +89,7 @@ class Contributions:
     settings_tabs: list[SettingsTab] = field(default_factory=list)
     settings_sections: list[SettingsSection] = field(default_factory=list)
     sidebar_boxes: list[SidebarBox] = field(default_factory=list)
+    preview_tools: list[PreviewTool] = field(default_factory=list)
     render_priorities: list[Callable[[Any], bool]] = field(default_factory=list)
     slide_reference_checks: list[Callable[[frozenset[str]], list[str]]] = field(default_factory=list)
     entry_points: dict[str, Callable[[list[str]], int]] = field(default_factory=dict)
@@ -160,6 +169,12 @@ class Registrar:
         if any(b.key == key for b in self.contributions.sidebar_boxes):
             raise ValueError(f"sidebar box {key!r} is already registered")
         self.contributions.sidebar_boxes.append(SidebarBox(key, title, build, size, when))
+
+    def add_preview_tool(self, key: str, title: str, icon: str, build: Callable[[Any], Any]) -> None:
+        self._check_open()
+        if any(t.key == key for t in self.contributions.preview_tools):
+            raise ValueError(f"preview tool {key!r} is already registered")
+        self.contributions.preview_tools.append(PreviewTool(key, title, icon, build))
 
     def add_render_priority(self, soon: Callable[[Any], bool]) -> None:
         self._check_open()

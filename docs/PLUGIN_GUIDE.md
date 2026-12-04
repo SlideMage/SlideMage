@@ -27,6 +27,29 @@ Only a slide's `-current.tex` file can be edited. A frozen version and a change 
 `plugin_api.StaleFileError`; nothing is written then. Keep `change` pure, and call it once per finished user action (a
 mouse release, a button), not for every mouse move.
 
+## Drawing on the preview
+
+`host.add_preview_tool(key, title, icon, build)` (SlideMage 1.2 and later) puts a toggle button above the Preview's
+page; `icon` is a Material Icons ligature and `title` its tooltip. While the tool is on, the widget `build(context)`
+returns lies over the whole page area, on top of the slide, and gets the mouse and the keyboard. A wheel event it
+ignores still steps through the reveals. Esc, the button again or `context.close()` turn the tool off and destroy the
+widget; one tool is on at a time, and it stays on when the user picks another slide.
+
+`context.page()` is a `plugin_api.PreviewPage`, or None while no rendered page is on show:
+
+- `slide`: the file the page was typeset from; `editable` and `reason` say whether you may change it (not for a
+  pinned version, the translation partner the language chip shows, or a slide typeset from the deck's contents) and
+  why not, ready to show.
+- `size_pt`: the page in PDF points. `context.page_rect()` is the page's `(x, y, width, height)` in your widget's
+  pixels, so a point maps as `x_pt = (px - x) / width * size_pt[0]`, `y_pt = (py - y) / height * size_pt[1]`, from the
+  top left. While a tool is on, the Preview measures each render's page; until then `size_pt` is SlideMage's page,
+  160 x 90 mm.
+- `rendered_text`: the source text the page was rendered from, so you can tell what the picture already shows.
+- `step`: the reveal step on show, from 1, or None for a one-page render.
+
+`context.on_page_changed(callback)` calls `callback(page)` when any of that changes or the page moves (another slide,
+a render arrived, a resize) and returns a function that stops it. To change the slide, use `host.edit_slide_text`.
+
 ## Looking like SlideMage
 
 The [design handbook deck](design-handbook/decks/design-handbook.tex) shows the

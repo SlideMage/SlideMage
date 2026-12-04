@@ -50,6 +50,8 @@
     "PROOFREAD",
     "PROOFREAD_SELECTION",
     "Path",
+    "PreviewPage",
+    "PreviewToolContext",
     "PromptConfig",
     "Protocol",
     "ProviderError",
@@ -1421,6 +1423,33 @@
             "required": true
           }
         ],
+        "add_preview_tool": [
+          {
+            "name": "self",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          },
+          {
+            "name": "key",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          },
+          {
+            "name": "title",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          },
+          {
+            "name": "icon",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          },
+          {
+            "name": "build",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          }
+        ],
         "add_render_priority": [
           {
             "name": "self",
@@ -2118,6 +2147,88 @@
             "name": "takeaway",
             "kind": "POSITIONAL_OR_KEYWORD",
             "required": false
+          }
+        ]
+      }
+    },
+    "PreviewPage": {
+      "attributes": [
+        "editable",
+        "reason",
+        "rendered_text",
+        "size_pt",
+        "slide",
+        "step"
+      ],
+      "methods": {
+        "__init__": [
+          {
+            "name": "slide",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          },
+          {
+            "name": "editable",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          },
+          {
+            "name": "reason",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          },
+          {
+            "name": "size_pt",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          },
+          {
+            "name": "rendered_text",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          },
+          {
+            "name": "step",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          }
+        ]
+      }
+    },
+    "PreviewToolContext": {
+      "attributes": [],
+      "methods": {
+        "close": [
+          {
+            "name": "self",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          }
+        ],
+        "on_page_changed": [
+          {
+            "name": "self",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          },
+          {
+            "name": "callback",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          }
+        ],
+        "page": [
+          {
+            "name": "self",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          }
+        ],
+        "page_rect": [
+          {
+            "name": "self",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
           }
         ]
       }
