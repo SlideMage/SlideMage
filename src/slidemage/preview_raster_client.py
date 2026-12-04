@@ -250,6 +250,14 @@ def read_layout(path) -> list[dict]:
         return client.read_layout(path)
 
 
+def page_sizes(path) -> list[tuple[float, float]]:
+    """Every page's (width, height) of the PDF at `path`, in PDF points (1/72 in), read in the raster child.
+    RuntimeError when it cannot. Blocks: call it from a worker."""
+    with _pool.lease() as client:
+        sizes = client.ask(dict(op="page_sizes", path=str(path)), "Cannot read the PDF")["sizes"]
+    return [(float(width), float(height)) for width, height in sizes]
+
+
 def _ask(request, failure, expected_images=None, timeout=None):
     with _pool.lease() as client:
         return client.ask(request, failure, expected_images, timeout)
