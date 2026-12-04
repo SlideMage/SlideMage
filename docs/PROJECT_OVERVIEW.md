@@ -190,7 +190,7 @@ See `docs/SlideMage.md` for the details and the manual (`example/`) for screensh
    exercises the bibliography mechanism (see "Bibliography" above); plain
    `lualatex slidemage-manual.tex` alone leaves its one citation showing as
    the raw key `markowitz1952` instead of a formatted reference.
-3. **Python 3.11+** with a virtual environment, installing SlideMage from
+3. **Python 3.12+** with a virtual environment, installing SlideMage from
    this repo:
    ```bash
    python3 -m venv .venv

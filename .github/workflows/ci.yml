@@ -23,10 +23,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # 3.12, which the released app is built with, and the newest, on both systems; 3.13 on Linux only (the user,
+        # 2026-12-04: a Windows job takes 20-25 minutes). Not 3.11: with PySide6 6.12 test workers died in garbage
+        # collection there on Linux ("bool_dealloc" / "none_dealloc: refcount error in a C extension", 2026-11-30); the
+        # user dropped it from CI, and requires-python is >=3.12 since.
         os: [ubuntu-latest, windows-latest]
-        # Not 3.11: with PySide6 6.12 test workers died in garbage collection there on Linux ("bool_dealloc" /
-        # "none_dealloc: refcount error in a C extension", 2026-11-30); the user dropped it from CI.
-        python: ["3.12", "3.13", "3.14"]
+        python: ["3.12", "3.14"]
+        include:
+          - os: ubuntu-latest
+            python: "3.13"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

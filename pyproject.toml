@@ -7,7 +7,7 @@ name = "slidemage"
 dynamic = ["version"]
 description = "Desktop app for building, compiling and managing SlideMage (LaTeX beamer) slide decks"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE", "LICENSES/*", "THIRD_PARTY_NOTICES.md"]
 dependencies = [
@@ -60,7 +60,7 @@ testpaths = ["tests"]
 markers = ["infer_languages: the test sees what a project without a languages key infers, not English + German"]
 
 [tool.ruff]
-target-version = "py311"
+target-version = "py312"
 src = ["src"]
 # Fragments the design handbook shows (they use `host` and `panel` from the surrounding text), not modules.
 extend-exclude = ["docs/design-handbook/snippets"]
