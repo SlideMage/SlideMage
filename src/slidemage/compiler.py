@@ -626,6 +626,8 @@ class CompileJob:
     # new pages into that compile's PDF (else into a "<pdf>-pages-..." file).
     pages: Optional[list[int]] = None
     replace_pages: bool = True
+    # "Compile PDF of selected slides": the pages always go to a PDF of their own, whatever the build setting says.
+    separate_pages: bool = False
     # The click that started this compile (2026-10-08, direct instruction):
     # every PDF of one compile run carries it in its info dictionary
     # (/SlideMageRun), so "Open pdf" can tell PDFs of the same run, with no

@@ -69,15 +69,18 @@ def stop_now(window) -> None:
 
 # -- the Compile menu --------------------------------------------------------------------
 
-def compile_current(window, kind: str, pages: Optional[list[int]] = None, mode: Optional[str] = None) -> None:
+def compile_current(window, kind: str, pages: Optional[list[int]] = None, mode: Optional[str] = None,
+                    separate_pages: bool = False) -> None:
     """A Compile menu entry for the current deck: `kind` is a view,
-    "chapters" or "presenter" (compiler.build_jobs); `mode` a one-off color mode (CompileJob.mode)."""
+    "chapters" or "presenter" (compiler.build_jobs); `mode` a one-off color mode (CompileJob.mode);
+    `separate_pages` see CompileJob.separate_pages."""
     deck = window.state.deck
     if deck is not None:
         jobs = compiler.build_jobs(deck, kind, pages)
         for job in jobs:
             job.language = window.state.language
             job.mode = mode
+            job.separate_pages = separate_pages
         compile_jobs(window, jobs)
 
 
@@ -222,8 +225,9 @@ def compile_pages(window) -> None:
 
 
 def compile_slides(window, slide_ids: list[str]) -> None:
-    """The slide list's "Compile these pages": the frames the slides have in
-    the current view's last whole-deck PDF, then the same path as Selected pages."""
+    """"Compile PDF of selected slides": the frames the slides have in the current view's
+    last whole-deck PDF, compiled as selected pages into a PDF of their own; the whole-deck
+    PDF stays as it is."""
     deck = window.state.deck
     if deck is None:
         return
@@ -240,7 +244,7 @@ def compile_slides(window, slide_ids: list[str]) -> None:
             "None of these slides is in the last whole-deck PDF of this view "
             "(not typeset there, or added since). Compile the whole deck first.")
         return
-    compile_current(window, window.state.view, pages)
+    compile_current(window, window.state.view, pages, separate_pages=True)
 
 
 # -- compiling jobs ----------------------------------------------------------------------
@@ -256,7 +260,7 @@ def compile_jobs(window, jobs: list[CompileJob]) -> bool:
     for job in jobs:
         # \deckappendixtoc in the deck: always, checkbox or not
         job.appendix_toc = options.appendix_toc_checkbox.isChecked() or appendix_toc_for(job.deck, job.version)
-        job.replace_pages = options.replace_pages_checkbox.isChecked()
+        job.replace_pages = options.replace_pages_checkbox.isChecked() and not job.separate_pages
         job.run_id = run_id
         output_dir, output_stem = resolve_output_location(window.project, job)
         outputs[job.jobname] = output_dir / f"{output_stem}.pdf"
