@@ -144,6 +144,14 @@ class WindowHostUi:
         return Focus(deck.path if deck is not None and not deck.is_test_deck else None,
                      slide if slide is not None and slide.parent.name == "slides" else None, scope)
 
+    def edit_workspace(self, ctx: Any) -> Any:
+        """The window's editor buffers (the assistant's GuiWorkspace) for a plugin's slide edit in the project
+        `ctx`, or None when there is no window of that project: the host then reads and writes the files."""
+        window = self.window
+        if window is None or window.project.root.resolve() != ctx.root.resolve():
+            return None
+        return window.assistant.workspace
+
     # -- plugin deck edits and the Deck settings sheet: while the sheet has unsaved core changes a plugin may not
     # write the deck (plugin_api.EditRefusedError); an edit made while it is clean is taken over by the sheet.
 
