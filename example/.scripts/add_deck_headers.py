@@ -27,7 +27,6 @@ except ImportError:
     sys.path.insert(0, str(PROJECT.parent / "src"))
     from slidemage.deck_headers import regenerate_headers
     from slidemage.project import ProjectContext
-    from slidemage.project import ProjectContext
 
 
 def main() -> None:
