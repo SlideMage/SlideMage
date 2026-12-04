@@ -260,3 +260,15 @@ def test_a_range_of_pages_is_written_as_a_pdf_of_its_own(tmp_path):
         client.close()
     assert answer["count"] == 5 and texts["count"] == 3
     assert [t.split()[1] for t in texts["texts"]] == ["2", "3", "4"]
+
+
+def test_page_sizes_are_read_in_points_in_the_child(tmp_path):
+    path = tmp_path / "sizes.pdf"
+    with pymupdf.open() as doc:
+        doc.new_page(width=455.24, height=256.07)
+        doc.new_page(width=320, height=180)
+        doc.save(path)
+    sizes = preview_raster_client.page_sizes(path)
+    assert [(round(w, 2), round(h, 2)) for w, h in sizes] == [(455.24, 256.07), (320.0, 180.0)]
+    with pytest.raises(RuntimeError):
+        preview_raster_client.page_sizes(tmp_path / "missing.pdf")

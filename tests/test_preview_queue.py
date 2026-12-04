@@ -1117,3 +1117,58 @@ def test_a_fresh_render_the_store_did_not_keep_stays_on_show(pane, stored_pages)
     view._refresh()
     answer()
     assert_page(view, current, 0, 'Instructor · EN · v1.0.0')
+
+
+def test_page_rect_is_where_the_image_lies(pane):
+    from PySide6.QtCore import QRectF
+
+    view, _, _ = pane
+    page = view.page_view
+    page.resize(1000, 600)
+    page.show_image(QPixmap(320, 180))
+    rect = page.page_rect()
+    assert abs(rect.width() / rect.height() - 16 / 9) < 0.001
+    assert QRectF(page.rect()).contains(rect)
+    assert abs(rect.center().x() - 500) < 1 and abs(rect.center().y() - 300) < 1
+
+
+def test_shown_page_names_the_rendered_text_and_the_stored_pdf(pane, tmp_path, monkeypatch):
+    from slidemage import background_renders, preview_raster_client
+
+    view, target, path = pane
+    folder = tmp_path / '.temp'
+    folder.mkdir()
+    pdf = pdf_at(folder / 'slide.pdf', 'first reveal', 'last reveal')
+    pdf.with_suffix('.inputs.json').write_text('[]')
+    monkeypatch.setattr(preview_target, 'render_text', lambda *a, **kw: pdf)
+    monkeypatch.setattr(background_renders, 'RENDER_OTHER_VIEWS', False)
+    view._renders.renderer(target.context).gate.force()
+    changes = []
+    view.page_shown.connect(lambda: changes.append(view.shown_page()))
+    assert view.shown_page() is None
+    view.set_measure_pages(True)
+    view.buffer[0] = 'BODY\r\nwith an edit'
+    view.render_after_save()
+    pause(20)
+    view._run(*view.launched[-1])
+    assert view._last_request.done.wait(10)
+    wait_for(lambda: view.shown_page() is not None and view.shown_page().size is not None, timeout=10)
+    shown = view.shown_page()
+    # The pane's own render shows the last page and keeps no PDF in the store: it measured that page.
+    assert (shown.source, shown.view, shown.language, shown.index, shown.count) == (
+        target.source_path, 'instructor', 'EN', 0, 1)
+    assert shown.text == '\\setSlideVersion{1-0-0+}\nBODY\nwith an edit'     # the text rendered, "\n" line ends
+    assert shown.size == (320.0, 180.0) and shown.pdf is None
+    assert changes[-1] == shown
+
+    # A stored render names its PDF, which holds every page.
+    store = tmp_path / 'stored'
+    store.mkdir()
+    pdf_at(store / 'slide.pdf', 'first reveal', 'last reveal', height=90)
+    stored = preview_view._PageResult(1, view._last_request.spec, 'current',
+                                      dict(dir=str(store), files=['slide.pdf'], pages=2), (b'a', b'b'))
+    found = view._shown_of(target, stored, 0)
+    assert (found.index, found.count, found.text, found.size) == (0, 2, None, None)
+    assert preview_raster_client.page_sizes(found.pdf) == [(320.0, 90.0)] * 2
+    view.show_slide(None, None, "", "Nothing selected")
+    assert view.shown_page() is None and changes[-1] is None
