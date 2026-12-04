@@ -17,12 +17,11 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QWidget
 from ...ai import ai_profile, routes
 from ..kit.tokens import SPACE
 from ..kit import kit_qss as q
-from ..kit.widgets import Button, IconButton, SegmentedControl, announce, set_property
+from ..kit.widgets import IconButton, SegmentedControl, announce, set_property
 from .state import WorkspaceState
 
 LOCAL, CLOUD = ai_profile.LOCAL, ai_profile.CLOUD
 SEGMENTS = ((LOCAL, "Local"), (CLOUD, "Cloud"))
-INSTALL = "Install a plugin…"
 NO_SIDE = {LOCAL: "No local AI route is installed", CLOUD: "No cloud AI route is installed"}
 
 
@@ -58,8 +57,8 @@ class AiSwitch(QFrame):
         self.state_label = QLabel()
         self.state_label.setObjectName(q.AI_SWITCH_STATE)
         layout.addWidget(self.state_label)
-        self.install = Button(INSTALL, "ghost", compact=True)
-        self.install.setToolTip("A side of the switch has no AI route: plugins add routes (Settings → Extensions)")
+        self.install = IconButton("extension", "Install a plugin: a side of the switch has no AI route "
+                                 "(Settings → Extensions)", size=16)
         self.install.clicked.connect(self.install_requested)
         layout.addWidget(self.install)
         self.caret = IconButton("expand_more", SETUP_TIP, size=16)
