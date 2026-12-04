@@ -203,7 +203,8 @@ deck switcher offers the rest). From top to bottom and left to right:
   once the template is found (v0.14.1).
 - **Plugins** (v8.71, `plugins/`, `ui/dialogs/settings_plugins.py`, `plugin_offer.py`): Settings → Extensions and Help →
   Extensions… list installed plugins and those on https://slidemage.org/plugins/ (install, update, disable, remove,
-  **Install from file…**); the first-start sheet offers them once, preselecting a plugin for a feature the user
+  **Install from file…**, and **Add from GitHub…** for a plugin in a private repository, `plugins/sources.py`,
+  which reads releases as `package_sources.py` does for themes); the first-start sheet offers them once, preselecting a plugin for a feature the user
   used before. Claude and Ollama (the AI, v9.1) and CampusOnline (v9.0) are plugins; with no AI route registered
   the assistant, the AI menu, the AI commands and the AI tab of Settings are hidden. Since v0.13.21 `plugin_api` also
   offers the kit (`Host.Window`, `Card`, `SegmentedControl`, `Badge`, `ElidedLabel`, `RowButton`, `PlainList`, `Label`, `ModalSheet`,
@@ -262,8 +263,8 @@ marker convention and the project format guard
 
 ### Access token for a private repository
 
-`SlideMage/SlideMage` has been public since v8.67.1, so the check needs no token. The token's main use is themes
-from private repositories (Settings → Extensions → Add theme from GitHub); a token GitHub refuses never blocks
+`SlideMage/SlideMage` has been public since v8.67.1, so the check needs no token. The token's main use is themes, citation
+formats and plugins from private repositories (Settings → Extensions → Add from GitHub…); a token GitHub refuses never blocks
 SlideMage's own update, which then asks again without it. A private copy (a fork,
 say) only shows its releases to a logged-in account, so the check needs a GitHub token there. Without one, the
 check reports that no release was found.

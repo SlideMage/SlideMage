@@ -10,6 +10,9 @@ close together; each section's actions sit on its heading line.
   state, what it needs and what it contacts on the network, an enable switch, Remove (a plugin installed through
   SlideMage, not a development copy) and Update (when the cached catalogue has a newer release this SlideMage can
   run). A plugin installed or removed since the start has a row too, saying it begins or ends with the next start.
+  "Add from GitHub…" on the Plugins heading takes owner/name, as for themes (plugins/sources.py); such a plugin's
+  row names its repository, says why its last update check failed, has "Check for update" and is updated from there
+  only.
 * Available: the catalogue's plugins that are not installed, with Install. The list comes from the cache when the
   tab is built; "Check for plugins" fetches it on a thread. Building the tab never touches the network.
 * Themes: the theme packages installed on this computer (themes.py, docs/THEME_PACKAGE.md: a template packaged on
@@ -49,7 +52,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
 
 from ... import (citation_sources, citations, deck_snapshot, open_path, packages, slide_templates, theme_export,
                  theme_source_folder, theme_sources, themes, updater)
-from ...plugins import catalogue, installer, loader, session, updates
+from ...plugins import catalogue, installer, loader, session, sources as plugin_sources, updates
 from ...plugins.catalogue import (Catalogue, CatalogueCitation, CataloguePlugin, CatalogueError, CatalogueTooNew,
                                   CitationRelease, Release)
 from ...plugins.loader import LoadedPlugin
@@ -255,6 +258,13 @@ AUTO_UPDATE_TIP = ("Install new versions when SlideMage finds them at a start, w
                    "asks each time (Install now, Not now, Skip this version).")
 
 
+def _release_notes(body: str, page_url: str) -> str:
+    notes = body.strip() or "The release has no notes."
+    if len(notes) > NOTES_LIMIT:
+        notes = notes[:NOTES_LIMIT].rstrip() + f"…\n\nThe full notes: {page_url}"
+    return notes
+
+
 def _ask_package_update(parent: QWidget, offer: theme_sources.Offer, kind: packages.PackageKind,
                         subject: str, file: str, major_note: str) -> str:
     release = offer.fetched.release
@@ -262,9 +272,7 @@ def _ask_package_update(parent: QWidget, offer: theme_sources.Offer, kind: packa
     box.setIcon(QMessageBox.Icon.Question)
     box.setWindowTitle(f"{kind.name.capitalize()} update available")
     box.setText(f"The {kind.name} {offer.name} {release.version} is available (you have {offer.installed_version}).")
-    notes = release.body.strip() or "The release has no notes."
-    if len(notes) > NOTES_LIMIT:
-        notes = notes[:NOTES_LIMIT].rstrip() + f"…\n\nThe full notes: {release.page_url}"
+    notes = _release_notes(release.body, release.page_url)
     major = major_note if offer.major else ""
     box.setInformativeText(f"{major}{notes}\n\nFrom {release.repository}. Decks using the {subject} {offer.key!r} "
                            f"get the new version; a project's own copy of the {file} still wins.")
@@ -278,15 +286,20 @@ def _ask_package_update(parent: QWidget, offer: theme_sources.Offer, kind: packa
 
 
 def ask_plugin_update(parent: QWidget, name: str, installed_version: str, release: Release) -> str:
-    """"install", "later" or "skip": the offer of a newer catalogue release of the plugin `name` (2026-11-16: the
-    short notice of before was easy to miss, and an outdated Claude plugin kept telling Claude that \\vbox to 0pt
+    """"install", "later" or "skip": the offer of a newer release (catalogue or plugin_sources.GitHubUpdate) of the
+    plugin `name` (2026-11-16: the short notice of before was easy to miss, and an outdated Claude plugin kept telling Claude that \\vbox to 0pt
     blocks were protected long after SlideMage had stopped protecting them). It stays until it is answered."""
     box = QMessageBox(parent)
     box.setIcon(QMessageBox.Icon.Question)
     box.setWindowTitle("Plugin update available")
     box.setText(f"{name} {release.version} is available (you have {installed_version}).")
-    notes = f"What changed: {release.notes_url}\n\n" if release.notes_url else ""
-    box.setInformativeText(f"{notes}The update is checked against the plugin list's SHA-256 and takes effect after a "
+    if isinstance(release, plugin_sources.GitHubUpdate):
+        notes = f"{_release_notes(release.notes, release.notes_url)}\n\nFrom {release.repository}. "
+        checked = "the release's"
+    else:
+        notes = f"What changed: {release.notes_url}\n\n" if release.notes_url else ""
+        checked = "the plugin list's"
+    box.setInformativeText(f"{notes}The update is checked against {checked} SHA-256 and takes effect after a "
                            "restart. Settings → Extensions can install updates of this plugin automatically.")
     install = box.addButton("Install now", QMessageBox.ButtonRole.AcceptRole)
     later = box.addButton("Not now", QMessageBox.ButtonRole.RejectRole)
@@ -342,6 +355,20 @@ def ask_citation_update(parent: QWidget, offer: theme_sources.Offer) -> str:
 def _confirm_github_theme(parent: QWidget, fetched: theme_sources.Fetched) -> bool:
     return _confirm_package(parent, fetched.manifest, themes.KIND, "Add theme from GitHub", "Template key",
                             "A theme is a slide template; it runs no program.", fetched.release.repository)
+
+
+def _confirm_github_plugin(parent: QWidget, fetched: plugin_sources.Fetched) -> bool:
+    manifest = fetched.manifest
+    net = "\n".join(f"  {line}" for line in manifest.network) if manifest.network else "  nothing"
+    replaces = ("\n\nIt replaces the installed plugin of that id."
+                if installer.current_folder(manifest.id).is_dir() else "")
+    text = (f"Install the plugin {manifest.name} {manifest.version} from {fetched.release.repository}?\n"
+            f"{manifest.summary}\n\nAuthor: {manifest.author}\nLicence: {manifest.license}{replaces}\n\n"
+            "This plugin is not from the SlideMage plugin list. It runs with your rights, and SlideMage offers its "
+            f"updates from that repository.\n\nIt contacts on the network:\n{net}\n\n"
+            "Install it only if you trust that repository.")
+    text = _with_tex(text, manifest.tex_needs)
+    return QMessageBox.question(parent, "Add plugin from GitHub", text) == QMessageBox.StandardButton.Yes
 
 
 def pick_plugin_file(parent: QWidget) -> Path | None:
@@ -464,6 +491,10 @@ class InstalledRow(_ListRow):
         self.update_button: Button | None = None
         self.details_button: Button | None = None
         self.auto_check: QCheckBox | None = None
+        self.check_update_button: Button | None = None
+        self.source_label: QLabel | None = None
+        self.check_error_label: QLabel | None = None
+        self.source = plugin_sources.read_source(self.plugin_id) if source == "installed" else None
         layout = self.layout()
 
         title = QLabel(f"{manifest.name}  {manifest.version}" if manifest else self.plugin_id)
@@ -493,8 +524,13 @@ class InstalledRow(_ListRow):
             self.update_button = Button(f"Update to {release.version}", compact=True)
             self.update_button.clicked.connect(partial(tab.install_release, catalogue_plugin, release))
             buttons.append(self.update_button)
+        if self.source is not None and manifest is not None:
+            self.check_update_button = Button("Check for update", compact=True)
+            self.check_update_button.clicked.connect(partial(tab.check_plugin_update, self.plugin_id, manifest.name,
+                                                             manifest.version))
+            buttons.append(self.check_update_button)
         if source == "installed" and manifest is not None:
-            # A plugin installed through SlideMage is updated from the plugin list, whatever it came from.
+            # Updated from its GitHub repository if it came from one, else from the plugin list.
             self.auto_check = QCheckBox("Update automatically")
             self.auto_check.setToolTip(AUTO_UPDATE_TIP)
             self.auto_check.setChecked(updates.wants_auto_update(self.plugin_id, updater.get_update_mode()))
@@ -513,6 +549,13 @@ class InstalledRow(_ListRow):
         if manifest is not None:
             layout.addWidget(caption(manifest.summary))
             layout.addWidget(caption(_facts_line(manifest.needs, manifest.network)))
+        if self.source is not None:
+            self.source_label = caption(f"From GitHub: {self.source.repository}; updates are offered from there")
+            layout.addWidget(self.source_label)
+            if self.source.check_error:
+                self.check_error_label = caption(f"The last update check failed: {self.source.check_error} "
+                                                 "The installed version keeps working.", "error")
+                layout.addWidget(self.check_error_label)
         self.withdrawn_label: QLabel | None = None
         if withdrawn:
             self.withdrawn_label = caption(WITHDRAWN_NOTE, "error")
@@ -831,8 +874,11 @@ class PluginsTab(Page):
         self.check_button.clicked.connect(self.check_catalogue)
         self.file_button = Button("Install from file…", compact=True)
         self.file_button.clicked.connect(self.install_from_dialog)
+        self.plugin_github_button = Button("Add from GitHub…", compact=True)
+        self.plugin_github_button.clicked.connect(self.add_plugin_from_dialog)
         self.plugins_heading = title_line([self._heading("Plugins")],
-                                          [self.page_button, self.check_button, self.file_button])
+                                          [self.page_button, self.check_button, self.file_button,
+                                           self.plugin_github_button])
         layout.addWidget(self.plugins_heading)
         layout.addWidget(caption("Installed"))
         self._installed_box = QVBoxLayout()
@@ -1422,6 +1468,8 @@ class PluginsTab(Page):
         entry = entries.get(plugin.id)
         if entry is None or plugin.source != "installed" or plugin.manifest is None or plugin.id in changed:
             return None
+        if plugin_sources.read_source(plugin.id) is not None:
+            return None             # updated from its GitHub repository
         release = catalogue.best_release(entry)
         return (entry, release) if release is not None and _newer(release, plugin.manifest) else None
 
@@ -1488,7 +1536,7 @@ class PluginsTab(Page):
         """While a download or a check runs, the buttons that start another one wait."""
         self.check_button.setEnabled(not busy)
         for button in (self.file_button, self.theme_file_button, self.github_button, self.citation_file_button,
-                       self.citation_github_button):
+                       self.citation_github_button, self.plugin_github_button):
             button.setEnabled(not busy)
         for theme_row in self.theme_rows.values():
             if theme_row.update_button is not None:
@@ -1498,8 +1546,9 @@ class PluginsTab(Page):
         for citation_row in self.available_citations.values():
             citation_row.install_button.setEnabled(not busy and citation_row.installable)
         for installed_row in self.rows.values():
-            if installed_row.update_button is not None:
-                installed_row.update_button.setEnabled(not busy)
+            for button in (installed_row.update_button, installed_row.check_update_button):
+                if button is not None:
+                    button.setEnabled(not busy)
 
     # -- installed plugins
 
@@ -1554,21 +1603,90 @@ class PluginsTab(Page):
     def install_release(self, plugin: CataloguePlugin, release: Release, *, ask_auto: bool = False) -> None:
         """Download `release`, then install it when its SHA-256 is the one the catalogue promised. A new install
         (`ask_auto`, the Install button; not an update) asks whether later releases install automatically."""
-        def done(manifest: Manifest | None, error: Exception | None) -> None:
-            if error is not None:
-                self._fail(error)
-            else:
-                self._say(f"{manifest.name} {manifest.version} is installed. It starts after a restart.")
-                if ask_auto:
-                    self.set_plugin_auto_update(manifest.id, ask_auto_update(self, f"the plugin {manifest.name}"))
-                pending = getattr(self.app, "plugin_updates_pending", None)
-                if pending is not None and pending.pop(manifest.id, None) is not None:
-                    from ..workspace.maintenance import plugin_updates_changed
-                    plugin_updates_changed(self.app)
-                self.check_tex(manifest)
-            self.refresh()
+        self._start(partial(download_and_install, release), partial(self._plugin_installed, ask_auto=ask_auto),
+                    f"Downloading {plugin.name}…")
 
-        self._start(partial(download_and_install, release), done, f"Downloading {plugin.name}…")
+    def _plugin_installed(self, manifest: Manifest | None, error: Exception | None, *, ask_auto: bool = False,
+                          repository: str = "") -> None:
+        if error is not None:
+            self._fail(error)
+        else:
+            origin = f" from {repository}" if repository else ""
+            self._say(f"{manifest.name} {manifest.version} is installed{origin}. It starts after a restart.")
+            if ask_auto:
+                self.set_plugin_auto_update(manifest.id, ask_auto_update(self, f"the plugin {manifest.name}"))
+            pending = getattr(self.app, "plugin_updates_pending", None)
+            if pending is not None and pending.pop(manifest.id, None) is not None:
+                from ..workspace.maintenance import plugin_updates_changed
+                plugin_updates_changed(self.app)
+            self.check_tex(manifest)
+        self.refresh()
+
+    # -- plugins from GitHub
+
+    def add_plugin_from_dialog(self) -> None:
+        text, accepted = QInputDialog.getText(
+            self, "Add plugin from GitHub", "The plugin's repository (owner/name), read with the GitHub token of "
+            "Settings → General:", QLineEdit.EchoMode.Normal, "")
+        if accepted and text.strip():
+            self.add_plugin_from_github(text)
+
+    def add_plugin_from_github(self, text: str) -> None:
+        """Install the newest eligible release of the repository `text` (owner/name) after the user has seen it."""
+        try:
+            repo = plugin_sources.parse_repository(text)
+        except plugin_sources.SourceError as exc:
+            self._say(str(exc), error=True)
+            return
+
+        def done(result, error: Exception | None) -> None:
+            if error is not None:
+                return self._fail(error)
+            fetched, passed = result
+            if fetched is None:
+                why = (" Passed over: " + "; ".join(passed) + ".") if passed else ""
+                return self._say(f"{repo} has no release SlideMage can install: a published release with "
+                                 f"<id>-<version>.smplugin and its .sha256.{why}", error=True)
+            if not _confirm_github_plugin(self, fetched):
+                fetched.discard()
+                return self._say("")
+            self._install_plugin_fetched(fetched, ask_auto=True)
+
+        self._start(partial(plugin_sources.newest_eligible, repo), done, f"Reading the releases of {repo}…")
+
+    def check_plugin_update(self, plugin_id: str, name: str, version: str) -> None:
+        """Look for a newer eligible release of the GitHub plugin `plugin_id` (running as `version`, unless an
+        update waits for the restart) now, and offer it."""
+        source = plugin_sources.read_source(plugin_id)
+        if source is None:
+            return
+        have = installer.staged_version(plugin_id) or version
+
+        def done(result, error: Exception | None) -> None:
+            self.refresh()
+            if error is not None:
+                return self._fail(error)
+            fetched, _passed = result
+            if fetched is None:
+                return self._say(f"The plugin {name} {have} is up to date.")
+            choice = ask_plugin_update(self, name, have, plugin_sources.GitHubUpdate(fetched.release))
+            if choice == "install":
+                return self._install_plugin_fetched(fetched)
+            fetched.discard()
+            if choice == "skip":
+                try:
+                    updates.skip_version(plugin_id, fetched.release.version)
+                except OSError as exc:
+                    return self._say(f"Couldn't save the skipped version: {exc}", error=True)
+            self._say("")
+
+        self._start(partial(_check_package_update, plugin_sources, plugin_id, source.repository, have), done,
+                    f"Checking {source.repository} for a newer release…")
+
+    def _install_plugin_fetched(self, fetched: plugin_sources.Fetched, *, ask_auto: bool = False) -> None:
+        self._start(partial(plugin_sources.install, fetched),
+                    partial(self._plugin_installed, ask_auto=ask_auto, repository=fetched.release.repository),
+                    f"Installing {fetched.manifest.name}…")
 
     # -- a file
 
@@ -1651,6 +1769,6 @@ class PluginsTab(Page):
         self._job = background.run_in_background(work, finished, parent=self)
 
     def _fail(self, error: Exception) -> None:
-        if not isinstance(error, installer.InstallError):
+        if not isinstance(error, (installer.InstallError, plugin_sources.SourceError)):
             log.error("plugin job failed", exc_info=error)
         self._say(str(error), error=True)

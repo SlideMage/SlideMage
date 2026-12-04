@@ -39,6 +39,7 @@ from ... import version as version_mod
 from ...progress import Progress
 from ...plugins import catalogue as plugin_catalogue
 from ...plugins import session as plugin_session
+from ...plugins import sources as plugin_sources
 from ...plugins import updates as plugin_updates
 from ...plugins import upgrade as plugin_upgrade
 from ..background import run_in_background
@@ -874,39 +875,66 @@ def plugin_update_check(window) -> None:
 
 class PluginUpdates:
     """What one plugin update check or install found: (id, installed version, release) for each update to offer (not
-    skipped, not installed automatically), the "name version" texts just installed, what failed, those still waiting
-    for a restart (`waiting`), and whether the user chose this install (`asked`)."""
+    skipped, not installed automatically; a catalogue Release or a plugin_sources.GitHubUpdate), the "name version"
+    texts just installed, what failed, those still waiting for a restart (`waiting`), whether the user chose this
+    install (`asked`), and the checks that could not be made (`unchecked`: the plugin list's or a repository's)."""
 
     def __init__(self, names: dict[str, str], updates: list, installed: list[str], failed: list[str],
-                 waiting: list[str] | None = None, asked: bool = False) -> None:
+                 waiting: list[str] | None = None, asked: bool = False, unchecked: list[str] | None = None) -> None:
         self.names, self.updates, self.installed, self.failed = names, updates, installed, failed
-        self.waiting, self.asked = waiting or [], asked
+        self.waiting, self.asked, self.unchecked = waiting or [], asked, unchecked or []
 
 
 def plugin_update_work(mode: str) -> PluginUpdates | Exception:
-    """Fetch the catalogue and compare (a worker thread's job). A plugin that updates automatically (its own choice,
-    else the app's update mode) is downloaded and installed here, hash checked; the others are returned to be
-    offered, without the versions the user skipped. Failures are returned, not raised: they are only logged."""
-    try:
-        fresh = plugin_catalogue.fetch()
-    except plugin_catalogue.CatalogueError as exc:
-        return exc
+    """Fetch the catalogue and compare, and ask the repository of each plugin installed from GitHub (a worker
+    thread's job). A plugin that updates automatically (its own choice, else the app's update mode) is downloaded and
+    installed here, hash checked; the others are returned to be offered, without the versions the user skipped.
+    Failures are returned, not raised: they are only logged."""
     loaded = plugin_session.loaded()
-    names = {p.id: p.manifest.name for p in plugin_updates.installed_plugins(loaded)}
-    found = plugin_updates.offered_updates(plugin_updates.available_updates(loaded, fresh))
-    offered, installed, failed = [], [], []
-    for plugin_id, have, release in found:
-        if not plugin_updates.wants_auto_update(plugin_id, mode):
-            offered.append((plugin_id, have, release))
-            continue
+    fresh, unchecked = None, []
+    if plugin_updates.needs_catalogue(loaded):
         try:
-            manifest = install_downloaded(download_release(release), release)
+            fresh = plugin_catalogue.fetch()
+        except plugin_catalogue.CatalogueError as exc:
+            if not plugin_updates.from_github(loaded):
+                return exc
+            unchecked.append(f"the plugin list: {exc}")
+    names = {p.id: p.manifest.name for p in plugin_updates.installed_plugins(loaded)}
+    found = [] if fresh is None else plugin_updates.offered_updates(plugin_updates.available_updates(loaded, fresh))
+    offered, installed, failed = [], [], []
+
+    def automatic(plugin_id: str, have: str, release, install) -> None:
+        try:
+            manifest = install()
         except Exception as exc:        # one plugin failing must not stop the others
             failed.append(f"{names[plugin_id]}: {exc}")
             offered.append((plugin_id, have, release))       # offered by hand instead
         else:
             installed.append(f"{manifest.name} {manifest.version}")
-    return PluginUpdates(names, offered, installed, failed, plugin_updates.awaiting_restart(loaded))
+
+    for plugin_id, have, release in found:
+        if plugin_updates.wants_auto_update(plugin_id, mode):
+            automatic(plugin_id, have, release, partial(install_plugin_release, release))
+        else:
+            offered.append((plugin_id, have, release))
+    offers, errors = plugin_updates.check_github(loaded)
+    unchecked.extend(f"{names[plugin_id]}: {error}" for plugin_id, error in errors.items())
+    for offer in offers:
+        update = plugin_sources.GitHubUpdate(offer.fetched.release)
+        if plugin_updates.wants_auto_update(offer.key, mode):       # install what the check downloaded
+            automatic(offer.key, offer.installed_version, update, partial(plugin_sources.install, offer.fetched))
+        else:
+            offer.fetched.discard()
+            offered.append((offer.key, offer.installed_version, update))
+    return PluginUpdates(names, offered, installed, failed, plugin_updates.awaiting_restart(loaded),
+                         unchecked=unchecked)
+
+
+def install_plugin_release(release):
+    """Download and install the offered `release` of a plugin (catalogue or GitHub): a worker thread's job."""
+    if isinstance(release, plugin_sources.GitHubUpdate):
+        return release.install()
+    return install_downloaded(download_release(release), release)
 
 
 def on_plugin_updates_done(window, result, manual: bool = False) -> None:
@@ -923,8 +951,10 @@ def on_plugin_updates_done(window, result, manual: bool = False) -> None:
         return
     if result.asked:
         window.plugin_installs_running = max(getattr(window, "plugin_installs_running", 1) - 1, 0)
-    else:
+    elif not result.unchecked:      # a check that failed is tried again at the next start
         plugin_updates.mark_checked()
+    for line in result.unchecked:
+        window.log(f"Plugin update check failed for {line}")
     for line in result.failed:
         window.log(f"Plugin update failed: {line}")
     if result.asked and result.failed:
@@ -938,7 +968,8 @@ def on_plugin_updates_done(window, result, manual: bool = False) -> None:
                                   + ". Restart SlideMage to use them.", [(RESTART_NOW, "Restart now")],
                                   timeout_ms=20000)
     if manual and not (result.updates or result.installed or result.failed or result.waiting):
-        window.toast.show_message("Your plugins are up to date.", timeout_ms=6000)
+        window.toast.show_message("A plugin update check failed; the log says why." if result.unchecked
+                                  else "Your plugins are up to date.", timeout_ms=6000)
     if updater.get_update_mode() == updater.UPDATE_MODE_OFF and not manual:
         return
     pending = getattr(window, "plugin_updates_pending", None)
@@ -1008,7 +1039,7 @@ def install_plugin_update(window, plugin_id: str, release) -> None:
     window.toast.show_message(f"Downloading {name} {release.version}…", timeout_ms=4000)
 
     def work() -> PluginUpdates:
-        manifest = install_downloaded(download_release(release), release)
+        manifest = install_plugin_release(release)
         return PluginUpdates({plugin_id: name}, [], [f"{manifest.name} {manifest.version}"], [], asked=True)
 
     window.plugin_updates_pending.pop(plugin_id, None)
