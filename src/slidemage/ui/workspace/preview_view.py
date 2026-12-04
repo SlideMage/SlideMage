@@ -63,6 +63,7 @@ from ..kit.widgets import Button, Chip, ElidedLabel, PopoverMenu, SplitButton, S
 from . import render_check
 from .. import font_fix_ui
 from .menus import VIEW_LABELS
+from .preview_tools import PreviewTools
 from .preview_model import (DISPLAY_BYTES, DISPLAY_ENTRIES, DISPLAY_WIDTH, PREFETCHED, PRELOAD_BYTES, PRELOAD_PAUSE,  # noqa: F401
                             PRELOAD_RETRY, STEP_CACHE, DisplayCache, PreviewModel, display_pixmap)
 from .reveal_bar import RevealBar, RowSpec
@@ -551,6 +552,8 @@ class PreviewPane(Surface):
         self._page.render_button.clicked.connect(self.render_now)
         self._page.wheeled.connect(self._on_wheel)
         layout.addWidget(self._page, 1)
+        self.tools = PreviewTools(self)     # the plugins' preview tools (Host.add_preview_tool)
+        top.insertWidget(1, self.tools)
         self._reveal = RevealBar(lambda: self.app.theme.tokens)
         self._reveal.step_selected.connect(self._on_step_selected)
         self._reveal.view_requested.connect(self.state.set_view)
@@ -1032,6 +1035,14 @@ class PreviewPane(Surface):
             pixmap = self.model.pixmaps.put(key, pixmap, revision.mtime_ns, revision.content_hash, digest)
         self.model.steps.pixmap = (digest, pixmap)
         return pixmap
+
+    def preview_target(self) -> Optional[PreviewTarget]:
+        """The slide on show (None: a message)."""
+        return self._target
+
+    def shows_partner(self) -> bool:
+        """The page is the translation partner the language chip showed, not the slide in the language being edited."""
+        return self._language is not None and self._language != self.state.language
 
     def set_measure_pages(self, on: bool) -> None:
         """While on, the pane's renders measure the size of the page they show (ShownPage.size): a tool drawing over
