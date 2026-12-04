@@ -359,7 +359,7 @@ jobs:
         run: |
           attach=$(python3 packaging/presenter_changed.py | tr -d '\r')
           build=$attach
-          previous=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)
+          previous=$(python3 packaging/presenter_changed.py --previous | tr -d '\r')   # withdrawn tags skipped
           if [ -z "$previous" ] || ! git diff --quiet "$previous" HEAD -- .github/workflows/release.yml; then
             build=true      # the workflow's Presenter steps may have changed: build and test it, attach nothing new
           fi

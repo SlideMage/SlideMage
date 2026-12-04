@@ -104,3 +104,12 @@ def test_changed_since_the_previous_tag(tmp_path, monkeypatch):
     commit("pyproject.toml", "x", "dependencies")
     assert changed.previous_tag() == "v2" and changed.changed_since("v2", specs)
     assert changed.changed_since("no-such-tag", specs)                            # git cannot tell: attach
+    git("tag", "v3")                                                              # v3 attached the Presenter...
+    commit("src/fix.py", "1", "the fix release")
+    assert changed.previous_tag(withdrawn=["v3"]) == "v2"                         # ...but was withdrawn: compare
+    assert changed.changed_since(changed.previous_tag(withdrawn=["v3"]), specs)   # with v2, attach it again
+
+
+def test_the_withdrawn_tags_file_lists_v1_2_0():
+    """v1.2.0's app builds failed and it was withdrawn; v1.2.1 has to carry its Presenter."""
+    assert "v1.2.0" in changed.pathspecs(changed.WITHDRAWN_FILE.read_text(encoding="utf-8"))

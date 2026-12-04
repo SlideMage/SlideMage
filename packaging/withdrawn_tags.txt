@@ -1,0 +1,4 @@
+# Release tags that were withdrawn (their GitHub release marked a pre-release, "Withdrawn." in its notes).
+# packaging/presenter_changed.py skips them when it looks for the previous release, so the next release compares
+# with the last good one and attaches what the withdrawn one carried.
+v1.2.0
