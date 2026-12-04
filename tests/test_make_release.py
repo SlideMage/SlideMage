@@ -149,3 +149,15 @@ def test_without_origin_head_releases_use_develop(tmp_path):
 
     subprocess.run(["git", "init", "-q", "-b", "main"], cwd=tmp_path, check=True)
     assert make_release.default_branch(tmp_path) == "develop"
+
+
+def _runner(name, status, *labels):
+    return {"name": name, "status": status, "labels": [{"name": label} for label in ("self-hosted", *labels)]}
+
+
+def test_with_code_signing_on_a_release_needs_an_online_signing_runner():
+    """v1.2.0's Windows jobs sat queued for hours: no signing runner had been started."""
+    offline = [_runner("23-PF160", "offline", "certum"), _runner("other", "online", "linux")]
+    assert "start_signing_runners.ps1" in make_release.signing_runner_problem("on\n", offline)
+    assert make_release.signing_runner_problem("on", [*offline, _runner("23-PF160-2", "online", "certum")]) == ""
+    assert make_release.signing_runner_problem("off", offline) == ""
