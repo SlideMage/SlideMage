@@ -14,7 +14,7 @@ from slidemage.ui.workspace import compile_actions
 def window(qapp, monkeypatch):
     window = build_window(monkeypatch)
     window.show()
-    window.state.set_deck(next(d for d in window.decks if d.name == "slidemage-manual-copy"))
+    window.state.set_deck(next(d for d in window.decks if d.name == "slidemage-workshop"))
     return window
 
 
@@ -34,25 +34,25 @@ def test_the_command_exports_the_deck_into_the_picked_folder_and_the_toast_offer
     dialogs.folder = folder_choice
     assert window.commands.run("export_latex", window)
     wait_until(window.toast.isVisible)
-    folder = tmp_path / "slidemage-manual-copy-latex"
-    assert (folder / "slidemage-manual-copy.tex").is_file() and (folder / "slides").is_dir()
+    folder = tmp_path / "slidemage-workshop-latex"
+    assert (folder / "slidemage-workshop.tex").is_file() and (folder / "slides").is_dir()
     assert dialogs.asked == []
     toast = window.toast
     assert [b.text() for b in toast.findChildren(QPushButton)] == ["Open folder"]
 
 
 def test_an_existing_export_is_replaced_only_when_the_user_says_yes(window, dialogs, tmp_path):
-    folder = tmp_path / "slidemage-manual-copy-latex"
+    folder = tmp_path / "slidemage-workshop-latex"
     folder.mkdir()
     (folder / "old.txt").write_text("old", encoding="utf-8")
     dialogs.answer = QMessageBox.StandardButton.No
     compile_actions.export_latex(window, window.state.deck)
     assert [t for t, _ in dialogs.asked] == ["Replace folder"] and (folder / "old.txt").exists()
-    assert not (folder / "slidemage-manual-copy.tex").exists()
+    assert not (folder / "slidemage-workshop.tex").exists()
     dialogs.answer = QMessageBox.StandardButton.Yes
     compile_actions.export_latex(window, window.state.deck)
     wait_until(window.toast.isVisible)
-    assert len(dialogs.asked) == 2 and not (folder / "old.txt").exists() and (folder / "slidemage-manual-copy.tex").is_file()
+    assert len(dialogs.asked) == 2 and not (folder / "old.txt").exists() and (folder / "slidemage-workshop.tex").is_file()
 
 
 def test_the_toast_action_opens_the_exported_folder(monkeypatch, tmp_path):

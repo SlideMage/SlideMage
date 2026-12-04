@@ -318,7 +318,7 @@ def test_failed_background_build_tracks_its_own_inputs_and_retries_after_repair(
 def test_the_planner_orders_decks_and_views_and_counts_scheduled_renders(project, store, raster, monkeypatch):
     tex = FakeTeX(project)
     r = make(project, store, raster, tex=tex)
-    manual, copy = (deck_named(r, name) for name in ("slidemage-manual", "slidemage-manual-copy"))
+    manual, copy = (deck_named(r, name) for name in ("slidemage-manual", "slidemage-workshop"))
     clock = [100.0]
     store._clock = lambda: clock[0]
     store.touch_deck(manual.name, opened=True)
@@ -365,7 +365,7 @@ def test_the_planner_orders_decks_and_views_and_counts_scheduled_renders(project
 def test_a_full_store_renders_only_the_protected_decks_and_says_why_the_rest_waits(project, store, raster):
     tex = FakeTeX(project, pages=1)
     r = make(project, store, raster, tex=tex)
-    manual, copy = deck_named(r, "slidemage-manual"), deck_named(r, "slidemage-manual-copy")
+    manual, copy = deck_named(r, "slidemage-manual"), deck_named(r, "slidemage-workshop")
     unit = background_renders.deck_units(project, copy, "instructor", "EN")[0]
     render_unit(r, unit)
     background_renders.app_settings.set(project, background_renders.LIMIT_GB_KEY, store.total_bytes() / 1024 ** 3)
@@ -851,7 +851,7 @@ def test_repeated_slide_calls_keep_their_current_renders_and_stop_replanning(pro
 
 
 def test_the_leftovers_in_a_store_are_cleared_once_and_only_what_the_scan_read(project, store, raster):
-    background_renders.app_settings.set(project, background_renders.DECKS_OFF_KEY, ["slidemage-manual-copy"])
+    background_renders.app_settings.set(project, background_renders.DECKS_OFF_KEY, ["slidemage-workshop"])
     r = make(project, store, raster)
     deck = deck_named(r, "slidemage-manual")
     unit = manual_units(project, r)[1]
@@ -862,9 +862,9 @@ def test_the_leftovers_in_a_store_are_cleared_once_and_only_what_the_scan_read(p
     stale = _leftover(store, unit.label, deck.name, "a" * 64)                                   # an old key
     removed = _leftover(store, "slidemage-manual:zzz-EN-Gone:instructor:EN", deck.name, "b" * 64)   # not in the deck
     german = _leftover(store, "slidemage-manual:1jh-EN-Title-Slide:instructor:DE", deck.name, "c" * 64)  # not swept
-    off = _leftover(store, "slidemage-manual-copy:zzz-EN-Gone:instructor:EN", "slidemage-manual-copy", "d" * 64)
+    off = _leftover(store, "slidemage-workshop:zzz-EN-Gone:instructor:EN", "slidemage-workshop", "d" * 64)
     shared = _leftover(store, "slidemage-manual:zzz-EN-Gone:during-course:EN", deck.name, "e" * 64)
-    store.link_decks(shared, ["slidemage-manual-copy"])                     # also a render of the deck switched off
+    store.link_decks(shared, ["slidemage-workshop"])                     # also a render of the deck switched off
     no_deck = _leftover(store, "-:zzz-EN-Gone:instructor:EN", "", "9" * 64)
     r.scan()
     assert not store._exists(stale) and not store._exists(removed)
@@ -1020,7 +1020,7 @@ def test_editing_the_open_deck_replans_at_once_and_drops_the_queued_renders_of_i
     deck = deck_named(make(project, store, raster), "slidemage-manual")
     r = make(project, store, raster, open_deck=deck)
     r.tick()                                                  # the first step notes the deck file
-    for key, group in (("stale-open", deck.name), ("stale-other", "slidemage-manual-copy")):
+    for key, group in (("stale-open", deck.name), ("stale-other", "slidemage-workshop")):
         r.scheduler.submit(key, (("x",), ()), P_IDLE, (0,), group=group)
     stat = deck.path.stat()
     os.utime(deck.path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 5_000_000_000))      # edited: another mtime

@@ -21,14 +21,17 @@ PROJECT = Path(__file__).resolve().parent.parent
 os.environ.setdefault("SLIDEMAGE_PROJECT", str(PROJECT))
 try:
     from slidemage.deck_headers import regenerate_headers
+    from slidemage.project import ProjectContext
 except ImportError:
     # Not pip-installed: fall back to the package in this repo's src/.
     sys.path.insert(0, str(PROJECT.parent / "src"))
     from slidemage.deck_headers import regenerate_headers
+    from slidemage.project import ProjectContext
+    from slidemage.project import ProjectContext
 
 
 def main() -> None:
-    changed, n_decks = regenerate_headers()
+    changed, n_decks = regenerate_headers(ProjectContext.at(PROJECT))
     print(f"Updated {changed} slide file(s) across {n_decks} deck(s).")
 
 
