@@ -12,6 +12,21 @@ readable line per reference found, or `[]`. Raise `plugin_api.ReferenceCheckUnav
 user when you cannot tell (an offline folder); any other exception counts the same. SlideMage then refuses the
 action. `host.settings().get()` and `host.project_root()` may be called from the check.
 
+## Reading and editing a slide
+
+`host.slide_text(path)` gives a slide file's text as the user sees it: the Source view's buffer, unsaved edits
+included, when the slide is open there, else the file. `host.edit_slide_text(path, change)` replaces that text by
+`change(text)` in one edit and returns the new text (SlideMage 1.2 and later: `requires_slidemage = ">=1.2"`). Both use
+`"\n"` line endings. The edit is the user's own, like typing, for something the user did in your plugin's UI; it is not
+marked as an AI change. An open slide is changed in its buffer as one undo step (Ctrl+Z there takes it back) and saved
+as typing is; a slide that is not open is saved at once, as the Source view saves (its line endings, a backup, the `+`
+on its version line).
+
+Only a slide's `-current.tex` file can be edited. A frozen version and a change to the protected parts (the header's
+`%%` lines, `\setSlideVersion`) raise `plugin_api.EditRefusedError`, a file another program changed meanwhile raises
+`plugin_api.StaleFileError`; nothing is written then. Keep `change` pure, and call it once per finished user action (a
+mouse release, a button), not for every mouse move.
+
 ## Looking like SlideMage
 
 The [design handbook deck](design-handbook/decks/design-handbook.tex) shows the

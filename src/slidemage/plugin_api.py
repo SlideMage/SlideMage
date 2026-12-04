@@ -871,6 +871,29 @@ class Host(Protocol):
         of this project."""
         ...
 
+    def slide_text(self, path: Path) -> str:
+        """The text of the slide file at `path` as the user sees it now: the Source view's buffer, unsaved edits
+        included, when the file is open there, else the file on disk. Line endings are always "\\n". A frozen
+        version can be read too. Raises ValueError when path is not a slide file of this project and OSError when
+        it cannot be read. UI thread. Since SlideMage 1.2."""
+        ...
+
+    def edit_slide_text(self, path: Path, change: Callable[[str], str]) -> str:
+        """Replace the text of the slide file at `path` by change(text) as one edit, and return the text after it
+        (as slide_text reads it). change gets and returns text with "\\n" line endings; it must be pure (no I/O),
+        and what it raises passes through with nothing written. The edit counts as the user's own, like typing
+        (for an edit the user asked for in the plugin's UI): it is not marked as an AI change for review. When the
+        file is open in the Source view the change goes into its buffer as one undo step (Ctrl+Z there takes it
+        back) and is saved as typing is; otherwise the file is saved at once as the Source view saves it: its own
+        line endings, a backup in slides/.backups/, the "+" on its version line. A change that leaves the text as
+        it was writes nothing.
+
+        Only a slide's current file (slides/*-current.tex) can be edited. Raises ValueError when path is not a slide
+        file of this project; EditRefusedError for a frozen version and for a change to the slide's protected parts
+        (its header comment's %% lines, the \\setSlideVersion line); StaleFileError when the file changed on disk
+        while it was written; OSError when it cannot be read or written. UI thread. Since SlideMage 1.2."""
+        ...
+
     def open_url(self, url: str) -> None:
         """Open an http(s) URL in the user's default browser. Raises ValueError for any other scheme, and OSError
         when nothing could be started."""

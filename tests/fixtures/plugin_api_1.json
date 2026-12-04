@@ -1666,6 +1666,23 @@
             "required": true
           }
         ],
+        "edit_slide_text": [
+          {
+            "name": "self",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          },
+          {
+            "name": "path",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          },
+          {
+            "name": "change",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          }
+        ],
         "entry_point_command": [
           {
             "name": "self",
@@ -1951,6 +1968,18 @@
           },
           {
             "name": "ref",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          }
+        ],
+        "slide_text": [
+          {
+            "name": "self",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          },
+          {
+            "name": "path",
             "kind": "POSITIONAL_OR_KEYWORD",
             "required": true
           }
