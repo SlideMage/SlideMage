@@ -641,9 +641,9 @@ class PreviewPage:
     """The LaTeX colors the page is typeset with, {name: "#rrggbb"} in the order of the Source view's Color menu: the
     role colors (c_text, c_canvas, ...) first, then the palette (c_primary_highlight, c_secondary_blue, ...), as the
     deck's theme and color mode in the view on show give them (no deck: the project's template). Since SlideMage
-    1.3."""
+    1.2.2."""
     steps: int | None = None
-    """How many reveal steps the render on show has (its pages); None when that is not known. Since SlideMage 1.3."""
+    """How many reveal steps the render on show has (its pages); None when that is not known. Since SlideMage 1.2.2."""
 
 
 class PreviewToolContext(Protocol):
