@@ -5426,3 +5426,23 @@ attached. Test: tests/test_presenter_paths.py.
 
 NEW: Everything from 1.2.0, which was withdrawn because its downloads did not start: plugins can read and edit slides and add tools on the slide preview, presentations get Find, missing fonts can be fixed from SlideMage, and several fixes. This version starts as usual.
 - Version 1.2.0's downloads closed right after starting; this version starts as usual.
+
+v1.2.2-beta.1 (2026-12-05, release of 2 changes): This release has 1 new, 1 fixed changes.
+
+New (direct request: a newly installed plugin's preview button without a restart, and the deck's colors for drawing): app.start_installed_plugin loads a plugin installed while SlideMage runs (loader.load_one) when it was not there at
+start (an update stays staged for the restart); settings_plugins calls it after an install from the list or from a
+file and says "installed and ready", naming what still needs a restart (menu entries, side panel boxes:
+app.parts_after_restart). session.add and session.on_change tell the preview's tool row (PreviewTools.rebuild) and
+the window's command palette (plugin_ui.add_commands skips plugins it has added). installer.mark_started takes a
+started plugin off the restart banner. PreviewPage gains `colors` (theme_colors.deck_swatches: the deck's theme and
+color mode in the view on show, shared with the Source view's Color menu) and `steps` (the render's page count),
+both API 1 additions since SlideMage 1.2.2. Tests: tests/test_plugin_preview_tool.py; contract fixture updated.
+
+Fixed (direct request: the All views entry should read Multiple views…): menus.COMPILE_PDF labels compile:all "Multiple views…" (the Compile caret menu and Build > Compile PDF), and its
+command title is "Multiple views of this deck…": it opens the dialog that picks the views, so it says so. The
+manual's Getting slides out slide and docs/SlideMage.md use the new name.
+
+NEW:
+- A plugin you install from Settings → Extensions starts at once when it was not installed before; its button above the preview and its commands are there straight away. Its menu entries and side panel appear after a restart, and updates still need one.
+- Plugins that draw on the preview can use the colors your deck's theme gives, so a highlight drawn in a yellow-themed deck shows yellow, not SlideMage's default blue.
+- It opens the dialog where you tick the views, the presenter PDF and the transcripts to create, as before.
