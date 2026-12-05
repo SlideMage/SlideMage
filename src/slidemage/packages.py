@@ -50,6 +50,9 @@ class PackageKind:
     # A rule on the files' contents that a newer SlideMage made (folder, key) -> problem, "" when fine: a package that
     # breaks it is not installed, not put on TeX's path and shown as needing an update.
     check_contents: Callable[[Path, str], str] | None = None
+    # Whether a GitHub release marked as a pre-release is offered like any other (plugins: their authors publish betas
+    # as pre-releases, and the user wants them; user, 2026-12-05). Themes and citation formats skip pre-releases.
+    prereleases: bool = False
 
 
 @dataclass(frozen=True)

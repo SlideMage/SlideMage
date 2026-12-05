@@ -120,11 +120,17 @@ def read_manifest(folder: Path) -> Manifest:
     path = Path(folder) / MANIFEST_NAME
     try:
         text = path.read_text(encoding="utf-8")
-        data = tomllib.loads(text)
     except FileNotFoundError:
         raise ManifestError(f"no {MANIFEST_NAME} in {folder}") from None
     except (OSError, UnicodeDecodeError) as e:
         raise ManifestError(f"{MANIFEST_NAME} cannot be read: {e}") from None
+    return parse_manifest(text)
+
+
+def parse_manifest(text: str) -> Manifest:
+    """The checked manifest in the plugin.toml text `text`. Raises ManifestError."""
+    try:
+        data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as e:
         raise ManifestError(f"{MANIFEST_NAME} is not valid TOML: {e}") from None
 

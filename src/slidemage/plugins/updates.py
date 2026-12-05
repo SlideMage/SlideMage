@@ -2,6 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Which installed plugins have a newer release, and when the app last asked. No Qt.
 
+A plugin from the plugin list (or a file) is compared with the catalogue; one installed from a GitHub repository
+(sources.py) is checked there instead (check_github, which blocks on the network).
+
 The check runs with the app's own startup update check and follows its mode (off / ask / auto); this module is the
 pure part: the comparison, the withdrawn test and the once-a-day timestamp in plugins/.last_update_check.
 """
@@ -12,10 +15,11 @@ import logging
 import time
 from collections.abc import Iterable
 
+from .. import package_sources
 from ..fileio import write_json
 from ..updater import UPDATE_MODE_AUTO
 from ..version import VERSION_NUMBER
-from . import installer
+from . import installer, sources
 from .catalogue import Catalogue, CataloguePlugin, Release, best_release
 from .loader import LoadedPlugin, plugins_dir
 from .manifest import parse_version
@@ -52,7 +56,7 @@ def available_updates(loaded: Iterable[LoadedPlugin], catalogue: Catalogue,
     entries = {entry.id: entry for entry in catalogue.plugins}
     found: list[tuple[str, str, Release]] = []
     for plugin in installed_plugins(loaded):
-        if installer.removal_queued(plugin.id):
+        if installer.removal_queued(plugin.id) or sources.read_source(plugin.id) is not None:
             continue
         entry = entries.get(plugin.id)
         release = best_release(entry, app_version) if entry else None
@@ -73,8 +77,36 @@ def is_withdrawn(plugin: LoadedPlugin, entry: CataloguePlugin | None) -> bool:
     """The catalogue knows the plugin but no longer lists the installed version (it was pulled, say for a flaw)."""
     if entry is None or plugin.source != "installed" or plugin.manifest is None:
         return False
+    if sources.read_source(plugin.id) is not None:
+        return False
     have = _version(plugin.manifest.version)
     return all(_version(release.version) != have for release in entry.releases)
+
+
+# -- GitHub ----------------------------------------------------------------------------------------
+
+def from_github(loaded: Iterable[LoadedPlugin]) -> list[tuple[LoadedPlugin, sources.Source]]:
+    """The installed plugins whose updates come from a GitHub repository."""
+    found = [(plugin, sources.read_source(plugin.id)) for plugin in installed_plugins(loaded)]
+    return [(plugin, source) for plugin, source in found if source is not None]
+
+
+def needs_catalogue(loaded: Iterable[LoadedPlugin]) -> bool:
+    """False when every installed plugin comes from GitHub, so the plugin list has nothing to say about them."""
+    plugins = installed_plugins(loaded)
+    return not plugins or len(from_github(plugins)) < len(plugins)
+
+
+def check_github(loaded: Iterable[LoadedPlugin], app_version: str = VERSION_NUMBER
+                 ) -> tuple[list[package_sources.Offer], dict[str, str]]:
+    """package_sources.check_updates for the plugins from GitHub: downloaded and checked newer releases (without
+    skipped versions) and the errors per id. An update that waits for a restart counts as installed. Blocking: call
+    it from a worker thread."""
+    found = [package_sources.Checked(plugin.id, plugin.manifest.name,
+                                     installer.staged_version(plugin.id) or plugin.manifest.version,
+                                     source.repository, skipped_version(plugin.id))
+             for plugin, source in from_github(loaded)]
+    return package_sources.check_each(sources.KIND, found, sources.record_check, app_version)
 
 
 # -- once a day ------------------------------------------------------------------------------------

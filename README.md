@@ -300,7 +300,7 @@ the dialog shows the `BREAKING:` paragraphs and offers *Install anyway*,
 *Stay on vN.x* (installs the newest non-breaking release instead, if there
 is one) or *Not now*. **Check for updates…** (Settings → About) works in every mode.
 The repository (`github.com/SlideMage/SlideMage`) is public, so none of this needs a token. The GitHub token of
-Settings → General (or `$SLIDEMAGE_GITHUB_TOKEN`) is for themes from private repositories; when GitHub refuses it
+Settings → General (or `$SLIDEMAGE_GITHUB_TOKEN`) is for themes, citation formats and plugins from private repositories; when GitHub refuses it
 (expired, revoked), SlideMage's own update check repeats the request without it and logs that. Closing SlideMage asks about Update version too, when that setting is on (see below). A source checkout is updated with `git pull`
 instead and never checks on start.
 
@@ -458,6 +458,13 @@ first and the plugins below:
   turns it on or off; **Update automatically**, **Update to …** and **Remove** are on the
   same row. **Install** (and **Install from file…**) asks whether the plugin should update
   automatically.
+- **Add from GitHub…** (Plugins): takes `owner/name` and installs the newest release of a
+  (private) plugin repository, read with the GitHub token of Settings → General, after a
+  sheet that shows its name, version and network lines. The release carries
+  `<id>-<version>.smplugin` and its `.sha256`, tagged `v<version>`. Such a plugin is updated
+  from its repository only (with the same daily check, **Update automatically** and *Install
+  now*, *Not now*, *Skip this version*); its row names the repository, has **Check for
+  update** and says why the last check failed.
 - **Plugins**, available: the plugins of the list at https://slidemage.org/plugins/, each
   with its summary, what it needs and what it contacts on the network. **Install**
   installs it; **Check for plugins** fetches the list again.
@@ -474,7 +481,7 @@ tabs; AI services add sections to the AI tab.
 
 A plugin runs inside SlideMage with your rights. Plugins from the SlideMage list
 are reviewed, and each download is checked against its SHA-256 from the list before
-anything is installed. A plugin installed with **Install from file…** is not
+anything is installed. A plugin installed with **Install from file…** or **Add from GitHub…** is not
 reviewed by SlideMage, so install only what you trust. Every archive is refused if
 it has paths outside the plugin's folder, symbolic links or compiled files
 (`.pyc`, `.so`, `.dll` and similar).

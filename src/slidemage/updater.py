@@ -65,7 +65,7 @@ from .version import base_version, is_beta, release_key, to_zero_x
 
 REPO = "SlideMage/SlideMage"
 RELEASES_URL = f"https://api.github.com/repos/{REPO}/releases"
-# SlideMage's releases are public. The token is for themes from private repositories (package_sources.py);
+# SlideMage's releases are public. The token is for packages and plugins from private repositories (package_sources.py);
 # _open_own() drops it for SlideMage's own releases once GitHub refuses it.
 # The environment variable wins over the token saved in Settings, which
 # lives in the per-user config folder -- never the project's .slidemage/,
@@ -358,7 +358,7 @@ def _request(url: str, accept: str, *, token: bool = True) -> urllib.request.Req
     return urllib.request.Request(url, headers=headers)
 
 
-# SlideMage's own releases are public: the token is for themes from private repositories (package_sources.py). Once
+# SlideMage's own releases are public: the token is for private repositories (package_sources.py). Once
 # GitHub refuses it here (expired, revoked, not approved), this run asks for SlideMage's releases without it, so a
 # bad token never blocks the app's update. Saving a token in Settings clears the flag.
 _token_refused = False
