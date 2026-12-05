@@ -5,6 +5,7 @@ while it is on, what it is told about the page (PreviewPage), and Esc."""
 from __future__ import annotations
 
 import gc
+import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -188,8 +189,12 @@ def fake_pane(tmp_path, source: Path, *, partner=False, needs_context=(), size=N
 def test_the_page_says_when_it_cannot_be_drawn_on(tmp_path):
     slides = tmp_path / "slides"
     live, frozen = slides / "abc-EN-One-current.tex", slides / "abc-EN-One-v1-0-0.tex"
-    page = preview_tools.page_of(fake_pane(tmp_path, live, size=(320.0, 180.0), count=3, index=1), {})
-    assert page == PreviewPage(live, True, "", (320.0, 180.0), "TEXT", 2)
+    pane = fake_pane(tmp_path, live, size=(320.0, 180.0), count=3, index=1)
+    views = []
+    page = preview_tools.page_of(pane, {}, lambda view: views.append(view) or {"c_text": "#1e1e1e"})
+    assert page == PreviewPage(live, True, "", (320.0, 180.0), "TEXT", 2, {"c_text": "#1e1e1e"}, 3)
+    assert views == ["instructor"]                       # the colors of the view the page was rendered as
+    assert preview_tools.page_of(pane, {}).colors == {}  # a pane whose colors cannot be read: none, no error
     assert preview_tools.page_of(fake_pane(tmp_path, frozen), {}).reason == preview_tools.PINNED
     assert preview_tools.page_of(fake_pane(tmp_path, live, partner=True), {}).reason == preview_tools.PARTNER
     deck_page = preview_tools.page_of(fake_pane(tmp_path, live, needs_context=("contents",)), {})
@@ -198,6 +203,44 @@ def test_the_page_says_when_it_cannot_be_drawn_on(tmp_path):
     assert preview_tools.page_of(fake_pane(tmp_path, live), {}).size_pt == preview_tools.DEFAULT_SIZE_PT
     pdf = tmp_path / "slide.pdf"
     assert preview_tools.page_of(fake_pane(tmp_path, live, pdf=pdf), {pdf: (100.0, 50.0)}).size_pt == (100.0, 50.0)
+
+
+def test_the_page_colors_follow_the_deck_s_theme():
+    """A deck on another theme gets that theme's colors (the highlight of the grayscale template, not SlideMage's
+    blue), as the Source view's Color menu shows them."""
+    from conftest import EXAMPLE_PROJECT
+    from slidemage import theme_colors
+
+    gray = theme_colors.deck_swatches(EXAMPLE_PROJECT, "\\input{SlideMage_template_grayscale}\n", "instructor")
+    assert gray["c_primary_highlight"] == "#555555" and next(iter(gray)) == "c_text"   # roles first
+    default = theme_colors.deck_swatches(EXAMPLE_PROJECT, None, None)
+    assert default["c_primary_highlight"] != gray["c_primary_highlight"]
+
+
+def test_a_plugin_installed_while_slidemage_runs_gets_its_button_at_once(tool, tmp_path, monkeypatch):
+    """app.start_installed_plugin loads a plugin that was not there at start; the preview's tool row and the
+    session's listeners follow (no restart). One that was there at start waits for the restart."""
+    view, _, _ = tool
+    folder = tmp_path / "plugins" / "secondtool"
+    (folder / "secondtool").mkdir(parents=True)
+    (folder / "plugin.toml").write_text(PLUGIN_TOML.replace('"drawtool"', '"secondtool"'), encoding="utf-8")
+    (folder / "secondtool" / "__init__.py").write_text(PLUGIN_CODE.replace('"draw", "Draw on the slide"',
+                                                                           '"mark", "Mark the slide"'),
+                                                       encoding="utf-8")
+    monkeypatch.setenv(loader.PATH_ENV, f"{tmp_path / 'plugins' / 'drawtool'}{os.pathsep}{folder}")
+    monkeypatch.setattr(sys, "modules", {**sys.modules})          # secondtool's module goes with the test
+    told = []
+    stop = session.on_change(lambda: told.append(len(session.active())))
+    try:
+        ctx = view.app.project
+        assert app_module.start_installed_plugin(ctx, "drawtool") is None          # there at start: a restart
+        plugin = app_module.start_installed_plugin(ctx, "secondtool")
+        assert plugin is not None and plugin.state == "loaded" and told == [2]
+        assert list(view.tools.buttons) == [KEY, ("secondtool", "mark")]
+        assert view.tools.buttons[("secondtool", "mark")].toolTip() == "Mark the slide"
+        assert app_module.parts_after_restart(plugin) == []
+    finally:
+        stop()
 
 
 def test_a_tool_key_is_registered_once():

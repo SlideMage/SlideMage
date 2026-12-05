@@ -205,6 +205,13 @@ def _load_one(found: Found, make_host: Callable[[Manifest], Registrar], app_vers
     return plugin
 
 
+def load_one(plugin_id: str, make_host: Callable[[Manifest], Registrar],
+             app_version: str = VERSION_NUMBER) -> LoadedPlugin | None:
+    """Load the discovered plugin `plugin_id` (one installed while SlideMage runs); None when it is not found."""
+    found = next((one for one in discover() if one.id == plugin_id), None)
+    return _load_one(found, make_host, app_version) if found is not None else None
+
+
 def load_all(make_host: Callable[[Manifest], Registrar], app_version: str = VERSION_NUMBER) -> list[LoadedPlugin]:
     """Load every discovered plugin; make_host(manifest) builds the host that plugin's activate() gets."""
     found = discover()

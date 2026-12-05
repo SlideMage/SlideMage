@@ -2153,12 +2153,14 @@
     },
     "PreviewPage": {
       "attributes": [
+        "colors",
         "editable",
         "reason",
         "rendered_text",
         "size_pt",
         "slide",
-        "step"
+        "step",
+        "steps"
       ],
       "methods": {
         "__init__": [
@@ -2191,6 +2193,16 @@
             "name": "step",
             "kind": "POSITIONAL_OR_KEYWORD",
             "required": true
+          },
+          {
+            "name": "colors",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": false
+          },
+          {
+            "name": "steps",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": false
           }
         ]
       }

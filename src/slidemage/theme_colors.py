@@ -205,6 +205,16 @@ def swatches(template: str, root: Path, mode: str = "") -> dict[str, str]:
     return {**roles, **{name: merged[name] for name in palette}}
 
 
+def deck_swatches(project, deck_text: str | None, view: str | None) -> dict[str, str]:
+    """swatches() under the theme and color mode a deck (its text `deck_text`) uses in `view`; with no deck, the
+    project's render template in its base mode. The Source view's Color menu and the preview tools' page colors."""
+    from . import view_themes      # here: view_themes loads deck_settings, which must not load at import time
+
+    if deck_text is None:
+        return swatches(slide_templates.render_template(project), project.root)
+    return swatches(view_themes.template_for(deck_text, view), project.root, view_themes.mode_for(deck_text, view))
+
+
 def role_hint(name: str) -> str:
     """What the role color `name` is for ("" for a palette name)."""
     role = ROLES.get(name[2:]) if name.startswith("c_") else None
