@@ -668,6 +668,14 @@ class PreviewToolContext(Protocol):
         """Leave the tool: its widget is destroyed, as when the user turns the button off or presses Esc."""
         ...
 
+    def render(self) -> None:
+        """Render the slide on show again from the Source view's text, as a pause in typing does, also when the user
+        has turned rendering after each save off: for a tool that has just changed the slide (Host.edit_slide_text)
+        and wants the page to show it. A text with syntax errors is not rendered; renders asked for in quick
+        succession run once. Nothing happens while the slide is hidden or a batch render runs. Since SlideMage
+        1.3."""
+        ...
+
 
 class Host(Protocol):
     """The calls SlideMage offers a plugin. activate(host) gets one object of this type."""
