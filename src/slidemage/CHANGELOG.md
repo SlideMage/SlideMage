@@ -5442,7 +5442,8 @@ Fixed (direct request: the All views entry should read Multiple views…): menus
 command title is "Multiple views of this deck…": it opens the dialog that picks the views, so it says so. The
 manual's Getting slides out slide and docs/SlideMage.md use the new name.
 
-NEW:
+NEW: A newly installed plugin works without a restart, drawing tools see the deck's colors, and "All views" is now "Multiple views…".
 - A plugin you install from Settings → Extensions starts at once when it was not installed before; its button above the preview and its commands are there straight away. Its menu entries and side panel appear after a restart, and updates still need one.
 - Plugins that draw on the preview can use the colors your deck's theme gives, so a highlight drawn in a yellow-themed deck shows yellow, not SlideMage's default blue.
+- The Compile menu's "All views" is now called "Multiple views…", which says what it does.
 - It opens the dialog where you tick the views, the presenter PDF and the transcripts to create, as before.
