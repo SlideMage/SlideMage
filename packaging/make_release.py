@@ -22,7 +22,9 @@ The script then
 1. appends one entry to src/slidemage/CHANGELOG.md: a single fragment gives an entry just like the per-PR entries
    before it (``vX.Y.Z (date, reason): text``); several give ``vX.Y.Z (date, release of N changes): summary``, then
    a paragraph per fragment (``Fixed (reason): text``; breaking first, then new, then fixed, each in the order the
-   fragments were added), then one NEW: paragraph with every bullet, then the BREAKING: paragraphs;
+   fragments were added), then one NEW: paragraph with every bullet (a fragment's summary that is not the
+   release's leads its bullets), then the BREAKING: paragraphs. The NEW: summary is --summary, else the one
+   fragment summary there is; without one the release is refused;
 2. sets VERSION_NUMBER in src/slidemage/version.py;
 3. writes the version over ``since="NEXT"`` in src/slidemage/compat*.py;
 4. deletes the fragments (not changes/README.md);
@@ -125,7 +127,10 @@ def entry_text(number: str, date: str, fragments: list[cf.Fragment], summary: st
         if not summary:
             summaries = [f.summary for f in fragments if f.summary]
             summary = summaries[0] if len(summaries) == 1 else ""
-    news = "\n".join(f"- {bullet}" for f in fragments for bullet in f.news)
+    # a fragment's own summary that is not the release's leads its bullets, so what it says is not lost (v1.2.2-beta.1
+    # dropped "All views is now Multiple views…" and kept only its follow-up bullet)
+    news = "\n".join(f"- {bullet}" for f in fragments
+                     for bullet in ([f.summary] if f.summary and f.summary != summary else []) + f.news)
     paragraphs.append(f"{version.NEW_PREFIX} {summary}\n{news}" if summary else f"{version.NEW_PREFIX}\n{news}")
     paragraphs.extend(p.strip() for f in fragments for p in f.breaking)
     return "\n\n".join(paragraphs)
@@ -242,6 +247,9 @@ def notes(number: str, previous: str, entry: str) -> str:
     problems = release_notes.check(number, previous, parsed.paragraphs)
     if release_notes.missing_news([parsed]):
         problems.append("the entry has no NEW: bullets")
+    if not parsed.summary:
+        # the summary heads the release notes (and the app's history); several fragment summaries do not make one
+        problems.append('the entry has no NEW: summary: give --summary "One sentence for the whole release."')
     if problems:
         raise ReleaseError("\n".join(problems))
     return release_notes.render(number, previous, [parsed])

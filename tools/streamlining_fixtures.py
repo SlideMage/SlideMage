@@ -25,7 +25,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 MANIFEST = REPO / "tests" / "fixtures" / "streamlining" / "manifest.json"
-DECK = "slidemage-manual-copy"
+DECK = "slidemage-workshop"
 DPI = 30
 SLIDES = ["1jh-EN-Title-Slide", "tnb-DE-Title-Slide", "1ym-EN-Framework-Project-App", "1bb-EN-What-You-Need"]
 

@@ -84,7 +84,9 @@ def test_several_fragments_give_one_entry_biggest_kind_first(tmp_path, registry)
     assert entry.startswith("v0.18.0 (2026-11-21, release of 3 changes): Renamed macro, a new button, a faster scan.")
     assert "\n\nNew (issue #9): A new button in ui/dialogs/x.py.\nWrapped line.\n\nSecond technical paragraph." in entry
     assert parsed.summary == "Renamed macro, a new button, a faster scan."
-    assert parsed.news == ["The macro is renamed.", "A new button.", "And a second bullet.", "The scan is faster."]
+    # the fix's own summary is not the release's, so it leads the fix's bullets
+    assert parsed.news == ["The macro is renamed.", "A new button.", "And a second bullet.",
+                           "Background previews start sooner.", "The scan is faster."]
     assert parsed.paragraphs[-1] == "BREAKING: Use \\new instead of \\old."
 
     notes = make_release.notes(number, "v0.17.38", entry)
@@ -109,6 +111,24 @@ def test_without_a_summary_the_counts_stand_in(tmp_path):
     assert entry.startswith("v0.17.39 (2026-11-21, release of 2 changes): This release has 1 new, 1 fixed changes.")
     # the one fragment with a summary gives the release's NEW: summary
     assert make_release.history_entry(entry).summary == "Background previews start sooner."
+    assert make_release.history_entry(entry).news == ["A new button.", "And a second bullet.", "The scan is faster."]
+
+
+def test_several_fragment_summaries_need_a_release_summary(tmp_path):
+    # v1.2.2-beta.1: two fragment summaries, no --summary -> an entry without a NEW: summary, and the fix's summary
+    # lost; now the release is refused, and with --summary each fragment summary leads its bullets
+    feature = FEATURE.replace("NEW:\n", "NEW: A button.\n", 1)
+    root = tree(tmp_path, {"fix.md": FIX, "feature.md": feature})
+    _previous, number, entry, _fragments = prepare(root)
+    assert make_release.history_entry(entry).summary == ""
+    with pytest.raises(make_release.ReleaseError, match="no NEW: summary"):
+        make_release.notes(number, "v0.17.38", entry)
+    _previous, number, entry, _fragments = prepare(root, "A button and faster previews.")
+    parsed = make_release.history_entry(entry)
+    assert parsed.summary == "A button and faster previews."
+    assert parsed.news == ["A button.", "A new button.", "And a second bullet.",
+                           "Background previews start sooner.", "The scan is faster."]
+    make_release.notes(number, "v0.17.38", entry)
 
 
 def test_no_fragments_or_a_bad_fragment_stop_the_release(tmp_path):

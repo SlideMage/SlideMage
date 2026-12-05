@@ -131,10 +131,10 @@ def group_window(monkeypatch, tmp_path, qapp):
     root = tmp_path / "proj"
     shutil.copytree(EXAMPLE, root)
     window = build_window(monkeypatch, ProjectContext.at(root))
-    deck = next(d for d in window.decks if d.name == "slidemage-manual-copy")
+    deck = next(d for d in window.decks if d.name == "slidemage-workshop")
     deck_editor.set_deck_tags(deck.path, deck.text, ["course", "intro"])    # a tag that is no group's
     window.reload_decks()
-    return window, next(d for d in window.decks if d.name == "slidemage-manual-copy")
+    return window, next(d for d in window.decks if d.name == "slidemage-workshop")
 
 
 def _tags(path):
