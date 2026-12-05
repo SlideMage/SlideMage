@@ -285,8 +285,9 @@ def _download(url: str, dest: Path, repo: str, max_bytes: int, timeout: float) -
 
 def _candidate(kind: packages.PackageKind, item: dict, repo: str, key: str | None,
                asset_re: re.Pattern | None = None) -> ThemeRelease | None:
-    """A published release carrying this kind's package (or `asset_re`) and its .sha256."""
-    if not isinstance(item, dict) or item.get("draft") or item.get("prerelease"):
+    """A published release carrying this kind's package (or `asset_re`) and its .sha256; a pre-release only for a kind
+    that takes them (PackageKind.prereleases)."""
+    if not isinstance(item, dict) or item.get("draft") or (item.get("prerelease") and not kind.prereleases):
         return None
     tag = str(item.get("tag_name") or "")
     version = tag.removeprefix("v")

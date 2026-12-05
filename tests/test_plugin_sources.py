@@ -48,14 +48,16 @@ class FakeGitHub:
         self.error: int | None = None
         self.requests: list = []
 
-    def release(self, version: str, data: bytes | None = None, *, sha: str | None = None) -> None:
+    def release(self, version: str, data: bytes | None = None, *, sha: str | None = None, prerelease: bool = False,
+                draft: bool = False) -> None:
         data = archive(version) if data is None else data
         rid = 101 + len(self.releases)
         name = f"secret-{version}.smplugin"
         url, digest_url = f"{API}/releases/assets/{rid}1", f"{API}/releases/assets/{rid}2"
         self.files[url] = data
         self.files[digest_url] = f"{sha or hashlib.sha256(data).hexdigest()}  {name}\n".encode()
-        self.releases.append({"id": rid, "tag_name": f"v{version}", "body": f"Notes of {version}", "assets": [
+        self.releases.append({"id": rid, "tag_name": f"v{version}", "body": f"Notes of {version}",
+                              "prerelease": prerelease, "draft": draft, "assets": [
             {"name": name, "url": url, "size": len(data)}, {"name": name + ".sha256", "url": digest_url, "size": 90}]})
 
     def __call__(self, request, timeout=None):
@@ -107,6 +109,17 @@ def test_install_takes_the_newest_release_that_passes_the_checks_with_the_token(
     source = sources.read_source("secret")
     assert (source.repository, source.version, source.release_id) == (GH, "1.0.0", 101)
     assert all(r.get_header("Authorization") == "Bearer github_pat_test" for r in github.requests)
+
+
+def test_a_pre_release_is_offered_like_any_other_but_not_a_draft(github):
+    """Plugin authors publish betas as GitHub pre-releases (user, 2026-12-05: always include them). Themes still skip
+    them (tests/test_theme_sources.py)."""
+    github.release("0.1.1", prerelease=True)
+    github.release("0.2.0", prerelease=True)
+    github.release("0.3.0", draft=True)
+    manifest = install_newest()
+    assert manifest.version == "0.2.0"
+    assert [r.tag for r in sources.list_releases(GH)] == ["v0.2.0", "v0.1.1"]
 
 
 def test_a_repository_without_access_says_what_the_token_needs(github):

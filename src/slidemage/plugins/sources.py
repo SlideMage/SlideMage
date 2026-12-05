@@ -39,7 +39,7 @@ def _parse(text: str) -> Manifest:
 KIND = PackageKind(
     name="plugin", folder=plugins_dir, manifest_name=MANIFEST_NAME, suffix=".smplugin", error=installer.InstallError,
     parse_manifest=_parse, check_names=lambda _names, _manifest: None, check_manifest=installer.check_compatible,
-    key_re=ID_RE, tex_file=lambda _key: "", contents_name="plugin")
+    key_re=ID_RE, tex_file=lambda _key: "", contents_name="plugin", prereleases=True)
 
 list_releases = partial(package_sources.list_releases, KIND)
 fetch = partial(package_sources.fetch, KIND)
