@@ -240,11 +240,14 @@ def test_file_install_requires_a_valid_archive_checksum_and_confirmation(app, tm
     answer(monkeypatch, True)
     tab.file_button.click()
     idle(tab)
-    assert installed.is_file() and tab.banner.isVisibleTo(tab)
+    # A plugin that was not there at start starts at once (app.start_installed_plugin): no restart banner.
+    assert installed.is_file() and not tab.banner.isVisibleTo(tab) and not installer.pending_restart()
+    assert "hello fixture 0.1.0 is installed and ready." in tab.status.text()
+    assert [p.id for p in session.active()] == ["hello"]
     row = tab.rows["hello"]
-    assert "starts after a restart" in row.state_chip.text()
+    assert "starts after a restart" not in row.state_chip.text()
     assert row.remove_button.parentWidget() is row.title_label.parentWidget()
-    assert row.state_chip.parentWidget() is not row.title_label.parentWidget()
+    assert row.state_chip.parentWidget() is row.title_label.parentWidget()    # a short state stays beside the name
     assert "Needs: Ollama" in all_text(row) and "Contacts: api.example.org" in all_text(row)
 
 # -- peek and download (installer)
@@ -349,7 +352,8 @@ def test_catalogue_install_checks_download_and_hash_and_asks_about_updates(app, 
     idle(tab)
     assert calls == [("https://example.org/hello-0.1.0.smplugin", archive.stat().st_size)]
     assert installed.is_file() and "hello" in tab.rows and "hello" not in tab.available
-    assert installer.pending_restart() and tab.check_button.isEnabled()
+    assert not installer.pending_restart() and tab.check_button.isEnabled()      # new: started at once
+    assert "is installed and ready" in tab.status.text()
     assert auto_answers.what == ["the plugin hello fixture"] and updates.auto_choice("hello") is True
 
     installer._changed.clear()

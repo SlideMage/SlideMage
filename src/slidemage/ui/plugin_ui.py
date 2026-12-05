@@ -238,9 +238,17 @@ def _command(plugin, entry) -> Command:
     return Command(entry.id, entry.title, plugin.manifest.name, run, icon="extension", enabled=enabled)
 
 
+_COMMANDS_OF: "weakref.WeakKeyDictionary[CommandRegistry, set[str]]" = weakref.WeakKeyDictionary()
+
+
 def add_commands(registry: CommandRegistry) -> None:
-    """Every loaded plugin's commands, in the palette under the plugin's name."""
+    """Every loaded plugin's commands, in the palette under the plugin's name. Called again when a plugin is loaded
+    while SlideMage runs (session.on_change): a plugin whose commands `registry` has already got is skipped."""
+    done = _COMMANDS_OF.setdefault(registry, set())
     for plugin in session.active():
+        if plugin.id in done:
+            continue
+        done.add(plugin.id)
         for entry in plugin.contributions.commands:
             try:
                 registry.add(_command(plugin, entry))

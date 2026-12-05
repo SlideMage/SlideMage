@@ -35,6 +35,11 @@ returns lies over the whole page area, on top of the slide, and gets the mouse a
 ignores still steps through the reveals. Esc, the button again or `context.close()` turn the tool off and destroy the
 widget; one tool is on at a time, and it stays on when the user picks another slide.
 
+After your tool changed the slide (`host.edit_slide_text`), `context.render()` (SlideMage 1.3 and later) renders the
+slide on show again from the Source view's text, as a pause in typing does, also when the user turned rendering after
+each save off. Renders asked for in quick succession run once; a text with syntax errors is not rendered. Check for it
+with `getattr(context, "render", None)` if your plugin also runs on SlideMage 1.2.
+
 `context.page()` is a `plugin_api.PreviewPage`, or None while no rendered page is on show:
 
 - `slide`: the file the page was typeset from; `editable` and `reason` say whether you may change it (not for a
@@ -45,7 +50,17 @@ widget; one tool is on at a time, and it stays on when the user picks another sl
   top left. While a tool is on, the Preview measures each render's page; until then `size_pt` is SlideMage's page,
   160 x 90 mm.
 - `rendered_text`: the source text the page was rendered from, so you can tell what the picture already shows.
-- `step`: the reveal step on show, from 1, or None for a one-page render.
+- `step`: the reveal step on show, from 1, or None for a one-page render; `steps` (SlideMage 1.2.2): how many steps the
+  render has, or None when that is not known.
+- `colors` (SlideMage 1.2.2): `{name: "#rrggbb"}` of the LaTeX colors the page is typeset with, in the Source view's
+  Color menu order (role colors such as `c_text` first, then the palette such as `c_primary_highlight`), as the deck's
+  theme and color mode in the view on show give them. Paint `c_primary_highlight` in this color, not in SlideMage's
+  default, so what you draw looks like what LaTeX will make of it. Read it with `getattr(page, "colors", {})` if your
+  plugin still runs on 1.2.
+
+A plugin installed while SlideMage runs (one that was not there at start) is loaded at once since SlideMage 1.2.2: its
+preview tool's button, its commands, settings and deck settings are there without a restart; its menu entries and
+side panel boxes appear after the next start. An update still waits for the restart.
 
 `context.on_page_changed(callback)` calls `callback(page)` when any of that changes or the page moves (another slide,
 a render arrived, a resize) and returns a function that stops it. To change the slide, use `host.edit_slide_text`.

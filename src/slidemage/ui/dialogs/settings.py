@@ -48,7 +48,8 @@ from ...latex_edit import DEFAULT_TAB_WIDTH_CHARS, TAB_WIDTH_SETTING_KEY
 from ...latex_help import HOVER_HELP_SETTING_KEY
 from .. import background, layout_settings
 from ..ai_models import add_route_badge
-from ..kit.widgets import BusyIndicator, Button, Field, ModalSheet, Page, SegmentedControl, action_row, caption, columns, row
+from ..kit.widgets import (BusyIndicator, Button, Field, ModalSheet, Page, SegmentedControl, action_row, caption, columns,
+                           ignore_unfocused_wheel, row)
 from ..workspace import debug_log_ui
 from ..workspace.centre import RESUME_TABS_SETTING
 from ..workspace.source_file import autosave_on
@@ -508,6 +509,7 @@ class SettingsSheet(ModalSheet):
             self._scroll_key = PLUGIN_LIST
             self._scroll_now()
         self.reload_models()
+        ignore_unfocused_wheel(self)   # scrolling the pages must not change a dropdown under the pointer
 
     def set_current_tab(self, index: int) -> None:
         """`index` counts the tabs as if the AI tab were there (GENERAL, AI, ...); without it the later ones move up."""

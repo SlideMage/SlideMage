@@ -85,7 +85,7 @@ _ALL_VIEWS_KEY = "all_views_selection"
 
 
 def compile_all_views(window) -> None:
-    """Compile -> "All views of this deck": a small dialog with every PDF and transcript of the deck ticked (or the
+    """Compile -> "Multiple views of this deck…": a small dialog with every PDF and transcript of the deck ticked (or the
     ones ticked last time for this deck, kept in the project's app settings); the ticked PDFs go to one compile
     run, then the ticked transcripts are written."""
     from PySide6.QtWidgets import QCheckBox, QDialog, QDialogButtonBox, QLabel, QVBoxLayout

@@ -637,6 +637,13 @@ class PreviewPage:
     from the store whose record does not prove it)."""
     step: int | None
     """The reveal step on show, from 1; None when the render has one page."""
+    colors: dict[str, str] = _field(default_factory=dict, hash=False)
+    """The LaTeX colors the page is typeset with, {name: "#rrggbb"} in the order of the Source view's Color menu: the
+    role colors (c_text, c_canvas, ...) first, then the palette (c_primary_highlight, c_secondary_blue, ...), as the
+    deck's theme and color mode in the view on show give them (no deck: the project's template). Since SlideMage
+    1.2.2."""
+    steps: int | None = None
+    """How many reveal steps the render on show has (its pages); None when that is not known. Since SlideMage 1.2.2."""
 
 
 class PreviewToolContext(Protocol):
@@ -659,6 +666,14 @@ class PreviewToolContext(Protocol):
 
     def close(self) -> None:
         """Leave the tool: its widget is destroyed, as when the user turns the button off or presses Esc."""
+        ...
+
+    def render(self) -> None:
+        """Render the slide on show again from the Source view's text, as a pause in typing does, also when the user
+        has turned rendering after each save off: for a tool that has just changed the slide (Host.edit_slide_text)
+        and wants the page to show it. A text with syntax errors is not rendered; renders asked for in quick
+        succession run once. Nothing happens while the slide is hidden or a batch render runs. Since SlideMage
+        1.3."""
         ...
 
 

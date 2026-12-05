@@ -67,7 +67,8 @@ TOAST = "kitToast"
 TOAST_ACTION = "kitToastAction"
 SHEET = "kitSheet"
 SHEET_TITLE = "kitSheetTitle"
-SHEET_SECTION = "kitSheetSection"   # a section's heading in a sheet tab
+SHEET_SECTION = "kitSheetSection"   # a section's heading in a sheet tab; [major="true"]: of a tab of big sections
+SECTION_RULE = "kitSectionRule"     # a hairline between the big sections of a sheet tab
 MODE_BADGE = "kitModeBadge"
 MODE_BADGE_TEXT = "kitModeBadgeText"
 SHEET_TABS = "kitSheetTabs"
@@ -1010,6 +1011,8 @@ def build_kit_qss(t: Tokens, icons: Mapping[str, str]) -> str:
         }}
         {text(f"QLabel#{SHEET_TITLE}", TYPE.title, t.text, 500)}
         {text(f"QLabel#{SHEET_SECTION}", TYPE.heading, t.text, 500)}
+        {text(f'QLabel#{SHEET_SECTION}[major="true"]', TYPE.title, t.text, 600)}
+        QFrame#{SECTION_RULE} {{ background-color: {t.line}; border: none; }}
         /* The read-only route badge under a dialog's title: a grey pill, amber on Cloud. */
         QFrame#{MODE_BADGE} {{ background-color: {t.bg}; border-radius: {RADIUS_PILL}px; }}
         QFrame#{MODE_BADGE}[cloud="true"] {{ background-color: {t.cloud_bg}; }}

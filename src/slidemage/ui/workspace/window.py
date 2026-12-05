@@ -172,6 +172,10 @@ class WorkspaceWindow(QMainWindow):
         self.commands = build_registry()
         plugin_ui.HOST_UI.attach(self)
         plugin_ui.add_commands(self.commands)
+        # A plugin installed while SlideMage runs (settings_plugins: app.start_installed_plugin) adds its commands.
+        from ...plugins import session as plugin_session
+        stop = plugin_session.on_change(lambda: plugin_ui.add_commands(self.commands))
+        self.destroyed.connect(lambda *_: stop())
         self.left_column_hidden = layout_settings.get("left_column_hidden", False) is True
         self.right_column_hidden = layout_settings.get("right_column_hidden", False) is True
         self.build_options = BuildOptionsDialog(self, self.state)

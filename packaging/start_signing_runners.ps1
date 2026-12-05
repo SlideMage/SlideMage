@@ -4,6 +4,9 @@
 # Starts every GitHub Actions runner of this computer for a signed release (docs/CODE_SIGNING.md): each folder
 # C:\actions-runner, C:\actions-runner-2, ... that holds a configured runner gets its run.cmd started in a window of
 # its own. Two runners let the Windows build and the Windows Presenter jobs run at the same time.
+# On a CPU with performance and efficiency cores the runners, and every build step they start, are limited to the
+# performance cores (user, 2026-12-05: the Windows app build is the slowest job and was running on efficiency cores;
+# each job needs about one core, so the two never compete). Their priority stays normal.
 #
 # Then it waits and closes them again (user, 2026-11-28): once a Release run that started after the runners has
 # finished and no runner is busy, it stops the runners, which closes their windows. Without any Release run within
@@ -33,6 +36,45 @@ function Stop-Runners {
     Write-Host "closed $(@($listeners).Count) runner(s)"
 }
 
+function Get-PerformanceCoreMask {
+    # The affinity mask (hex) of the logical processors with the highest efficiency class, i.e. the performance cores
+    # of a hybrid CPU (processor group 0); $null when every core is of one class, so the runners keep all of them.
+    Add-Type -ErrorAction SilentlyContinue -TypeDefinition @'
+using System; using System.Runtime.InteropServices; using System.Collections.Generic;
+public static class SlideMageCores {
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool GetLogicalProcessorInformationEx(int relation, IntPtr buffer, ref uint length);
+    // (efficiency class, group-0 affinity mask) of each physical core (RelationProcessorCore = 0).
+    public static List<KeyValuePair<int, long>> Cores() {
+        var cores = new List<KeyValuePair<int, long>>();
+        uint length = 0;
+        GetLogicalProcessorInformationEx(0, IntPtr.Zero, ref length);
+        IntPtr buffer = Marshal.AllocHGlobal((int)length);
+        try {
+            if (!GetLogicalProcessorInformationEx(0, buffer, ref length)) return cores;
+            for (long offset = 0; offset < length;) {
+                IntPtr entry = new IntPtr(buffer.ToInt64() + offset);
+                int size = Marshal.ReadInt32(entry, 4);
+                int efficiencyClass = Marshal.ReadByte(entry, 9);
+                long mask = Marshal.ReadInt64(entry, 32);           // PROCESSOR_RELATIONSHIP.GroupMask[0].Mask
+                short group = Marshal.ReadInt16(entry, 40);
+                if (group == 0) cores.Add(new KeyValuePair<int, long>(efficiencyClass, mask));
+                offset += size;
+            }
+        } finally { Marshal.FreeHGlobal(buffer); }
+        return cores;
+    }
+}
+'@
+    $cores = [SlideMageCores]::Cores()
+    if (-not $cores.Count) { return $null }
+    $best = ($cores | Measure-Object -Property Key -Maximum).Maximum
+    if (-not ($cores | Where-Object { $_.Key -ne $best })) { return $null }
+    $mask = [long]0
+    foreach ($core in $cores | Where-Object { $_.Key -eq $best }) { $mask = $mask -bor $core.Value }
+    return $mask.ToString('X')
+}
+
 if ($StopOnly) { Stop-Runners; return }
 
 $folders = Get-ChildItem C:\ -Directory -Filter 'actions-runner*' |
@@ -52,11 +94,33 @@ if (-not $certificate) {
 $ownModulePath = $env:PSModulePath
 $env:PSModulePath = @([Environment]::GetEnvironmentVariable('PSModulePath', 'User'),
                       [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')) -ne $null -join ';'
+$affinity = Get-PerformanceCoreMask
 $started = (Get-Date).ToUniversalTime()
+# The Release runs that count are those newer than the newest one now, by run id: not by time, because this
+# computer's clock and GitHub's can differ (2026-12-05: Key18Pro's ran 129 s fast, the run of v1.2.2-beta.1 looked
+# older than the runners and the runners never closed). Without gh, $baseline stays $null and the wait below ends.
+$baseline = $null
+if (Get-Command gh -ErrorAction SilentlyContinue) {
+    try {
+        $newest = gh run list -R $Repository --workflow release.yml --limit 1 --json databaseId | ConvertFrom-Json
+        $baseline = if ($newest) { [long]$newest[0].databaseId } else { [long]0 }
+    } catch {
+        Write-Warning "Could not read the newest Release run; runs from the last 10 minutes count instead: $_"
+    }
+}
 try {
     foreach ($folder in $folders) {
-        Start-Process -FilePath (Join-Path $folder.FullName 'run.cmd') -WorkingDirectory $folder.FullName
-        Write-Host "started $($folder.Name)"
+        $runCmd = Join-Path $folder.FullName 'run.cmd'
+        if ($affinity) {
+            # cmd's start /affinity sets the mask before run.cmd runs; the listener and the job steps inherit it.
+            # The full path keeps 'actions-runner' in the window's command line, which Stop-Runners looks for.
+            Start-Process -FilePath cmd.exe -WorkingDirectory $folder.FullName -WindowStyle Hidden `
+                -ArgumentList '/c', 'start', '""', '/affinity', $affinity, '/d', "`"$($folder.FullName)`"", "`"$runCmd`""
+            Write-Host "started $($folder.Name) on the performance cores (affinity 0x$affinity)"
+        } else {
+            Start-Process -FilePath $runCmd -WorkingDirectory $folder.FullName
+            Write-Host "started $($folder.Name)"
+        }
     }
 } finally {
     $env:PSModulePath = $ownModulePath
@@ -88,7 +152,9 @@ while ($true) {
         }
         continue
     }
-    $ours = @($runs | Where-Object { ([datetime]$_.createdAt).ToUniversalTime() -ge $started.AddMinutes(-1) })
+    $ours = @($runs | Where-Object {
+        if ($null -ne $baseline) { [long]$_.databaseId -gt $baseline }
+        else { ([datetime]$_.createdAt).ToUniversalTime() -ge $started.AddMinutes(-10) } })
     if ($ours) { $seen = $true }
     $open = @($ours | Where-Object { $_.status -ne 'completed' })
     if ($seen -and -not $open -and [int]$busy -eq 0) {
