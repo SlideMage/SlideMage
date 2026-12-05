@@ -258,6 +258,17 @@ def page_sizes(path) -> list[tuple[float, float]]:
     return [(float(width), float(height)) for width, height in sizes]
 
 
+def page_words(path) -> list[tuple[tuple[float, float], tuple[tuple[float, float, float, float, str], ...]]]:
+    """Every page's ((width, height), words) of the PDF at `path`: its size in PDF points and its words as
+    (x0, y0, x1, y1, text) from the top-left, in the order they were typeset (page_words.match). Read in the raster
+    child. RuntimeError when it cannot. Blocks: call it from a worker."""
+    with _pool.lease() as client:
+        found = client.ask(dict(op="page_words", path=str(path)), "Cannot read the PDF")
+    return [((float(width), float(height)), tuple((float(a), float(b), float(c), float(d), str(text))
+                                                  for a, b, c, d, text in words))
+            for (width, height), words in zip(found["sizes"], found["words"])]
+
+
 def _ask(request, failure, expected_images=None, timeout=None):
     with _pool.lease() as client:
         return client.ask(request, failure, expected_images, timeout)

@@ -18,7 +18,7 @@ from shiboken6 import isValid
 
 from conftest import pause, qapp as qapp
 from slidemage import background_renders, preview_target
-from slidemage.plugin_api import PreviewPage
+from slidemage.plugin_api import PageWord, PreviewPage
 from slidemage.plugins import loader, session
 from slidemage.plugins.manifest import read_manifest
 from slidemage.plugins.registry import Registrar
@@ -151,6 +151,10 @@ def test_the_tool_lies_over_the_page_and_is_told_about_it(tool, tmp_path, monkey
     assert page == context.page()
     assert (page.slide, page.editable, page.reason, page.size_pt, page.step) == (path, True, "", (320.0, 180.0), None)
     assert page.rendered_text.endswith("BODY")
+    # The page's words came with its size; "hello" is not in the slide's text, so it has no place there.
+    assert [(w.text, w.source) for w in page.words] == [("hello", None)]
+    x0, y0, x1, y1 = page.words[0].box
+    assert context.word_at((x0 + x1) / 2, (y0 + y1) / 2) == page.words[0] and context.word_at(1, 1) is None
 
     told = len(state["pages"])
     view.resize(view.size() + QSize(120, 0))
@@ -215,7 +219,11 @@ def test_the_page_says_when_it_cannot_be_drawn_on(tmp_path):
     # Not measured: SlideMage's page size; a stored PDF measured since: its size.
     assert preview_tools.page_of(fake_pane(tmp_path, live), {}).size_pt == preview_tools.DEFAULT_SIZE_PT
     pdf = tmp_path / "slide.pdf"
-    assert preview_tools.page_of(fake_pane(tmp_path, live, pdf=pdf), {pdf: (100.0, 50.0)}).size_pt == (100.0, 50.0)
+    measured = {pdf: [((100.0, 50.0), ((1.0, 2.0, 3.0, 4.0, "TEXT"),))]}
+    page = preview_tools.page_of(fake_pane(tmp_path, live, pdf=pdf), measured)
+    assert page.size_pt == (100.0, 50.0)
+    assert page.words == (PageWord("TEXT", (1.0, 2.0, 3.0, 4.0), (0, 4)),)    # matched with the text, "TEXT"
+    assert preview_tools.page_of(fake_pane(tmp_path, live), {}).words is None    # not read yet
 
 
 def test_the_page_colors_follow_the_deck_s_theme():

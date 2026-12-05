@@ -49,6 +49,7 @@
     "Outcome",
     "PROOFREAD",
     "PROOFREAD_SELECTION",
+    "PageWord",
     "Path",
     "PreviewPage",
     "PreviewToolContext",
@@ -2151,6 +2152,32 @@
         ]
       }
     },
+    "PageWord": {
+      "attributes": [
+        "box",
+        "source",
+        "text"
+      ],
+      "methods": {
+        "__init__": [
+          {
+            "name": "text",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          },
+          {
+            "name": "box",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          },
+          {
+            "name": "source",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          }
+        ]
+      }
+    },
     "PreviewPage": {
       "attributes": [
         "colors",
@@ -2160,7 +2187,8 @@
         "size_pt",
         "slide",
         "step",
-        "steps"
+        "steps",
+        "words"
       ],
       "methods": {
         "__init__": [
@@ -2201,6 +2229,11 @@
           },
           {
             "name": "steps",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": false
+          },
+          {
+            "name": "words",
             "kind": "POSITIONAL_OR_KEYWORD",
             "required": false
           }
@@ -2246,6 +2279,23 @@
         "render": [
           {
             "name": "self",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          }
+        ],
+        "word_at": [
+          {
+            "name": "self",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          },
+          {
+            "name": "x_pt",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          },
+          {
+            "name": "y_pt",
             "kind": "POSITIONAL_OR_KEYWORD",
             "required": true
           }

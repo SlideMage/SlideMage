@@ -185,6 +185,7 @@ class _PageResult:
     pages: tuple[bytes, ...] = ()
     decoded: tuple[int, str, QImage | QPixmap | None] | None = None
     size: tuple[float, float] | None = None      # the last page's (width, height) in PDF points, when measured
+    words: tuple | None = None                   # and its words (page_words.RawWord), when measured
 
     @property
     def key(self) -> tuple:
@@ -237,6 +238,9 @@ class ShownPage:
     size: tuple[float, float] | None = None
     """The page's (width, height) in PDF points (1/72 in), when the pane measured it: its own render of the slide,
     made while PreviewPane.set_measure_pages(True), keeps no PDF in the store. None otherwise: read it from pdf."""
+    words: tuple | None = None
+    """The page's words as page_words.RawWord, in typesetting order, measured with size; None otherwise: read them
+    from pdf (preview_raster_client.page_words)."""
 
 
 @dataclass
@@ -264,6 +268,7 @@ class _Job:
     remote: bool = False
     steps_ok: bool = True           # a whole-slide render: count its reveal steps
     size: tuple[float, float] | None = None     # the last page's size in PDF points (set_measure_pages)
+    words: tuple | None = None                  # and its words (page_words.RawWord)
     cancel: threading.Event = field(default_factory=threading.Event, repr=False, compare=False)
 
 
@@ -1079,8 +1084,10 @@ class PreviewPane(Surface):
         pdf = (Path(record['dir']) / 'slide.pdf' if record is not None and 'dir' in record
                and 'slide.pdf' in record.get('files', ()) else None)
         text = result.request.revision.text.replace("\r\n", "\n") if known else None
-        size = result.size if result.size is not None and index == count - 1 else None
-        return ShownPage(target.source_path, view, language, index, count, text, pdf, size)
+        last = index == count - 1
+        size = result.size if result.size is not None and last else None
+        words = result.words if result.words is not None and last else None
+        return ShownPage(target.source_path, view, language, index, count, text, pdf, size, words)
 
     @staticmethod
     def _origin(result: _PageResult) -> tuple[str, str, bool]:
@@ -1748,9 +1755,9 @@ class PreviewPane(Surface):
                     displays, _ = slide_snapshot.prepare_preview_images(job.pdf, False, (slide_snapshot.FULL_SIZE[0],))
                     job.png = displays[0]
                 if job.request is not None:
-                    job.size = job.request.page_size
+                    job.size, job.words = job.request.page_size, job.request.page_words
                 elif self._measure_pages and job.pdf is not None and not job.external:
-                    job.size = preview_requests._last_page_size(job.pdf)
+                    job.size, job.words = preview_requests._last_page_layout(job.pdf)
             except Exception as exc:  # noqa: BLE001 -- shown as the error; the render must always end
                 job.error = str(exc) or type(exc).__name__
         job.metrics = dict(job.request.metrics or {}) if job.request is not None else metrics.to_dict()
@@ -1826,7 +1833,8 @@ class PreviewPane(Surface):
                 shutil.copyfile(job.pdf, pdf)
                 slide_preview.open_pdf(pdf)
             elif job.spec is not None:
-                result = self._rendered_page(job.spec, job.generation, job.png, job.record, job.image, job.size)
+                result = self._rendered_page(job.spec, job.generation, job.png, job.record, job.image, job.size,
+                                             job.words)
                 if result is not None:
                     full = job.steps_ok and (job.note or job.spec.target.needs_context or not job.spec.complete)
                     text = job.spec.revision.text if job.revision_text is None else job.revision_text
@@ -2102,7 +2110,7 @@ class PreviewPane(Surface):
         job.remote = False
 
     @staticmethod
-    def _rendered_page(spec, ticket, png, record=None, image=None, size=None) -> _PageResult | None:
+    def _rendered_page(spec, ticket, png, record=None, image=None, size=None, words=None) -> _PageResult | None:
         if isinstance(png, Path):
             png = png.read_bytes()
         pixmap = QPixmap.fromImage(image) if image is not None else QPixmap()
@@ -2110,7 +2118,7 @@ class PreviewPane(Surface):
             return None
         digest = hashlib.sha256(png).hexdigest() if png is not None else str(pixmap.cacheKey())
         return _PageResult(ticket, spec, 'current' if record is not None else 'rendered', record,
-                           decoded=(0, digest, pixmap), size=size)
+                           decoded=(0, digest, pixmap), size=size, words=words)
 
     def publish_batch_result(self, result, generation) -> str:
         """Publish a batch result with its captured pane ticket."""
