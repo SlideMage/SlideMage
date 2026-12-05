@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The manual fits every template the framework ships (step 17c): each deck version of slidemage-manual.tex, compiled
 under each latex/SlideMage_template_*.tex, has no tools/check_layout.py finding (slides with a `layout-check: skip`
-comment are exempt as ever). The sibling deck slidemage-manual-copy.tex is held to it under the SlideMage template.
+comment are exempt as ever). The sibling deck slidemage-workshop.tex is held to it under the SlideMage template.
 A slide that fits only one template shows up here at once. Compiles the manual, so opt-in: SLIDEMAGE_TEX_TESTS=1 and
 latexmk; takes a few minutes per template."""
 import json
@@ -31,7 +31,7 @@ def test_the_framework_ships_the_templates_this_check_covers():
 def test_the_manual_has_no_layout_finding_under_the_template(template, tmp_path):
     decks = [{"deck": "decks/slidemage-manual.tex", "template": template}]
     if template in COPY_DECK_TEMPLATES:
-        decks.append({"deck": "decks/slidemage-manual-copy.tex", "template": template})
+        decks.append({"deck": "decks/slidemage-workshop.tex", "template": template})
     config = tmp_path / "config.json"
     config.write_text(json.dumps({"project": str(ROOT / "example"), "framework": str(ROOT / "latex"), "copy": True,
                                   "copy_exclude": [".build", ".previews", ".scripts", ".slidemage", "pdf"],

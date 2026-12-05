@@ -1,15 +1,9 @@
 % !TeX program = lualatex
-% The SlideMage manual: explains how SlideMage works (Part A, chapters 1-5)
-% and shows every feature working (Part B, chapters 6-9), in the generic
-% SlideMage template. Most slides demonstrate what they explain: the title
-% slide is a \titleframe, every chapter divider a sectionframe carrying the
-% chapter's agenda (\SMChapterAgenda), the reveal-step slides reveal, and
-% the \slidestep demo appears twice. Compile it as instructor, during-course
-% and after-course to see the deck-version system on the manual itself.
-% Navigation for readers: \SMNavigationBar (footer links), \SMDeckAgenda on
-% the contents slide, chapter agendas on the dividers, and \deckappendixtoc,
-% so SlideMage always adds the appendix with the slide previews.
-% Code panels: \SMCodeFile{snippets/<slide id>-<n>.tex}.
+% The SlideMage workshop deck: a course built from the manual's slides, in English
+% and German, tagged `course`. It shares most slides with slidemage-manual.tex
+% and adds the German slides (tnb-DE, mkd-DE, hd5-DE, des-DE) and the
+% "Installing LaTeX" slides for Linux and macOS. Compile it as instructor,
+% during-course and after-course to see the deck-version system at work.
 \documentclass[aspectratio=169]{beamer}
 
 % Compile from the project root or from decks/ (see README.md, "Directory layout").
@@ -30,7 +24,7 @@
 % \SMBibliographyStyle before the call.
 \SMUseBibliography
 
-\newcommand{\FooterText}{SlideMage Manual}
+\newcommand{\FooterText}{SlideMage workshop (EN/DE)}
 
 \ifdefined\deckversionoverride
 	\deckversion[\deckversionoverride]
