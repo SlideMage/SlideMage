@@ -28,9 +28,11 @@ try:                    # Qt 6.8 and later; older Qt has no live announcements
 except ImportError:
     QAccessibleAnnouncementEvent = None
 from PySide6.QtWidgets import (
+    QAbstractSpinBox,
     QApplication,
     QButtonGroup,
     QColorDialog,
+    QComboBox,
     QDialog,
     QFrame,
     QGraphicsDropShadowEffect,
@@ -360,6 +362,55 @@ class DropdownButton(ClickFrame):
         if event.type() in (QEvent.Type.Enter, QEvent.Type.Leave):
             _repolish(self)
         return super().event(event)
+
+
+class _UnfocusedWheelGuard(QObject):
+    """Passes wheel turns over a dropdown or number field without focus on to the page around it."""
+
+    def __init__(self, window: QWidget) -> None:
+        super().__init__(window)
+        self._window = window
+
+    def eventFilter(self, obj: QObject, event: QEvent) -> bool:  # noqa: N802 (Qt API)
+        kind = event.type()
+        if kind not in (QEvent.Type.Wheel, QEvent.Type.Polish) or not isinstance(obj, (QComboBox, QAbstractSpinBox)):
+            return False
+        if obj.window() is not self._window:
+            return False
+        if kind == QEvent.Type.Polish:
+            _no_wheel_focus(obj)    # a field built later: Qt gives focus on a wheel turn before any filter runs
+            return False
+        if obj.hasFocus():
+            return False
+        event.ignore()      # not accepted: Qt passes it to the parents, so the scroll area scrolls
+        return True
+
+
+def _no_wheel_focus(widget: QWidget) -> None:
+    if widget.focusPolicy() == Qt.FocusPolicy.WheelFocus:
+        widget.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+
+
+def ignore_unfocused_wheel(window: QWidget) -> None:
+    """In `window`, the mouse wheel changes a dropdown or number field only after a click into it.
+
+    Without this, scrolling a long page changes whichever field passes under the pointer. A click gives
+    the field focus (focus by wheel is turned off), and from then on the wheel works on it as usual."""
+    app = QApplication.instance()
+    if app is None:
+        return
+    for widget in window.findChildren(QWidget):
+        if isinstance(widget, (QComboBox, QAbstractSpinBox)):
+            _no_wheel_focus(widget)
+    app.installEventFilter(_UnfocusedWheelGuard(window))   # app-wide, so fields added later are covered too
+
+
+def section_rule() -> QFrame:
+    """A full-width hairline in the line colour, between the big sections of a sheet tab."""
+    rule = QFrame()
+    rule.setObjectName(q.SECTION_RULE)
+    rule.setFixedHeight(1)
+    return rule
 
 
 def caption(text: str = "", tone: str = "") -> QLabel:
