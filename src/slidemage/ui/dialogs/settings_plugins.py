@@ -59,7 +59,8 @@ from .. import background, tex_needs_ui
 from ..kit import kit_qss as q
 from ..kit.flow import title_line
 from ..kit.tokens import SPACE
-from ..kit.widgets import BusyIndicator, Button, Card, Chip, ModalSheet, Page, Surface, breakable, caption, clear_layout, row
+from ..kit.widgets import (BusyIndicator, Button, Card, Chip, ModalSheet, Page, Surface, breakable, caption,
+                           clear_layout, row, section_rule)
 
 log = logging.getLogger(__name__)
 
@@ -69,7 +70,7 @@ STATE_TONES = {"loaded": "ok", "disabled": "muted", "failed": "error", "incompat
 PLUGIN_FILES = "SlideMage plugins (*.smplugin)"
 THEME_FILES = "SlideMage themes (*.smtheme)"
 CITATION_FILES = "SlideMage citation formats (*.smcite)"
-SECTION_GAP = SPACE.lg    # px above a section's heading, on top of the page's own spacing
+SECTION_GAP = SPACE.s_2xl  # px above and below the rule between two sections, on top of the page's own spacing
 LIST_GAP = SPACE.xs        # px between the rows of a list
 LONG_STATE = 28     # characters: a longer state chip gets a line of its own, so the title line keeps its buttons
 
@@ -799,13 +800,13 @@ class PluginsTab(Page):
         self._themes_box = QVBoxLayout()
         self._themes_box.setSpacing(LIST_GAP)
         layout.addLayout(self._themes_box)
-        self.personal_heading = caption("In this project's folder")
+        self.personal_heading = self._subheading("In this project's folder")
         layout.addWidget(self.personal_heading)
         self._personal_box = QVBoxLayout()
         self._personal_box.setSpacing(LIST_GAP)
         layout.addLayout(self._personal_box)
 
-        layout.addSpacing(SECTION_GAP)
+        self._section_break(layout)
         self.citation_file_button = Button("Add from file…", compact=True)
         self.citation_file_button.clicked.connect(self.add_citation_file_from_dialog)
         self.citation_github_button = Button("Add from GitHub…", compact=True)
@@ -815,7 +816,7 @@ class PluginsTab(Page):
         self._citations_box = QVBoxLayout()
         self._citations_box.setSpacing(LIST_GAP)
         layout.addLayout(self._citations_box)
-        self.citation_available_heading = caption("Available")
+        self.citation_available_heading = self._subheading("Available")
         layout.addWidget(self.citation_available_heading)
         self._citations_available_box = QVBoxLayout()
         self._citations_available_box.setSpacing(LIST_GAP)
@@ -824,7 +825,7 @@ class PluginsTab(Page):
         layout.addWidget(self.citation_available_note)
         self.available_citations: dict[str, AvailableCitationRow] = {}
 
-        layout.addSpacing(SECTION_GAP)
+        self._section_break(layout)
         self.page_button = Button("See all plugins and what they do", kind="ghost", compact=True)
         self.page_button.clicked.connect(self.open_plugins_page)
         self.check_button = Button("Check for plugins", compact=True)
@@ -834,12 +835,12 @@ class PluginsTab(Page):
         self.plugins_heading = title_line([self._heading("Plugins")],
                                           [self.page_button, self.check_button, self.file_button])
         layout.addWidget(self.plugins_heading)
-        layout.addWidget(caption("Installed"))
+        layout.addWidget(self._subheading("Installed"))
         self._installed_box = QVBoxLayout()
         self._installed_box.setSpacing(LIST_GAP)
         layout.addLayout(self._installed_box)
 
-        layout.addWidget(caption("Available"))
+        layout.addWidget(self._subheading("Available"))
         self._available_box = QVBoxLayout()
         self._available_box.setSpacing(LIST_GAP)
         layout.addLayout(self._available_box)
@@ -850,9 +851,26 @@ class PluginsTab(Page):
 
     @staticmethod
     def _heading(text: str) -> QLabel:
+        """A section's heading (Themes, Citation formats, Plugins): larger and bolder than the other tabs' headings,
+        so the three sections read as three (user, 2026-12-05)."""
         label = QLabel(text)
         label.setObjectName(q.SHEET_SECTION)
+        label.setProperty("major", True)
         return label
+
+    @staticmethod
+    def _subheading(text: str) -> QLabel:
+        """A list's label inside a section (Installed, Available): a field label, set off from the grey captions."""
+        label = QLabel(text)
+        label.setObjectName(q.FIELD_LABEL)
+        return label
+
+    @staticmethod
+    def _section_break(layout: QVBoxLayout) -> None:
+        """Space, a hairline across the tab and space again, between two sections."""
+        layout.addSpacing(SECTION_GAP)
+        layout.addWidget(section_rule())
+        layout.addSpacing(SECTION_GAP)
 
     # -- what is shown
 
