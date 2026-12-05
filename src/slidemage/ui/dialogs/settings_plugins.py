@@ -11,10 +11,13 @@ close together; each section's actions sit on its heading line.
   SlideMage, not a development copy) and Update (when the cached catalogue has a newer release this SlideMage can
   run). A plugin installed or removed since the start has a row too, saying it begins or ends with the next start.
   "Add from GitHub…" on the Plugins heading takes owner/name, as for themes (plugins/sources.py); such a plugin's
-  row names its repository, says why its last update check failed, has "Check for update" and is updated from there
-  only.
+  row names its repository and says why its last update check failed; it is updated from there only.
+* "Check for updates" on the Plugins heading fetches the catalogue (new plugins and citation formats, updates of
+  the plugins from it) and asks each GitHub plugin's repository, on a thread, in one go: every plugin with a newer
+  release gets "Update to …" on its row. It says what it found on a line under the heading and leaves the tab
+  scrolled where it is (user, 2026-12-06: a per-row check for GitHub plugins only was inconsistent).
 * Available: the catalogue's plugins that are not installed, with Install. The list comes from the cache when the
-  tab is built; "Check for plugins" fetches it on a thread. Building the tab never touches the network.
+  tab is built; "Check for updates" fetches it again. Building the tab never touches the network.
 * Themes: the theme packages installed on this computer (themes.py, docs/THEME_PACKAGE.md: a template packaged on
   its own), each with Remove. A theme takes effect at once, no restart: it is a template a deck chooses by its key.
   "Add from GitHub…" takes owner/name and installs the repository's newest eligible release with the GitHub
@@ -68,6 +71,7 @@ from ..kit.widgets import (BusyIndicator, Button, Card, Chip, ModalSheet, Page, 
 log = logging.getLogger(__name__)
 
 PLUGINS_PAGE = "https://slidemage.org/plugins/"
+EXPLORE_PLUGINS = "Explore plugins on SlideMage.org"
 WITHDRAWN_NOTE = "Withdrawn from the plugin list: update or remove it"
 STATE_TONES = {"loaded": "ok", "disabled": "muted", "failed": "error", "incompatible": "warning"}
 PLUGIN_FILES = "SlideMage plugins (*.smplugin)"
@@ -425,6 +429,27 @@ def _newer(release: Release, installed: Manifest) -> bool:
         return False
 
 
+class CheckResult(NamedTuple):
+    """What "Check for updates" found: the catalogue (or why not), the GitHub plugins' newer releases (downloaded,
+    checked) and why a repository could not be read, by plugin id."""
+    catalogue: Catalogue | None
+    catalogue_error: Exception | None
+    offers: list
+    errors: dict[str, str]
+
+
+def _check_everything(loaded: list[LoadedPlugin]) -> CheckResult:
+    """The catalogue and every GitHub plugin's repository: a worker thread's job. A failed catalogue does not stop
+    the GitHub checks, and the other way round."""
+    fresh, failure = None, None
+    try:
+        fresh = catalogue.fetch()
+    except Exception as exc:            # CatalogueError (CatalogueTooNew too) or anything else: said, not raised
+        failure = exc
+    offers, errors = updates.check_github(loaded)
+    return CheckResult(fresh, failure, offers, errors)
+
+
 def _check_package_update(sources, key: str, repository: str, installed_version: str):
     """Record a manual check's result just as the scheduled check does, before returning to the GUI thread."""
     try:
@@ -481,7 +506,7 @@ class InstalledRow(_ListRow):
     """One plugin of the Installed list. The controls are attributes so the tab (and its tests) can reach them."""
 
     def __init__(self, tab: PluginsTab, plugin: LoadedPlugin | None, found: loader.Found | None,
-                 update: tuple[CataloguePlugin, Release] | None, withdrawn: bool = False) -> None:
+                 update: tuple[str, Release | plugin_sources.GitHubUpdate] | None, withdrawn: bool = False) -> None:
         super().__init__()
         manifest = plugin.manifest if plugin else found.manifest
         self.manifest = manifest
@@ -492,7 +517,6 @@ class InstalledRow(_ListRow):
         self.update_button: Button | None = None
         self.details_button: Button | None = None
         self.auto_check: QCheckBox | None = None
-        self.check_update_button: Button | None = None
         self.source_label: QLabel | None = None
         self.check_error_label: QLabel | None = None
         self.source = plugin_sources.read_source(self.plugin_id) if source == "installed" else None
@@ -521,14 +545,10 @@ class InstalledRow(_ListRow):
         if self.details_button is not None:
             buttons.append(self.details_button)
         if update is not None:
-            catalogue_plugin, release = update
+            name, release = update
             self.update_button = Button(f"Update to {release.version}", compact=True)
-            self.update_button.clicked.connect(partial(tab.install_release, catalogue_plugin, release))
+            self.update_button.clicked.connect(partial(tab.install_update, name, release))
             buttons.append(self.update_button)
-        if self.source is not None and manifest is not None:
-            self.check_update_button = Button("Check for update", compact=True)
-            self.check_update_button.clicked.connect(partial(tab.check_plugin_update, self.plugin_id, manifest.name,
-                                                             manifest.version))
         if source == "installed" and manifest is not None:
             # Updated from its GitHub repository if it came from one, else from the plugin list.
             self.auto_check = QCheckBox("Update automatically")
@@ -551,12 +571,7 @@ class InstalledRow(_ListRow):
             layout.addWidget(caption(_facts_line(manifest.needs, manifest.network)))
         if self.source is not None:
             self.source_label = caption(f"From GitHub: {self.source.repository}; updates are offered from there")
-            # The check sits on this line, not with the title's buttons: a fourth control there pushed them all onto
-            # a line of their own, unlike the other plugins' rows (user, 2026-12-06).
-            source_parts: list[QWidget] = [self.source_label]
-            if self.check_update_button is not None:
-                source_parts.append(self.check_update_button)
-            layout.addWidget(row(*source_parts, stretch=0))
+            layout.addWidget(self.source_label)
             if self.source.check_error:
                 self.check_error_label = caption(f"The last update check failed: {self.source.check_error} "
                                                  "The installed version keeps working.", "error")
@@ -813,6 +828,7 @@ class PluginsTab(Page):
         self._leave = leave
         self.catalogue: Catalogue | None = catalogue.cached()      # never fetched while the tab is built
         self._job: background.Handle | None = None
+        self._job_line: QLabel | None = None
         self.rows: dict[str, InstalledRow] = {}
         self.available: dict[str, AvailableRow] = {}
         self.theme_rows: dict[str, ThemeRow] = {}
@@ -873,9 +889,11 @@ class PluginsTab(Page):
         self.available_citations: dict[str, AvailableCitationRow] = {}
 
         self._section_break(layout)
-        self.page_button = Button("See all plugins and what they do", kind="ghost", compact=True)
+        self.page_button = Button(EXPLORE_PLUGINS, compact=True)
         self.page_button.clicked.connect(self.open_plugins_page)
-        self.check_button = Button("Check for plugins", compact=True)
+        self.check_button = Button("Check for updates", compact=True)
+        self.check_button.setToolTip("Look for updates of the installed plugins, and load the list of plugins and "
+                                     "citation formats you can install")
         self.check_button.clicked.connect(self.check_catalogue)
         self.file_button = Button("Install from file…", compact=True)
         self.file_button.clicked.connect(self.install_from_dialog)
@@ -885,6 +903,12 @@ class PluginsTab(Page):
                                           [self.page_button, self.check_button, self.file_button,
                                            self.plugin_github_button])
         layout.addWidget(self.plugins_heading)
+        # What "Check for updates" is doing and found, here rather than in the status line at the top, so the tab
+        # stays scrolled where the user clicked (user, 2026-12-06).
+        self.plugin_status = caption("")
+        self.plugin_status.hide()
+        layout.addWidget(self.plugin_status)
+        self.github_updates: dict[str, plugin_sources.GitHubUpdate] = {}
         layout.addWidget(self._subheading("Installed"))
         self._installed_box = QVBoxLayout()
         self._installed_box.setSpacing(LIST_GAP)
@@ -945,7 +969,7 @@ class PluginsTab(Page):
                 self._add_installed(InstalledRow(self, None, found, None), found.id)
         present = set(known) | {f.id for f in found_now}
         if self.catalogue is None:
-            self.available_note.setText("The plugin list has not been loaded yet. Check for plugins to see it.")
+            self.available_note.setText("The plugin list has not been loaded yet. Check for updates to load it.")
         else:
             todo = [c for c in self.catalogue.plugins if c.id not in present]
             for entry in sorted(todo, key=lambda c: (not c.recommended, c.name.lower())):
@@ -1351,7 +1375,7 @@ class PluginsTab(Page):
             self.available_citations[entry.id] = available_row
             self._citations_available_box.addWidget(available_row)
         if self.catalogue is None:
-            note = "The list has not been loaded yet. Check for plugins to see the available citation formats."
+            note = "The list has not been loaded yet. Check for updates in Plugins to see the available citation formats."
         else:
             note = "" if todo else ("Every citation format of the list is installed." if listed
                                     else "The list has no citation formats.")
@@ -1482,18 +1506,21 @@ class PluginsTab(Page):
         self.rows[plugin_id] = installed_row
         self._installed_box.addWidget(installed_row)
 
-    @staticmethod
-    def _update_for(plugin: LoadedPlugin, entries: dict[str, CataloguePlugin],
-                    changed: frozenset[str]) -> tuple[CataloguePlugin, Release] | None:
-        """The catalogue's release that would update `plugin`: an installed one (not a development copy, not one
-        changed this session) with a newer release this SlideMage can run."""
-        entry = entries.get(plugin.id)
-        if entry is None or plugin.source != "installed" or plugin.manifest is None or plugin.id in changed:
+    def _update_for(self, plugin: LoadedPlugin, entries: dict[str, CataloguePlugin],
+                    changed: frozenset[str]) -> tuple[str, Release | plugin_sources.GitHubUpdate] | None:
+        """(name, release) that would update `plugin`: an installed one (not a development copy, not one changed this
+        session) with a newer release this SlideMage can run, from the catalogue, or for a plugin from GitHub what
+        the last "Check for updates" found in its repository."""
+        if plugin.source != "installed" or plugin.manifest is None or plugin.id in changed:
             return None
         if plugin_sources.read_source(plugin.id) is not None:
-            return None             # updated from its GitHub repository
+            found = self.github_updates.get(plugin.id)
+            return (plugin.manifest.name, found) if found is not None else None
+        entry = entries.get(plugin.id)
+        if entry is None:
+            return None
         release = catalogue.best_release(entry)
-        return (entry, release) if release is not None and _newer(release, plugin.manifest) else None
+        return (entry.name, release) if release is not None and _newer(release, plugin.manifest) else None
 
     def _show_top(self) -> None:
         """Scroll the tab to its top, where the status line and the restart banner are."""
@@ -1545,18 +1572,22 @@ class PluginsTab(Page):
 
         background.run_in_background(work, done, parent=self, logger=log)
 
-    def _say(self, text: str, error: bool = False) -> None:
-        self.status.setText(text)
-        self.status.setVisible(bool(text))
-        if text:
+    def _say(self, text: str, error: bool = False, *, line: QLabel | None = None) -> None:
+        """Show `text` in the status line at the top (scrolled to), or in `line` where the user is."""
+        label = self.status if line is None else line
+        label.setText(text)
+        label.setVisible(bool(text))
+        if text and line is None:
             self._show_top()
-        self.status.setProperty("tone", "error" if error else "")
-        self.status.style().unpolish(self.status)
-        self.status.style().polish(self.status)
+        label.setProperty("tone", "error" if error else "")
+        label.style().unpolish(label)
+        label.style().polish(label)
 
     def _set_busy(self, busy: bool) -> None:
         """While a download or a check runs, the buttons that start another one wait."""
         self.check_button.setEnabled(not busy)
+        self.check_button.setText("Checking…" if busy and self._job_line is self.plugin_status else
+                                  "Check for updates")
         for button in (self.file_button, self.theme_file_button, self.github_button, self.citation_file_button,
                        self.citation_github_button, self.plugin_github_button):
             button.setEnabled(not busy)
@@ -1568,7 +1599,7 @@ class PluginsTab(Page):
         for citation_row in self.available_citations.values():
             citation_row.install_button.setEnabled(not busy and citation_row.installable)
         for installed_row in self.rows.values():
-            for button in (installed_row.update_button, installed_row.check_update_button):
+            for button in (installed_row.update_button,):
                 if button is not None:
                     button.setEnabled(not busy)
 
@@ -1603,20 +1634,43 @@ class PluginsTab(Page):
     # -- the catalogue
 
     def check_catalogue(self) -> None:
-        self._start(catalogue.fetch, self._on_catalogue, "Checking for plugins…")
+        """"Check for updates": the catalogue and every GitHub plugin's repository, on a worker."""
+        self._start(partial(_check_everything, session.loaded()), self._on_catalogue,
+                    "Checking for updates…", line=self.plugin_status)
 
-    def _on_catalogue(self, result: Catalogue | None, error: Exception | None) -> None:
-        if isinstance(error, CatalogueTooNew):
-            self._say(str(error))
-        elif isinstance(error, CatalogueError):
-            self._say(f"{error}" + (" The last list is shown." if self.catalogue else ""), error=True)
-        elif error is not None:
-            log.error("plugin list failed", exc_info=error)
-            self._say(f"Could not load the plugin list: {error}", error=True)
-        else:
-            self.catalogue = result
-            self._say("The plugin list is up to date.")
+    def _on_catalogue(self, result: CheckResult | None, error: Exception | None) -> None:
+        if error is not None:           # _check_everything catches what it expects
+            log.error("plugin update check failed", exc_info=error)
+            result = CheckResult(None, error, [], {})
+        lines, failed = [], False
+        if isinstance(result.catalogue_error, CatalogueTooNew):
+            lines.append(str(result.catalogue_error))
+        elif isinstance(result.catalogue_error, CatalogueError):
+            lines.append(f"{result.catalogue_error}" + (" The last list is shown." if self.catalogue else ""))
+            failed = True
+        elif result.catalogue_error is not None:
+            lines.append(f"Could not load the plugin list: {result.catalogue_error}")
+            failed = True
+        elif result.catalogue is not None:
+            self.catalogue = result.catalogue
+        for offer in result.offers:
+            offer.fetched.discard()         # downloaded again on "Update to …"
+            self.github_updates[offer.key] = plugin_sources.GitHubUpdate(offer.fetched.release)
+        names = {p.id: p.manifest.name for p in updates.installed_plugins(session.loaded())}
+        for plugin_id, why in result.errors.items():
+            lines.append(f"{names.get(plugin_id, plugin_id)}: {why}")
+            failed = True
         self.refresh()
+        found = [row for row in self.rows.values() if row.update_button is not None]
+        if not lines:
+            lines.append(f"Updates found for {len(found)} plugin{'s' if len(found) != 1 else ''}: see Update to …"
+                         " below." if found else "Your plugins are up to date.")
+        self._say(" ".join(lines), error=failed, line=self.plugin_status)
+
+    def install_update(self, name: str, release: Release | plugin_sources.GitHubUpdate) -> None:
+        """Download and install the update `release` of the installed plugin `name` (from the catalogue or GitHub)."""
+        from ..workspace.maintenance import install_plugin_release
+        self._start(partial(install_plugin_release, release), self._plugin_installed, f"Downloading {name}…")
 
     def open_plugins_page(self) -> None:
         page = self.catalogue.plugins_page if self.catalogue else PLUGINS_PAGE
@@ -1674,35 +1728,6 @@ class PluginsTab(Page):
             self._install_plugin_fetched(fetched, ask_auto=True)
 
         self._start(partial(plugin_sources.newest_eligible, repo), done, f"Reading the releases of {repo}…")
-
-    def check_plugin_update(self, plugin_id: str, name: str, version: str) -> None:
-        """Look for a newer eligible release of the GitHub plugin `plugin_id` (running as `version`, unless an
-        update waits for the restart) now, and offer it."""
-        source = plugin_sources.read_source(plugin_id)
-        if source is None:
-            return
-        have = installer.staged_version(plugin_id) or version
-
-        def done(result, error: Exception | None) -> None:
-            self.refresh()
-            if error is not None:
-                return self._fail(error)
-            fetched, _passed = result
-            if fetched is None:
-                return self._say(f"The plugin {name} {have} is up to date.")
-            choice = ask_plugin_update(self, name, have, plugin_sources.GitHubUpdate(fetched.release))
-            if choice == "install":
-                return self._install_plugin_fetched(fetched)
-            fetched.discard()
-            if choice == "skip":
-                try:
-                    updates.skip_version(plugin_id, fetched.release.version)
-                except OSError as exc:
-                    return self._say(f"Couldn't save the skipped version: {exc}", error=True)
-            self._say("")
-
-        self._start(partial(_check_package_update, plugin_sources, plugin_id, source.repository, have), done,
-                    f"Checking {source.repository} for a newer release…")
 
     def _install_plugin_fetched(self, fetched: plugin_sources.Fetched, *, ask_auto: bool = False) -> None:
         self._start(partial(plugin_sources.install, fetched),
@@ -1785,18 +1810,25 @@ class PluginsTab(Page):
     # -- work on a thread
 
     def _start(self, work: Callable[[], object], on_done: Callable[[object, Exception | None], None],
-               message: str) -> None:
-        """Run `work()` on a worker, one at a time: the BusyIndicator says `message` and the buttons that start
-        another job wait. `on_done(result, error)` runs on the GUI thread."""
+               message: str, *, line: QLabel | None = None) -> None:
+        """Run `work()` on a worker, one at a time: the BusyIndicator at the top says `message` (or `line`, where the
+        user clicked, and the tab is not scrolled) and the buttons that start another job wait. `on_done(result,
+        error)` runs on the GUI thread."""
         if self._job is not None:
             return
         self._say("")
-        self._show_top()
-        self.busy.start(message)
+        if line is None:
+            self._show_top()
+            self.busy.start(message)
+        else:
+            self._say(message, line=line)
+        self._job_line = line
 
         def finished(result: object, error: Exception | None) -> None:
             self._job = None
-            self.busy.finish()
+            self._job_line = None
+            if line is None:
+                self.busy.finish()
             try:
                 on_done(result, error)
             finally:

@@ -237,14 +237,16 @@ def test_the_tab_adds_a_plugin_from_github_and_updates_it(github, app, auto_answ
     wait_until(lambda: "secret" in tab.rows and tab._job is None)
     assert asked == [GH] and updates.auto_choice("secret") is True
     assert GH in tab.rows["secret"].source_label.text()
-    # "Check for update" is on the From GitHub line, so the title line has the same controls as other plugins' rows
-    row = tab.rows["secret"]
-    assert row.check_update_button.parent() is row.source_label.parent()
-    assert row.enable_check.parent() is not row.source_label.parent()
     start()
     github.release("1.1.0")
     tab.refresh()
-    tab.rows["secret"].check_update_button.click()
+    assert tab.rows["secret"].update_button is None
+    monkeypatch.setattr(settings_plugins.catalogue, "fetch", lambda: (_ for _ in ()).throw(catalogue.CatalogueError("offline")))
+    # "Check for updates" asks the repository too, as it asks the catalogue for the other plugins (user, 2026-12-06)
+    tab.check_button.click()
+    wait_until(lambda: tab._job is None)
+    assert tab.rows["secret"].update_button.text() == "Update to 1.1.0"
+    tab.rows["secret"].update_button.click()
     wait_until(lambda: installer.staged_version("secret") == "1.1.0" and tab._job is None)
     assert "starts after a restart" in tab.status.text()
 
