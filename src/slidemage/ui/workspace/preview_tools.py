@@ -100,6 +100,10 @@ class _Context:
         if not self.closed and self._tools.context is self:
             self._tools.turn_off()
 
+    def render(self) -> None:
+        if not self.closed and self._tools.context is self:
+            self._tools.pane.render_after_save()
+
 
 class PreviewTools(QWidget):
     """The row of tool buttons, and the tool that is on (its overlay over the pane's PageView)."""

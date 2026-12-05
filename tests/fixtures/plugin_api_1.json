@@ -2242,6 +2242,13 @@
             "kind": "POSITIONAL_OR_KEYWORD",
             "required": true
           }
+        ],
+        "render": [
+          {
+            "name": "self",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          }
         ]
       }
     },

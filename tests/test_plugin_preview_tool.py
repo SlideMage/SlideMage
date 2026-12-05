@@ -178,6 +178,19 @@ def test_the_button_turns_it_off_and_close_too(tool):
     assert view.tools.active is None
 
 
+def test_render_asks_the_pane_for_a_render_while_the_tool_is_on(tool, monkeypatch):
+    view, _, state = tool
+    asked = []
+    monkeypatch.setattr(view, "render_after_save", lambda: asked.append(True))
+    view.tools.buttons[KEY].click()
+    context = state["contexts"][-1]
+    context.render()
+    assert asked == [True]
+    context.close()
+    context.render()                        # a closed tool's context does nothing
+    assert asked == [True]
+
+
 def fake_pane(tmp_path, source: Path, *, partner=False, needs_context=(), size=None, pdf=None, count=1, index=0):
     ctx = ProjectContext.at(tmp_path)
     ctx.slides_dir.mkdir(exist_ok=True)

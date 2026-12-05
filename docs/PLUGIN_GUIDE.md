@@ -35,6 +35,11 @@ returns lies over the whole page area, on top of the slide, and gets the mouse a
 ignores still steps through the reveals. Esc, the button again or `context.close()` turn the tool off and destroy the
 widget; one tool is on at a time, and it stays on when the user picks another slide.
 
+After your tool changed the slide (`host.edit_slide_text`), `context.render()` (SlideMage 1.3 and later) renders the
+slide on show again from the Source view's text, as a pause in typing does, also when the user turned rendering after
+each save off. Renders asked for in quick succession run once; a text with syntax errors is not rendered. Check for it
+with `getattr(context, "render", None)` if your plugin also runs on SlideMage 1.2.
+
 `context.page()` is a `plugin_api.PreviewPage`, or None while no rendered page is on show:
 
 - `slide`: the file the page was typeset from; `editable` and `reason` say whether you may change it (not for a
