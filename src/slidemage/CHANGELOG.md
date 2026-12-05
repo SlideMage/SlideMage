@@ -5447,3 +5447,73 @@ NEW: A newly installed plugin works without a restart, drawing tools see the dec
 - Plugins that draw on the preview can use the colors your deck's theme gives, so a highlight drawn in a yellow-themed deck shows yellow, not SlideMage's default blue.
 - The Compile menu's "All views" is now called "Multiple views…", which says what it does.
 - It opens the dialog where you tick the views, the presenter PDF and the transcripts to create, as before.
+
+v1.2.2-beta.2 (2026-12-06, release of 7 changes): Preview tools such as the TikZ drawing plugin can update the preview and know where each word of the slide is; compiling selected slides gives a PDF of just those; and several smaller fixes.
+
+Fixed (direct request: "Compile PDF of selected slides" returned a PDF of the whole deck): compile_actions.compile_slides took the build setting "Pages replace theirs in the full PDF" (on by default), so
+the pages were swapped into the whole-deck PDF and that PDF was opened. It now sets CompileJob.separate_pages:
+the pages go to "<pdf>-pages-....pdf" and the whole-deck PDF is left alone. compile_status.RunStatus also takes a
+page compile's PDF from its PASS line, so auto-open and "Open PDF" open the pages file (with the setting off they
+opened the whole-deck PDF too). Tests in test_compile_flow_gui.py.
+
+Fixed (direct request: in a narrow assistant the AI switch showed "Lo"/"Cl" and "…nstall a plugin."): In the AI switch (ai_switch.py), "Install a plugin…" was a text button that squeezed the Local | Cloud segments and was
+cut off itself in a 380 px assistant; it is now the extension icon with the same tooltip. AI setup's closed boxes and
+column heads said "(no route installed)" for a side without a route and cut it off in the 480 px popover; ai_setup.py's
+NO_ROUTE is now "Not installed".
+
+Fixed (direct request: a new user's first start opened a deck named "slidemage-manual-copy"): The example project's second deck, example/decks/slidemage-manual-copy.tex, is now example/decks/slidemage-workshop.tex.
+It is not a copy of the manual: it is tagged `course`, has the example's German slides and the Linux and macOS
+"Installing LaTeX" slides, and shares the rest with the manual. Its header comment and footer text say so, the
+"Included in decks" headers of the example's slides name it, and the tests and tools that named it
+(test_background_renders.py, test_deck_in_several_groups.py, test_latex_export_gui.py, test_manual_fits_templates.py,
+framework_regression_repo.json, make_screenshots.py, streamlining_fixtures.py and its manifest key) use the new name.
+The name sorts after "slidemage-manual", so the manual is still the deck that opens first. Projects that already hold
+a copy of the example keep their deck file as it is. example/.scripts/add_deck_headers.py, which failed because
+regenerate_headers() now needs a project context, passes it.
+
+Fixed (direct request: separate the Extensions page's sections more clearly, and scrolling through Settings must not change a dropdown by accident): Settings > Extensions: the three sections (Themes, Citation formats, Plugins) get larger headings (`major` property
+on `SHEET_SECTION`), a rule between them (`kit.widgets.section_rule`, `SECTION_RULE` in `kit_qss`) and more space;
+their parts ("In this project's folder", "Available", "Installed") are small field-label subheadings
+(`settings_plugins._section_break`, `_subheading`).
+
+Settings sheet: `kit.widgets.ignore_unfocused_wheel(window)` turns wheel focus off for every dropdown and number
+field in the window (also those built later, on their Polish event) and passes a wheel turn over one without focus
+on to its parents, so the page scrolls; after a click into the field the wheel changes it as before.
+`SettingsSheet` calls it at the end of `__init__`. Tests: `tests/test_unfocused_wheel.py`.
+
+Fixed (direct request: with live render off the Preview kept the old render after a TikZ drawing edit, so the moved arrow showed twice): `PreviewToolContext.render()` (plugin API, Since SlideMage 1.2.2): renders the slide on show again from the Source view's
+text through `PreviewPane.render_after_save` (debounced, skipped for syntax errors, a hidden slide or a running batch),
+whether or not "render after each save" is on. A closed tool's context does nothing. `preview_tools._Context.render`,
+`docs/PLUGIN_GUIDE.md`, test in `tests/test_plugin_preview_tool.py`.
+
+Fixed (direct request: six tests failed on main and in every PR's CI): theme_export.manifest_text writes the release a beta belongs to as requires_slidemage (">=1.2.2" on v1.2.2-beta.1,
+through version.base_version): a requirement has no beta form, so exporting a theme on a beta failed with
+"requires_slidemage must look like ...". The requirement still admits the beta. Test:
+tests/test_theme_export.py::test_a_beta_requires_its_release.
+
+Fixed (direct request: the TikZ drawing plugin is to pin arrow ends to words on the slide, so a preview tool must know which word of the slide's text lies where on the page): `PreviewPage.words` (tuple of `PageWord`: text, box in PDF points from the top-left, `source` range in
+`rendered_text` or None) and `PreviewToolContext.word_at(x_pt, y_pt)` (plugin API, Since SlideMage 1.2.2). While a tool
+is on, renders read their last page's words with its size (`preview_requests._last_page_layout`, raster child op
+`page_words`, `preview_raster_client.page_words`); store PDFs are read on the tool's worker. `page_words.match` aligns
+the page's words, in typesetting order, with the source's candidate words like a diff (commands, environment names and
+comments left out), so a repeated word gets its own occurrence and a footer or hyphenated word gets none. SyncTeX was
+tried first and cannot do it: beamer reads a frame as one argument, so every word carries the line of `\end{frame}`.
+`docs/PLUGIN_GUIDE.md`, tests in `tests/test_page_words.py` (with a real LuaLaTeX page) and
+`tests/test_plugin_preview_tool.py`.
+
+NEW: Preview tools such as the TikZ drawing plugin can update the preview and know where each word of the slide is; compiling selected slides gives a PDF of just those; and several smaller fixes.
+- "Compile PDF of selected slides" gives a PDF of just those slides.
+- "Compile PDF of selected slides" now creates and opens a PDF with only the selected slides and leaves the whole-deck PDF unchanged.
+- A page compile that writes a separate PDF now opens that PDF instead of the whole-deck one.
+- In a narrow assistant panel, the Local | Cloud switch shows its labels in full again; installing a plugin is now a puzzle-piece icon next to it.
+- AI setup says "Not installed" for a side without an AI route instead of a cut-off text.
+- The example project's second deck is called "slidemage-workshop" instead of "slidemage-manual-copy".
+- A new example project no longer shows a deck that looks like a copy by mistake.
+- Settings are easier to scroll through.
+- Settings > Extensions shows Themes, Citation formats and Plugins as clearly separate sections.
+- Scrolling through Settings no longer changes a dropdown or number field that passes under the pointer; click into it first to change it with the wheel.
+- Preview tools can update the preview.
+- A preview tool such as the TikZ drawing plugin can have the Preview show its change right away, also when rendering after each save is off.
+- Exporting a theme works on a beta version of SlideMage too; before, it stopped with an error about requires_slidemage.
+- Preview tools know the words on the slide.
+- A preview tool such as the TikZ drawing plugin learns where each word of the slide lies on the page and where it is in the slide's text, so it can attach things to words.
