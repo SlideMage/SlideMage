@@ -28,7 +28,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from typing import Collection, Optional
 
 from .compile_log import (
     COMPILING_RE as _COMPILING_RE,
@@ -105,14 +105,16 @@ class RunStatus:
     """The jobs of one run, in queue order, and what became of each."""
 
     def __init__(self, labels: dict[str, str], *, root: Path, verb: str = "", pdfs: Optional[dict[str, Path]] = None,
-                 decks: Optional[dict[str, Path]] = None) -> None:
+                 decks: Optional[dict[str, Path]] = None, page_jobs: Collection[str] = ()) -> None:
         """`labels`: jobname -> what to call it; `verb` goes before the label
         of the running job ("Compiling"). `pdfs`: jobname -> its PDF. `decks`:
         jobname -> its deck's file (where an error in the compile's wrapper
-        file is shown)."""
+        file is shown). `page_jobs`: the page compiles, whose PDF is the one
+        their PASS line names (the full PDF, or one of the pages alone)."""
         self.verb = verb
         self.rows = {name: JobRow(name, label, pdf=(pdfs or {}).get(name)) for name, label in labels.items()}
         self._decks = decks or {}
+        self._page_jobs = frozenset(page_jobs)
         self._root = root
         self._current: Optional[str] = None
 
@@ -124,6 +126,8 @@ class RunStatus:
                 return self._set(m[1], RUNNING)
             if m := _MOVING_RE.match(line):
                 return self._set(m[1], MOVING)
+            if (m := _PASS_RE.match(line)) and m[1] in self._page_jobs and m[1] in self.rows:
+                self.rows[m[1]].pdf = self._root / line[m.end():].strip().removesuffix("====").strip()
             if m := _PASS_RE.match(line) or _FINISHED_RE.match(line):
                 return self._set(m[1], DONE)
             if m := _SKIPPED_RE.match(line):

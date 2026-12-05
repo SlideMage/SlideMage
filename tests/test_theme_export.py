@@ -81,6 +81,14 @@ def test_an_own_layout_profile_goes_along(project_dir, tmp_path):
         assert 'layout = "mine"' in zf.read("theme.toml").decode("utf-8")
 
 
+def test_a_beta_requires_its_release():
+    # a requirement has no beta form: exported from v1.2.2-beta.1, the theme asks for >=1.2.2, which admits the beta
+    for app, want in (("v1.2.2-beta.1", ">=1.2.2"), ("v1.2.2", ">=1.2.2")):
+        text = theme_export.manifest_text(KEY, INFO, "slidemage", app)
+        assert tomllib.loads(text)["requires_slidemage"] == want
+        assert themes.parse_manifest(text).requires_slidemage == want
+
+
 def test_check_info_says_what_is_missing():
     assert theme_export.check_info(KEY, INFO) == ""
     assert theme_export.check_info(KEY, replace(INFO, author="")) == "A package needs an author."

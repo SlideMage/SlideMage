@@ -25,7 +25,7 @@ from pathlib import Path
 
 from . import themes
 from .theme_file import ThemeFile
-from .version import VERSION_NUMBER
+from .version import VERSION_NUMBER, base_version
 
 FIXED_DATE = (2026, 1, 1, 0, 0, 0)
 DEFAULT_LICENSE = "LPPL-1.3c-or-later"
@@ -90,12 +90,13 @@ def defaults(home: Path, key: str) -> ExportInfo:
 
 
 def manifest_text(key: str, info: ExportInfo, layout: str, app_version: str = VERSION_NUMBER) -> str:
-    """theme.toml for `key` from `info`; this SlideMage is the oldest the package says it works with."""
+    """theme.toml for `key` from `info`; this SlideMage is the oldest the package says it works with. A beta
+    (v1.2.2-beta.1) names its release (">=1.2.2"): a requirement has no beta form, and it admits the betas."""
     def line(field: str, value: str) -> str:
         return f"{field} = {json.dumps(value.strip(), ensure_ascii=False)}"     # a JSON string is a TOML basic string
     return "\n".join([
         line("id", key), line("name", info.name), line("version", info.version),
-        line("requires_slidemage", ">=" + app_version.lstrip("v")), line("summary", info.summary),
+        line("requires_slidemage", ">=" + base_version(app_version).lstrip("v")), line("summary", info.summary),
         line("author", info.author), line("homepage", info.homepage), line("license", info.license),
         line("layout", layout)]) + "\n"
 

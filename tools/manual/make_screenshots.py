@@ -101,7 +101,7 @@ def prepare_project(parent: Path) -> Path:
     cache = REPO / "example" / ".build" / "preview-cache"
     if cache.is_dir():      # the stored previews, for the slide list's thumbnails (older ones say "preview old")
         shutil.copytree(cache, project / ".build" / "preview-cache", ignore=shutil.ignore_patterns("build.lock"))
-    (project / "decks" / "slidemage-manual-copy.tex").unlink(missing_ok=True)   # the project's copy: not part of the picture
+    (project / "decks" / "slidemage-workshop.tex").unlink(missing_ok=True)   # the project's copy: not part of the picture
     manual = (project / "decks" / "slidemage-manual.tex").read_text(encoding="utf-8")
     preamble = manual.split("\\begin{document}")[0]
     for name, tag in PLACEHOLDER_DECKS.items():
