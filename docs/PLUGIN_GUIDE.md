@@ -57,6 +57,13 @@ with `getattr(context, "render", None)` if your plugin also runs on SlideMage 1.
   theme and color mode in the view on show give them. Paint `c_primary_highlight` in this color, not in SlideMage's
   default, so what you draw looks like what LaTeX will make of it. Read it with `getattr(page, "colors", {})` if your
   plugin still runs on 1.2.
+- `words` (SlideMage 1.3): the words on the page in the order they were typeset, each a `plugin_api.PageWord` with
+  its `text` as the PDF has it, its `box` `(x0, y0, x1, y1)` in points from the page's top left, and `source`, the
+  `[start, end)` of the word in `rendered_text` without the punctuation around it. `source` is None where the word
+  could not be found there for certain: the footer, a word from a macro, a word hyphenated over two lines. `words` is
+  None until the page was read, a moment after it is shown; your `on_page_changed` callback is called again then.
+  `context.word_at(x_pt, y_pt)` gives the word under a point. With these a tool can pin something to a word: wrap
+  `rendered_text[start:end]` (in the slide's current text, `host.slide_text`) in a macro of your own.
 
 A plugin installed while SlideMage runs (one that was not there at start) is loaded at once since SlideMage 1.2.2: its
 preview tool's button, its commands, settings and deck settings are there without a restart; its menu entries and

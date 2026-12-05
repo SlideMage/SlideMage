@@ -619,6 +619,20 @@ class RouteTaskLease(Protocol):
 
 
 @dataclass(frozen=True)
+class PageWord:
+    """A word on the page on show (PreviewPage.words), for a tool that pins things to words. Since SlideMage 1.3."""
+
+    text: str
+    """The word as the PDF has it, punctuation included ("flat.")."""
+    box: tuple[float, float, float, float]
+    """(x0, y0, x1, y1): the word's box in PDF points from the page's top-left corner, as PreviewPage.size_pt."""
+    source: tuple[int, int] | None
+    """[start, end): the word in PreviewPage.rendered_text, without the punctuation around it; None when it could not
+    be found there for certain (a word from the footer or a macro, a word hyphenated over two lines, a word typeset
+    differently from how it is written)."""
+
+
+@dataclass(frozen=True)
 class PreviewPage:
     """The page the Preview shows, as a preview tool sees it (PreviewToolContext.page). Since SlideMage 1.2."""
 
@@ -644,6 +658,10 @@ class PreviewPage:
     1.2.2."""
     steps: int | None = None
     """How many reveal steps the render on show has (its pages); None when that is not known. Since SlideMage 1.2.2."""
+    words: tuple[PageWord, ...] | None = None
+    """The words on the page in the order they were typeset, each with its box and, where it is certain, its place in
+    rendered_text; None until they were read (a moment after the page is shown, on a worker; on_page_changed calls
+    again then). Read only while a preview tool is on. Since SlideMage 1.3."""
 
 
 class PreviewToolContext(Protocol):
@@ -674,6 +692,11 @@ class PreviewToolContext(Protocol):
         and wants the page to show it. A text with syntax errors is not rendered; renders asked for in quick
         succession run once. Nothing happens while the slide is hidden or a batch render runs. Since SlideMage
         1.3."""
+        ...
+
+    def word_at(self, x_pt: float, y_pt: float) -> PageWord | None:
+        """The word of page().words whose box holds the point (PDF points from the page's top-left; the nearest box
+        centre where boxes overlap); None when there is none, or the words are not read yet. Since SlideMage 1.3."""
         ...
 
 
