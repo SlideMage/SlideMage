@@ -262,6 +262,33 @@ def test_current_deck_compile_and_selected_pages_take_the_workspace_language(env
     assert captured[-1].pages == [2] and captured[-1].language == "DE"
 
 
+@pytest.mark.parametrize("replace", [True, False])
+def test_selected_slides_always_open_a_pdf_of_their_own(env, monkeypatch, replace):
+    window = env.window
+    window.build_options.auto_open_checkbox.setChecked(True)
+    window.build_options.replace_pages_checkbox.setChecked(replace)
+    monkeypatch.setattr(compile_actions.partial_compile, "frames_for_slides", lambda ctx, job, ids: [2])
+    seen = []
+
+    def script(job):
+        seen.append(job.replace_pages)
+        name = job.jobname if job.replace_pages else f"{job.jobname}-pages-2"
+        return [f"==== Compiling {job.deck.name} -> {job.jobname} ====",
+                f"==== PASS: {job.jobname} -> pdf/{name}.pdf ===="]
+
+    env.script = script
+    compile_actions.compile_slides(window, ["ddd"])
+    env.finished()
+    assert seen == [False]
+    assert env.opened_pdfs == ["course-instructor-pages-2.pdf"]
+    # Pages by number still follow the build setting, and open whichever PDF that wrote.
+    env.opened_pdfs.clear()
+    compile_actions.compile_current(window, "instructor", [2])
+    env.finished()
+    assert seen[-1] is replace
+    assert env.opened_pdfs == ["course-instructor.pdf" if replace else "course-instructor-pages-2.pdf"]
+
+
 def test_the_log_drawer_is_closed_until_asked_and_takes_every_writer(env):
     window = env.window
     drawer = window.compile_display.drawer
