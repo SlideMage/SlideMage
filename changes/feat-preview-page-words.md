@@ -1,8 +1,8 @@
-kind: new
+kind: fixed
 reason: direct request: the TikZ drawing plugin is to pin arrow ends to words on the slide, so a preview tool must know which word of the slide's text lies where on the page
 
 `PreviewPage.words` (tuple of `PageWord`: text, box in PDF points from the top-left, `source` range in
-`rendered_text` or None) and `PreviewToolContext.word_at(x_pt, y_pt)` (plugin API, Since SlideMage 1.3). While a tool
+`rendered_text` or None) and `PreviewToolContext.word_at(x_pt, y_pt)` (plugin API, Since SlideMage 1.2.2). While a tool
 is on, renders read their last page's words with its size (`preview_requests._last_page_layout`, raster child op
 `page_words`, `preview_raster_client.page_words`); store PDFs are read on the tool's worker. `page_words.match` aligns
 the page's words, in typesetting order, with the source's candidate words like a diff (commands, environment names and

@@ -620,7 +620,7 @@ class RouteTaskLease(Protocol):
 
 @dataclass(frozen=True)
 class PageWord:
-    """A word on the page on show (PreviewPage.words), for a tool that pins things to words. Since SlideMage 1.3."""
+    """A word on the page on show (PreviewPage.words), for a tool that pins things to words. Since SlideMage 1.2.2."""
 
     text: str
     """The word as the PDF has it, punctuation included ("flat.")."""
@@ -661,7 +661,7 @@ class PreviewPage:
     words: tuple[PageWord, ...] | None = None
     """The words on the page in the order they were typeset, each with its box and, where it is certain, its place in
     rendered_text; None until they were read (a moment after the page is shown, on a worker; on_page_changed calls
-    again then). Read only while a preview tool is on. Since SlideMage 1.3."""
+    again then). Read only while a preview tool is on. Since SlideMage 1.2.2."""
 
 
 class PreviewToolContext(Protocol):
@@ -691,12 +691,12 @@ class PreviewToolContext(Protocol):
         has turned rendering after each save off: for a tool that has just changed the slide (Host.edit_slide_text)
         and wants the page to show it. A text with syntax errors is not rendered; renders asked for in quick
         succession run once. Nothing happens while the slide is hidden or a batch render runs. Since SlideMage
-        1.3."""
+        1.2.2."""
         ...
 
     def word_at(self, x_pt: float, y_pt: float) -> PageWord | None:
         """The word of page().words whose box holds the point (PDF points from the page's top-left; the nearest box
-        centre where boxes overlap); None when there is none, or the words are not read yet. Since SlideMage 1.3."""
+        centre where boxes overlap); None when there is none, or the words are not read yet. Since SlideMage 1.2.2."""
         ...
 
 
