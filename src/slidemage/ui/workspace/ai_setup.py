@@ -27,7 +27,7 @@ from .ai_switch import connection_name
 
 WIDTH = 480
 TASK_COLUMN = 130
-NO_ROUTE = "(no route installed)"
+NO_ROUTE = "Not installed"
 POLICIES = ((LOCAL, "Local"), (CLOUD, "Cloud"))
 NOTE = ("Saved as your defaults. Each route keeps its own models. "
         "Pickers elsewhere (Images page, chat) start on these.")
