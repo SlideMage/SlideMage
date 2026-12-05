@@ -96,6 +96,18 @@ $env:PSModulePath = @([Environment]::GetEnvironmentVariable('PSModulePath', 'Use
                       [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')) -ne $null -join ';'
 $affinity = Get-PerformanceCoreMask
 $started = (Get-Date).ToUniversalTime()
+# The Release runs that count are those newer than the newest one now, by run id: not by time, because this
+# computer's clock and GitHub's can differ (2026-12-05: Key18Pro's ran 129 s fast, the run of v1.2.2-beta.1 looked
+# older than the runners and the runners never closed). Without gh, $baseline stays $null and the wait below ends.
+$baseline = $null
+if (Get-Command gh -ErrorAction SilentlyContinue) {
+    try {
+        $newest = gh run list -R $Repository --workflow release.yml --limit 1 --json databaseId | ConvertFrom-Json
+        $baseline = if ($newest) { [long]$newest[0].databaseId } else { [long]0 }
+    } catch {
+        Write-Warning "Could not read the newest Release run; runs from the last 10 minutes count instead: $_"
+    }
+}
 try {
     foreach ($folder in $folders) {
         $runCmd = Join-Path $folder.FullName 'run.cmd'
@@ -140,7 +152,9 @@ while ($true) {
         }
         continue
     }
-    $ours = @($runs | Where-Object { ([datetime]$_.createdAt).ToUniversalTime() -ge $started.AddMinutes(-1) })
+    $ours = @($runs | Where-Object {
+        if ($null -ne $baseline) { [long]$_.databaseId -gt $baseline }
+        else { ([datetime]$_.createdAt).ToUniversalTime() -ge $started.AddMinutes(-10) } })
     if ($ours) { $seen = $true }
     $open = @($ours | Where-Object { $_.status -ne 'completed' })
     if ($seen -and -not $open -and [int]$busy -eq 0) {
