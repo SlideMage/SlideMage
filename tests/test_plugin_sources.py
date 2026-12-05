@@ -237,6 +237,10 @@ def test_the_tab_adds_a_plugin_from_github_and_updates_it(github, app, auto_answ
     wait_until(lambda: "secret" in tab.rows and tab._job is None)
     assert asked == [GH] and updates.auto_choice("secret") is True
     assert GH in tab.rows["secret"].source_label.text()
+    # "Check for update" is on the From GitHub line, so the title line has the same controls as other plugins' rows
+    row = tab.rows["secret"]
+    assert row.check_update_button.parent() is row.source_label.parent()
+    assert row.enable_check.parent() is not row.source_label.parent()
     start()
     github.release("1.1.0")
     tab.refresh()

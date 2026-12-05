@@ -529,7 +529,6 @@ class InstalledRow(_ListRow):
             self.check_update_button = Button("Check for update", compact=True)
             self.check_update_button.clicked.connect(partial(tab.check_plugin_update, self.plugin_id, manifest.name,
                                                              manifest.version))
-            buttons.append(self.check_update_button)
         if source == "installed" and manifest is not None:
             # Updated from its GitHub repository if it came from one, else from the plugin list.
             self.auto_check = QCheckBox("Update automatically")
@@ -552,7 +551,12 @@ class InstalledRow(_ListRow):
             layout.addWidget(caption(_facts_line(manifest.needs, manifest.network)))
         if self.source is not None:
             self.source_label = caption(f"From GitHub: {self.source.repository}; updates are offered from there")
-            layout.addWidget(self.source_label)
+            # The check sits on this line, not with the title's buttons: a fourth control there pushed them all onto
+            # a line of their own, unlike the other plugins' rows (user, 2026-12-06).
+            source_parts: list[QWidget] = [self.source_label]
+            if self.check_update_button is not None:
+                source_parts.append(self.check_update_button)
+            layout.addWidget(row(*source_parts, stretch=0))
             if self.source.check_error:
                 self.check_error_label = caption(f"The last update check failed: {self.source.check_error} "
                                                  "The installed version keeps working.", "error")
