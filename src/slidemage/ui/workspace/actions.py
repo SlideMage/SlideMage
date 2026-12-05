@@ -258,7 +258,7 @@ def build_registry(mac: bool = sys.platform == "darwin") -> CommandRegistry:
     add("compile:current", "Compile PDF · current view", VIEW_AND_BUILD,
         lambda w: w.commands.run(f"compile:{w.state.view if _versioned(w) else VIEWS[0]}", w), icon="picture_as_pdf",
         shortcut="Ctrl+Shift+B", enabled=_has_deck)
-    add("compile:all", "All views of this deck", VIEW_AND_BUILD, compile_actions.compile_all_views,
+    add("compile:all", "Multiple views of this deck…", VIEW_AND_BUILD, compile_actions.compile_all_views,
         meta="choose views", enabled=_has_deck)
     add("compile:mode", lambda w: "Current view in " + _other_mode_title(w), VIEW_AND_BUILD,
         compile_actions.compile_in_mode, icon="contrast", meta="own PDF, once",
