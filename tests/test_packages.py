@@ -101,3 +101,23 @@ def test_github_sources_with_the_same_key_stay_separate_between_kinds():
     themes.remove(key)
     assert theme_sources.github_themes() == []
     assert citation_sources.read_source(key) == citation
+
+
+def test_the_package_tools_leave_out_what_git_ignores(tmp_path):
+    import shutil
+    import subprocess
+
+    if shutil.which("git") is None:
+        pytest.skip("git is not installed")
+    folder = tmp_path / "theme"
+    (folder / "dist").mkdir(parents=True)
+    (folder / "dist" / "old-1.0.0.smtheme").write_bytes(b"zip")
+    (folder / "notes.tmp").write_text("x", encoding="utf-8")
+    (folder / "README.md").write_text("x", encoding="utf-8")
+    (folder / ".gitignore").write_text("dist/\n*.tmp\n", encoding="utf-8")
+    names = packages.folder_names(themes.KIND, folder, skip_hidden=True)
+    assert "dist/old-1.0.0.smtheme" in names            # no git checkout: everything but dot files
+    subprocess.run(["git", "init", "-q", str(folder)], check=True)
+    names = packages.folder_names(themes.KIND, folder, skip_hidden=True)
+    assert names == ["README.md"]
+    assert "dist/" in packages.folder_names(themes.KIND, folder)         # installing (no skip_hidden) checks all

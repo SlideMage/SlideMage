@@ -270,3 +270,19 @@ def test_project_start_adds_them_without_asking(tmp_path, root, example, monkeyp
     assert boxes == []
     assert window.toast.shown == ["Manual: added 2 slide(s) of the Ollama plugin 1.0.0."]
     assert "\\slide{3bb-EN-Setup}" in deck(root)
+
+
+def test_the_extensions_row_says_which_block_clash_left_it_out(tmp_path, root):
+    first = make_extension(tmp_path, key="alpha", slides=("3ba-EN-Alpha",))
+    second = make_extension(tmp_path, key="beta", slides=("3ba-EN-Beta",))
+    other = make_extension(tmp_path, key="gamma", slides=("3ca-EN-Gamma",), block="3c")
+    # no project: the order alone decides
+    assert extension_sync.block_clash_notes(None, [second, first, other]) == {
+        "plugin-beta": "Its manual slides are not added to the manual: the Alpha plugin 1.0.0 uses the same slide ids "
+                       "(3b..)."}
+    # in a project, the one the project has keeps the block
+    sync(root, [second])
+    notes = extension_sync.block_clash_notes(root, [first, second, other])
+    assert notes == {"plugin-alpha": "Its manual slides are not added to this project's manual: the Beta plugin "
+                                     "1.0.0 uses the same slide ids (3b..)."}
+    assert extension_sync.block_clash_notes(root, [first, other]) == {}
