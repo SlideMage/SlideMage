@@ -36,3 +36,6 @@ tests/fixtures/theme_package/sample-theme/LICENSE:licence
 tests/fixtures/plugin_api_1.json:SUMMARISE
 tests/fixtures/plugin_api_1.json:summarise_request
 tests/fixtures/plugin_api_1.json:Cancelled
+
+# This fragment quotes the old names (it becomes a changelog entry).
+changes/chore-american-english.md
