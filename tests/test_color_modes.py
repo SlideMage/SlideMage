@@ -94,7 +94,7 @@ def test_an_explicit_role_line_wins_over_the_preset(tmp_path):
     assert b > g and r > g and (r, g, b) != canvas(compile_mode(tmp_path, "dark"))  # violet mixed with black
 
 
-def test_the_grey_preset_leaves_no_color(tmp_path):
+def test_the_gray_preset_leaves_no_color(tmp_path):
     pix = compile_mode(tmp_path, "gray")
     stray = [s for s in (pix.pixel(x, y) for x in range(0, pix.width, 7) for y in range(pix.height * 2 // 5, pix.height, 7))  # below the logo, which is an image
              if max(s[:3]) - min(s[:3]) > 3]

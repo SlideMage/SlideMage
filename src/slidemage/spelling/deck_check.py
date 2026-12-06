@@ -62,7 +62,7 @@ class DeckSpelling:
     missing: list[str] = field(default_factory=list)            # files the deck calls that do not exist
     unavailable: dict[str, str] = field(default_factory=dict)   # language -> why it was not checked
     unsupported: set[str] = field(default_factory=set)          # languages without a dictionary
-    cancelled: bool = False
+    canceled: bool = False
 
 
 def deck_files(ctx, deck) -> list[Path]:
@@ -91,7 +91,7 @@ def check_files(session: SpellingSession, ctx, paths: list[Path], report: Option
     by_word: dict[tuple[str, str], Finding] = {}
     for index, path in enumerate(paths):
         if cancel is not None and cancel.is_set():
-            result.cancelled = True
+            result.canceled = True
             break
         if report:
             report(index, len(paths), f"Checking {path.name}…")
@@ -115,7 +115,7 @@ def check_files(session: SpellingSession, ctx, paths: list[Path], report: Option
             key = (m.language, normalized(m.word).casefold())
             finding = by_word.setdefault(key, Finding(m.word, m.language))
             finding.occurrences.append(Occurrence(path, _line_of(line_starts, m.start), m.start, m.end, m.word))
-    if report and not result.cancelled:
+    if report and not result.canceled:
         report(len(paths), len(paths), "Done")
     result.findings = sorted(by_word.values(), key=lambda f: (-f.count, f.word.casefold(), f.language))
     return result

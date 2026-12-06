@@ -96,7 +96,7 @@ SLIDES_RENAME = "kitSlidesRename"
 SLIDES_NOTE = "kitSlidesNote"
 SLIDES_BULK_LABEL = "kitSlidesBulkLabel"
 
-# Centre column (ui/workspace/centre.py and its views).
+# Center column (ui/workspace/center.py and its views).
 SURFACE = "kitSurface"
 AI_PANEL = "kitAiPanel"
 AI_ROW = "kitAiRow"
@@ -106,7 +106,7 @@ SOURCE = "kitSource"
 SOURCE_NOTE = "kitSourceNote"
 SOURCE_FILE_NAME = "kitSourceFileName"
 SOURCE_BAR = "kitSourceBar"
-# The tabs above the views (ui/workspace/centre_tabs.py).
+# The tabs above the views (ui/workspace/center_tabs.py).
 TAB_STRIP = "kitTabStrip"
 TAB = "kitTab"
 TAB_LABEL = "kitTabLabel"
@@ -1013,7 +1013,7 @@ def build_kit_qss(t: Tokens, icons: Mapping[str, str]) -> str:
         {text(f"QLabel#{SHEET_SECTION}", TYPE.heading, t.text, 500)}
         {text(f'QLabel#{SHEET_SECTION}[major="true"]', TYPE.title, t.text, 600)}
         QFrame#{SECTION_RULE} {{ background-color: {t.line}; border: none; }}
-        /* The read-only route badge under a dialog's title: a grey pill, amber on Cloud. */
+        /* The read-only route badge under a dialog's title: a gray pill, amber on Cloud. */
         QFrame#{MODE_BADGE} {{ background-color: {t.bg}; border-radius: {RADIUS_PILL}px; }}
         QFrame#{MODE_BADGE}[cloud="true"] {{ background-color: {t.cloud_bg}; }}
         {text(f"QLabel#{MODE_BADGE_TEXT}", TYPE.small, t.text_2, 500)}
@@ -1166,7 +1166,7 @@ def build_kit_qss(t: Tokens, icons: Mapping[str, str]) -> str:
         QFrame#{CLOUD_CARD} QLabel#{ICON} {{ color: {t.cloud_solid}; }}
         {text(f"QFrame#{CLOUD_CARD} QLabel#{ASSISTANT_TITLE}", TYPE.control, t.cloud_fg, 600)}
 
-        /* Slide list: the find box is a white field on the grey page, the
+        /* Slide list: the find box is a white field on the gray page, the
            tree draws its own rows (slide_tree.py). */
         QLineEdit#{SLIDES_FIND} {{
             {font}
@@ -1201,7 +1201,7 @@ def build_kit_qss(t: Tokens, icons: Mapping[str, str]) -> str:
         }}
         {text(f"QLabel#{SLIDES_BULK_LABEL}", TYPE.body, t.text, 500)}
 
-        /* Centre column: containers are transparent on the white card, so a
+        /* Center column: containers are transparent on the white card, so a
            plain QFrame doesn't take the page color of the app-wide rule. */
         #{SURFACE} {{
             background-color: transparent;
@@ -1210,7 +1210,7 @@ def build_kit_qss(t: Tokens, icons: Mapping[str, str]) -> str:
             background-color: transparent;
             border-bottom: 1px solid {t.line};
         }}
-        /* The centre's tabs: a hairline under the strip; the tab shown has the inverse line the sheet tabs have. */
+        /* The center's tabs: a hairline under the strip; the tab shown has the inverse line the sheet tabs have. */
         QFrame#{TAB_STRIP} {{
             background-color: transparent;
             border-bottom: 1px solid {t.line};
@@ -1271,7 +1271,7 @@ def build_kit_qss(t: Tokens, icons: Mapping[str, str]) -> str:
         {text(f"QFrame#{DETAILS_PANEL} QLabel", TYPE.body, t.text)}
         {text(f"QLabel#{DETAILS_HEAD}", TYPE.body, t.text, 600)}
     
-        /* Side panels: the picker is a grey pill; a panel's content sits in grey boxes
+        /* Side panels: the picker is a gray pill; a panel's content sits in gray boxes
            whose rows are separated by hairlines. */
         QFrame#{PANEL_PICKER} {{
             background-color: {t.bg};
@@ -1373,7 +1373,7 @@ def build_kit_qss(t: Tokens, icons: Mapping[str, str]) -> str:
             font-weight: 500;
         }}
 
-        /* A grey box of rows (job panel, pre-check sheet). Not PANEL_BOX: its
+        /* A gray box of rows (job panel, pre-check sheet). Not PANEL_BOX: its
            label rule would override the icon labels' font. */
         QFrame#{LIST_BOX} QLabel {{
             font-size: {TYPE.body}px;

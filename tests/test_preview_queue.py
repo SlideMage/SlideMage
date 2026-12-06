@@ -66,8 +66,8 @@ def pane(qapp, tmp_path, monkeypatch):
 @pytest.fixture
 def gui_workspace(pane):
     view, _, _ = pane
-    centre = SimpleNamespace(preview=view, show_slide_tab=lambda: None, source=SimpleNamespace(file_for=lambda _: None))
-    workspace = GuiWorkspace(SimpleNamespace(project=view.state.project, state=view.state, centre=centre))
+    center = SimpleNamespace(preview=view, show_slide_tab=lambda: None, source=SimpleNamespace(file_for=lambda _: None))
+    workspace = GuiWorkspace(SimpleNamespace(project=view.state.project, state=view.state, center=center))
     yield workspace
     workspace.close()
 
@@ -292,7 +292,7 @@ def test_presentation_opens_pdf_without_rasterizing(pane, tmp_path, monkeypatch)
 
 
 @pytest.mark.parametrize('shared', [False, True])
-def test_new_revision_detaches_obsolete_pane_without_cancelling_other_consumers(pane, tmp_path, monkeypatch, shared):
+def test_new_revision_detaches_obsolete_pane_without_canceling_other_consumers(pane, tmp_path, monkeypatch, shared):
     from slidemage import preview_build
     from slidemage.preview_requests import PreviewRequest, RenderRequest, SourceRevision
 
@@ -350,9 +350,9 @@ def test_new_revision_detaches_obsolete_pane_without_cancelling_other_consumers(
         assert tool_result[0][0] == old_pdf
 
 
-def test_identical_inflight_revision_is_not_cancelled_when_save_joins_it(pane):
+def test_identical_inflight_revision_is_not_canceled_when_save_joins_it(pane):
     view, target, _ = pane
-    request = SimpleNamespace(cancelled=lambda: False, spec=request_for(view, target))
+    request = SimpleNamespace(canceled=lambda: False, spec=request_for(view, target))
     first = view._job(target, request=request)
     view._start(lambda: None, first)
     view._start(lambda: None, view._job(target, request=request))
@@ -360,7 +360,7 @@ def test_identical_inflight_revision_is_not_cancelled_when_save_joins_it(pane):
     view._pending = None
 
 
-def test_edit_then_undo_reacquires_request_that_was_cancelled_while_pending(pane, tmp_path, monkeypatch):
+def test_edit_then_undo_reacquires_request_that_was_canceled_while_pending(pane, tmp_path, monkeypatch):
     view, target, _ = pane
     pdf = pdf_at(tmp_path / 'latest.pdf')
     png = preview_png(pdf)
@@ -380,7 +380,7 @@ def test_edit_then_undo_reacquires_request_that_was_cancelled_while_pending(pane
     assert latest.request is old and first.cancel.is_set()
     view._start(lambda: None, latest)
     view._run(*view.launched[0])
-    assert latest.request is not old and not latest.request.cancelled()
+    assert latest.request is not old and not latest.request.canceled()
     view._run(*view.launched[-1])
     assert builds == ['BODY'] and view._page.pixmap is not None and not view._error
 
@@ -664,7 +664,7 @@ def test_refresh_tool_publishes_saved_artifact_through_gui_workspace(pane, gui_w
 def test_ui_all_views_captures_context_and_source_before_worker(pane, gui_workspace, monkeypatch, saved):
     view, target, path = pane
     view.app.assistant = SimpleNamespace(workspace=gui_workspace)
-    gui_workspace.window.centre.source = SimpleNamespace(file_for=lambda _: SimpleNamespace(
+    gui_workspace.window.center.source = SimpleNamespace(file_for=lambda _: SimpleNamespace(
         dirty=True, editor=SimpleNamespace(text=lambda: view.buffer[0])))
     monkeypatch.setattr(preview_view.render_check, 'confirm_render', lambda *a, **kw: True)
     view.buffer[0] = 'DRAFT'
@@ -734,12 +734,12 @@ def test_an_unfinished_tool_request_leaves_the_panes_queued_render(pane):
     view._start(lambda: None, job, debounce=True)
     queued = view._pending
     assert queued is not None and not job.request.done.is_set()
-    view.finish_render(job.request)      # the tool was cancelled or timed out
+    view.finish_render(job.request)      # the tool was canceled or timed out
     assert view._pending is queued and view._debounce.isActive()
     view._debounce.stop()
 
 
-def test_a_cancelled_tool_request_that_already_ended_leaves_the_panes_queued_render(pane, monkeypatch):
+def test_a_canceled_tool_request_that_already_ended_leaves_the_panes_queued_render(pane, monkeypatch):
     view, target, _ = pane
     running, stop = threading.Event(), threading.Event()
 
@@ -763,7 +763,7 @@ def test_a_cancelled_tool_request_that_already_ended_leaves_the_panes_queued_ren
     assert view._pending is queued and not view.logged
     view._debounce.stop()
     view._launch_pending()
-    assert view._active is job and job.request is not old and not job.request.cancelled()
+    assert view._active is job and job.request is not old and not job.request.canceled()
 
 
 @pytest.mark.parametrize('failure', ['missing', 'prepare'])
@@ -788,7 +788,7 @@ def test_palette_renders_resolve_live_focus_when_preview_is_hidden(pane, monkeyp
     path = path.with_name("bbb-EN-New-current.tex")
     path.write_text("NEW FOCUSED SLIDE")
     target = preview_target.for_path(view.state.project, path)
-    view.app.centre = SimpleNamespace(preview=view, _preview_context=lambda: (target, None, "New", None))
+    view.app.center = SimpleNamespace(preview=view, _preview_context=lambda: (target, None, "New", None))
     view.state.set_mode("source")
     seen = []
     monkeypatch.setattr(view, "_render_saved", lambda **kwargs: seen.append((view.target_path, kwargs)))
@@ -884,13 +884,13 @@ def test_steps_rendered_here_survive_the_poll_until_the_slide_is_saved(pane, mon
     assert view.model.steps.pages[key] is result
     asked = []
     monkeypatch.setattr(view, '_queue_steps', lambda *a: asked.append(a[1]))
-    monkeypatch.setattr(view, 'neighbours', lambda: [(target, None)])
+    monkeypatch.setattr(view, 'neighbors', lambda: [(target, None)])
     view._poll_selection()
     view._probe_steps()
     assert asked == []
     del view.model.steps.pages[key]
     view._probe_steps()
-    assert asked == [key, key]  # The slide and its neighbour (itself here).
+    assert asked == [key, key]  # The slide and its neighbor (itself here).
     stat = path.stat()
     os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 10**9))
     assert view._current_steps(target)[0] != key

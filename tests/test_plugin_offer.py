@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""First-start plugin offers, catalogue filtering and installation."""
+"""First-start plugin offers, catalog filtering and installation."""
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -11,11 +11,11 @@ from PySide6.QtWidgets import QApplication, QLabel
 
 from conftest import qapp as qapp
 from conftest import wait_until
-from slidemage.plugins import catalogue, installer, loader, upgrade
+from slidemage.plugins import catalog, installer, loader, upgrade
 from slidemage.ui.dialogs import plugin_offer
 from slidemage.ui.dialogs.plugin_offer import PluginOfferSheet
 from slidemage.ui.workspace import maintenance
-from test_plugin_settings_tab import (answer, catalogue_json, entry, fake_download, isolated as isolated, load_dev,
+from test_plugin_settings_tab import (answer, catalog_json, entry, fake_download, isolated as isolated, load_dev,
                                       sha, zip_plugin)
 
 
@@ -27,9 +27,9 @@ def serve(monkeypatch, *entries, error=None):
     def fetch(timeout=10):
         if error is not None:
             raise error
-        return catalogue.parse(catalogue_json(*entries))
+        return catalog.parse(catalog_json(*entries))
 
-    monkeypatch.setattr(catalogue, "fetch", fetch)
+    monkeypatch.setattr(catalog, "fetch", fetch)
 
 
 def open_sheet(qapp, **kwargs):
@@ -66,7 +66,7 @@ def cleanup_offer_sheets():
                 QCoreApplication.sendPostedEvents(sheet, QEvent.Type.DeferredDelete)
 
 
-CAT = catalogue.parse(catalogue_json(entry("alpha", "Alpha")))
+CAT = catalog.parse(catalog_json(entry("alpha", "Alpha")))
 
 
 # -- when it is shown
@@ -79,13 +79,13 @@ def test_nothing_offerable_shows_no_sheet_and_writes_no_flag(monkeypatch, qapp):
     shown = []
     monkeypatch.setattr(maintenance, "PluginOfferSheet", lambda *a, **k: shown.append(1))
     for plugins in ((), (entry("future", requires=">=1.99"),)):
-        maintenance.on_plugin_offer_fetched(window_with_log(), catalogue.parse(catalogue_json(*plugins)))
+        maintenance.on_plugin_offer_fetched(window_with_log(), catalog.parse(catalog_json(*plugins)))
     load_dev(monkeypatch, "hello")
-    maintenance.on_plugin_offer_fetched(window_with_log(), catalogue.parse(catalogue_json(entry("hello"))))
+    maintenance.on_plugin_offer_fetched(window_with_log(), catalog.parse(catalog_json(entry("hello"))))
     assert shown == [] and not upgrade.offer_seen()
 
 
-@pytest.mark.parametrize("error", [catalogue.CatalogueError("offline"), catalogue.CatalogueTooNew()])
+@pytest.mark.parametrize("error", [catalog.CatalogError("offline"), catalog.CatalogTooNew()])
 def test_offline_or_too_new_shows_no_sheet_and_writes_no_flag(monkeypatch, qapp, error):
     monkeypatch.setattr(maintenance, "PluginOfferSheet", lambda *a, **k: pytest.fail("shown"))
     logged = []
@@ -94,12 +94,12 @@ def test_offline_or_too_new_shows_no_sheet_and_writes_no_flag(monkeypatch, qapp,
     assert logged and not upgrade.offer_seen()
 
 
-def test_offerable_opens_the_sheet_with_the_prefetched_catalogue(monkeypatch, qapp):
+def test_offerable_opens_the_sheet_with_the_prefetched_catalog(monkeypatch, qapp):
     monkeypatch.setattr(upgrade, "migrations_due", lambda _ctx: {})
     def no_fetch(timeout=10):
         raise AssertionError("fetched again")
 
-    monkeypatch.setattr(catalogue, "fetch", no_fetch)
+    monkeypatch.setattr(catalog, "fetch", no_fetch)
     opened = []
     monkeypatch.setattr(PluginOfferSheet, "exec", lambda self: (opened.append(self), self.close_button.click()))
     real = PluginOfferSheet
@@ -110,7 +110,7 @@ def test_offerable_opens_the_sheet_with_the_prefetched_catalogue(monkeypatch, qa
 
 def test_show_fetches_on_a_thread_and_emits(monkeypatch, qapp):
     monkeypatch.setattr(upgrade, "migrations_due", lambda _ctx: {})
-    monkeypatch.setattr(catalogue, "fetch", lambda timeout=10: CAT)
+    monkeypatch.setattr(catalog, "fetch", lambda timeout=10: CAT)
     got = []
     window = SimpleNamespace(project=None, plugin_offer_fetched=SimpleNamespace(emit=got.append))
     maintenance.show_plugin_offer(window)
@@ -128,7 +128,7 @@ def test_the_restart_the_sheet_asked_for(monkeypatch, qapp):
     class FakeSheet:
         restart_requested = True
 
-        def __init__(self, parent, *, preselected, catalogue_data, onboarding=True):
+        def __init__(self, parent, *, preselected, catalog_data, onboarding=True):
             pass
 
         def exec(self):
@@ -143,7 +143,7 @@ def test_the_restart_the_sheet_asked_for(monkeypatch, qapp):
 
 def test_a_failing_sheet_leaves_the_flag_alone(monkeypatch, qapp):
     monkeypatch.setattr(upgrade, "migrations_due", lambda _ctx: {})
-    def broken(parent, *, preselected, catalogue_data, onboarding=True):
+    def broken(parent, *, preselected, catalog_data, onboarding=True):
         raise RuntimeError("no sheet")
 
     monkeypatch.setattr(maintenance, "PluginOfferSheet", broken)
@@ -152,7 +152,7 @@ def test_a_failing_sheet_leaves_the_flag_alone(monkeypatch, qapp):
     assert not upgrade.offer_seen()
 
 
-def migration_env(monkeypatch, used=None, release="v8.0.0"):
+def migration_env(monkeypatch, used=None, release="v0.8.0.0"):
     monkeypatch.setattr(upgrade, "MIGRATIONS", [upgrade.Migration("alpha", release)])
     monkeypatch.setattr(upgrade, "used_features", lambda ctx: {"alpha": "Your decks use Alpha"} if used is None else used)
     opened = []
@@ -160,7 +160,7 @@ def migration_env(monkeypatch, used=None, release="v8.0.0"):
     class FakeSheet:
         restart_requested = False
 
-        def __init__(self, parent, *, preselected, catalogue_data, onboarding=True):
+        def __init__(self, parent, *, preselected, catalog_data, onboarding=True):
             self.args = (dict(preselected), onboarding)
             opened.append(self.args)
             self.ids = dict(preselected)
@@ -231,7 +231,7 @@ def test_preselected_plugins_are_ticked_with_their_reason(qapp, monkeypatch):
 # -- offline and too new
 
 def test_offline_says_so_and_offers_a_file(qapp, monkeypatch, tmp_path):
-    serve(monkeypatch, error=catalogue.CatalogueError("Could not load the plugin list: offline"))
+    serve(monkeypatch, error=catalog.CatalogError("Could not load the plugin list: offline"))
     sheet = open_sheet(qapp)
     assert sheet.status.text() == "The list of plugins could not be loaded."
     assert sheet.file_button.isVisibleTo(sheet) and sheet.close_button.text() == "Not now"
@@ -246,7 +246,7 @@ def test_offline_says_so_and_offers_a_file(qapp, monkeypatch, tmp_path):
 
 
 def test_a_file_that_is_refused_installs_nothing(qapp, monkeypatch, tmp_path):
-    serve(monkeypatch, error=catalogue.CatalogueError("offline"))
+    serve(monkeypatch, error=catalog.CatalogError("offline"))
     sheet = open_sheet(qapp)
     monkeypatch.setattr(plugin_offer, "pick_plugin_file", lambda parent: zip_plugin(tmp_path))
     answer(monkeypatch, False)
@@ -254,8 +254,8 @@ def test_a_file_that_is_refused_installs_nothing(qapp, monkeypatch, tmp_path):
     assert not (loader.plugins_dir() / "hello").exists() and not sheet.restart_button.isVisibleTo(sheet)
 
 
-def test_a_catalogue_from_the_future(qapp, monkeypatch):
-    serve(monkeypatch, error=catalogue.CatalogueTooNew())
+def test_a_catalog_from_the_future(qapp, monkeypatch):
+    serve(monkeypatch, error=catalog.CatalogTooNew())
     sheet = open_sheet(qapp)
     assert sheet.status.text() == "Update SlideMage to see plugins."
     assert not sheet.file_button.isVisibleTo(sheet) and not sheet.install_button.isVisibleTo(sheet)
@@ -272,7 +272,7 @@ def test_rejecting_the_sheet_marks_the_offer_seen(qapp, monkeypatch):
 
 
 def test_not_now_while_offline_writes_the_flag(qapp, monkeypatch):
-    serve(monkeypatch, error=catalogue.CatalogueError("offline"))
+    serve(monkeypatch, error=catalog.CatalogError("offline"))
     sheet = open_sheet(qapp)
     sheet.close_button.click()
     assert upgrade.offer_seen()

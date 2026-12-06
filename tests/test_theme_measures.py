@@ -40,7 +40,7 @@ def test_a_typed_length_in_bp():
 
 def test_which_marks_a_field_gets():
     top = marks("SMTopMargin", 60.0, GEOMETRY)
-    assert top[0] == Mark("h", 60.0, "Top Margin 21.2 mm", True, arrow=True)       # labelled in the display unit
+    assert top[0] == Mark("h", 60.0, "Top Margin 21.2 mm", True, arrow=True)       # labeled in the display unit
     assert marks("SMTopMargin", 60.0, GEOMETRY, "pt")[0].label == "Top Margin 60.2 pt"
     assert top[1].at == 25.23 and not top[1].focus
     assert marks("SMTopMargin", None, GEOMETRY)[0].at == 41.58          # as rendered

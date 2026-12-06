@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The plugin catalogue: parsing the website's index (schema 1), best_release, and fetch with its cache."""
+"""The plugin catalog: parsing the website's index (schema 1), best_release, and fetch with its cache."""
 from __future__ import annotations
 
 import copy
@@ -12,18 +12,18 @@ from pathlib import Path
 import pytest
 
 from slidemage.plugin_api import SUPPORTED_API_VERSIONS
-from slidemage.plugins import catalogue, loader
-from slidemage.plugins.catalogue import (
-    CATALOGUE_ENV,
-    CATALOGUE_URL,
-    CatalogueError,
-    CatalogueTooNew,
+from slidemage.plugins import catalog, loader
+from slidemage.plugins.catalog import (
+    CATALOG_ENV,
+    CATALOG_URL,
+    CatalogError,
+    CatalogTooNew,
     best_release,
     parse,
 )
 from slidemage.version import VERSION_NUMBER
 
-FIXTURES = Path(__file__).parent / "fixtures" / "catalogue"
+FIXTURES = Path(__file__).parent / "fixtures" / "catalog"
 SCHEMA_FILE = FIXTURES / "plugins-index.schema.json"
 HELLO_SHA = "a72af2022f7b2a5b161964d6e55376815e76be50c8645e2d02ee2dc7358c00f9"
 
@@ -39,7 +39,7 @@ def _json(name: str) -> dict:
 @pytest.fixture(autouse=True)
 def isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(loader.project, "config_dir", lambda: tmp_path / "config")
-    monkeypatch.delenv(CATALOGUE_ENV, raising=False)
+    monkeypatch.delenv(CATALOG_ENV, raising=False)
     monkeypatch.setenv("no_proxy", "127.0.0.1,localhost")
     monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
 
@@ -71,7 +71,7 @@ def server():
 
 
 def _cache_path() -> Path:
-    return loader.plugins_dir() / catalogue.CACHE_NAME
+    return loader.plugins_dir() / catalog.CACHE_NAME
 
 
 def test_plugin_release_lookup_respects_app_and_api_compatibility():
@@ -80,10 +80,10 @@ def test_plugin_release_lookup_respects_app_and_api_compatibility():
     assert (plugin.id, extra.id, extra.recommended) == ("multi-release", "extra-tools", True)
     assert not hasattr(cat, "themes") and not hasattr(plugin, "color")
     for app, apis, version in (
-        ("v9.0.0", {1}, "1.0.0"),
-        ("v9.0.0", {1, 2}, "1.5.0"),
+        ("v0.9.0.0", {1}, "1.0.0"),
+        ("v0.9.0.0", {1, 2}, "1.5.0"),
         ("v99.0.0", {1}, "2.0.0"),
-        ("v8.64.0", {1, 2}, None),
+        ("v0.8.64.0", {1, 2}, None),
     ):
         release = best_release(plugin, app, apis)
         assert (release.version if release else None) == version, (app, apis)
@@ -116,21 +116,21 @@ def test_invalid_plugin_entries_are_skipped_without_hiding_good_entries():
 def test_host_storage_ids_are_left_out():
     data = _json("index-test.json")
     hello = data["plugins"][0]
-    reserved = ["settings", "secrets", "pending", "staging", "old", "state", "catalogue"]
+    reserved = ["settings", "secrets", "pending", "staging", "old", "state", "catalog"]
     data["plugins"].extend({**hello, "id": plugin_id} for plugin_id in reserved)
     assert [p.id for p in parse(data).plugins] == ["hello"]
 
 
-def test_invalid_catalogue_headers_are_rejected():
+def test_invalid_catalog_headers_are_rejected():
     data = _json("index-test.json")
-    with pytest.raises(CatalogueError, match="bad plugins_page"):
+    with pytest.raises(CatalogError, match="bad plugins_page"):
         parse({**data, "plugins_page": "http://slidemage.org/plugins/"})
-    with pytest.raises(CatalogueError, match="not a JSON object"):
+    with pytest.raises(CatalogError, match="not a JSON object"):
         parse([])  # type: ignore[arg-type]
     del data["schema"]
-    with pytest.raises(CatalogueError, match="no schema number") as error:
+    with pytest.raises(CatalogError, match="no schema number") as error:
         parse(data)
-    assert not isinstance(error.value, CatalogueTooNew)
+    assert not isinstance(error.value, CatalogTooNew)
 
 
 @pytest.mark.parametrize("name", ["index-test.json", "index-multi.json"])
@@ -142,54 +142,54 @@ def test_fixtures_validate_against_schema(name):
 
 def test_fetch_rejects_invalid_responses_without_writing_cache(server, monkeypatch):
     state, url = server
-    monkeypatch.setenv(CATALOGUE_ENV, url)
+    monkeypatch.setenv(CATALOG_ENV, url)
     path = _cache_path()
 
     state.update(status=500, body=b"oops")
-    with pytest.raises(CatalogueError, match="Could not load the plugin list"):
-        catalogue.fetch(timeout=5)
+    with pytest.raises(CatalogError, match="Could not load the plugin list"):
+        catalog.fetch(timeout=5)
     assert not path.exists()
 
     state.update(status=200, body=b"<html>not json</html>")
-    with pytest.raises(CatalogueError, match="not valid JSON"):
-        catalogue.fetch(timeout=5)
+    with pytest.raises(CatalogError, match="not valid JSON"):
+        catalog.fetch(timeout=5)
     assert not path.exists()
 
     state["body"] = json.dumps({**_json("index-test.json"), "schema": 2}).encode()
-    with pytest.raises(CatalogueTooNew):
-        catalogue.fetch(timeout=5)
+    with pytest.raises(CatalogTooNew):
+        catalog.fetch(timeout=5)
     assert not path.exists()
 
 
 def test_fetch_uses_override_and_preserves_cache_on_errors(server, monkeypatch):
     state, url = server
-    assert catalogue.catalogue_url() == CATALOGUE_URL == "https://slidemage.org/plugins/index.json"
-    monkeypatch.setenv(CATALOGUE_ENV, f"  {url} ")
-    assert catalogue.catalogue_url() == url
+    assert catalog.catalog_url() == CATALOG_URL == "https://slidemage.org/plugins/index.json"
+    monkeypatch.setenv(CATALOG_ENV, f"  {url} ")
+    assert catalog.catalog_url() == url
     path = _cache_path()
-    assert catalogue.cached() is None
+    assert catalog.cached() is None
 
     raw = state["body"] = _raw("index-test.json")
-    cat = catalogue.fetch(timeout=5)
+    cat = catalog.fetch(timeout=5)
     (hello,) = cat.plugins
     release = best_release(hello)
     assert hello.id == "hello" and cat.citations == []
     assert (release.version, release.size, release.sha256) == ("0.1.0", 12357, HELLO_SHA)
-    assert path.read_bytes() == raw and catalogue.cached() == cat
+    assert path.read_bytes() == raw and catalog.cached() == cat
     assert not list(path.parent.glob(f".{path.name}.*.tmp"))
 
     state["body"] = json.dumps({**_json("index-test.json"), "schema": 2}).encode()
-    with pytest.raises(CatalogueTooNew, match="Update SlideMage to see plugins"):
-        catalogue.fetch(timeout=5)
+    with pytest.raises(CatalogTooNew, match="Update SlideMage to see plugins"):
+        catalog.fetch(timeout=5)
     assert path.read_bytes() == raw
 
-    monkeypatch.setenv(CATALOGUE_ENV, "http://127.0.0.1:1/index.json")
-    with pytest.raises(CatalogueError, match="Could not load the plugin list"):
-        catalogue.fetch(timeout=2)
-    assert path.read_bytes() == raw and catalogue.cached() == cat
+    monkeypatch.setenv(CATALOG_ENV, "http://127.0.0.1:1/index.json")
+    with pytest.raises(CatalogError, match="Could not load the plugin list"):
+        catalog.fetch(timeout=2)
+    assert path.read_bytes() == raw and catalog.cached() == cat
 
     path.write_bytes(b"{not json")
-    assert catalogue.cached() is None
+    assert catalog.cached() is None
 
 
 def _citation_entry(**changes) -> dict:
@@ -217,10 +217,10 @@ def test_citation_formats_are_read_and_incompatible_releases_are_skipped():
     assert [c.id for c in found] == ["apa", "chicago"]
     apa, chicago = found
     assert apa.name == "APA 7" and apa.preview.endswith("preview.png") and chicago.preview is None
-    release = catalogue.best_citation_release(apa, "v0.14.20")
+    release = catalog.best_citation_release(apa, "v0.14.20")
     assert (release.version, release.size, release.sha256) == ("1.0.0", 70195, "a" * 64)
     assert not hasattr(release, "api_version")
-    assert catalogue.best_citation_release(apa, "v100.0.0").version == "2.0.0"
-    assert catalogue.best_citation_release(apa, "v0.12.0") is None
+    assert catalog.best_citation_release(apa, "v100.0.0").version == "2.0.0"
+    assert catalog.best_citation_release(apa, "v0.12.0") is None
     data["citations"] = "not a list"
     assert parse(data).citations == []

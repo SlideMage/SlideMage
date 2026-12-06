@@ -2,12 +2,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The command palette, Ctrl+K (⌘K on a Mac): one box for everything (UI_REDESIGN_PLAN.md, step 8).
 
-A centred overlay over the window. Typing filters, word by word, the commands of the
+A centered overlay over the window. Typing filters, word by word, the commands of the
 registry (actions.py, grouped as there; "Slide 1y8" holds what acts on the focused slide),
 the slides of the open deck and the other slides of the project ("Go to slide"), and the
 decks ("Go to deck"). From three characters on, the project's source files are searched
 for the text too (slide_search.py) on a worker thread, started a moment after the last key
-and cancelled when the text changes, so that typing stays fast. "Ask the chat" sends the text
+and canceled when the text changes, so that typing stays fast. "Ask the chat" sends the text
 to the chat (about the focused slide).
 
 Keys: ↑ ↓ move, ↵ runs, Esc closes; a click on a row runs it, a click outside closes.
@@ -392,7 +392,7 @@ class CommandPalette(QWidget):
         root = self._window.project.root
 
         def search(cancel):
-            return slide_search.search_project(query, root, cancelled=cancel.is_set)
+            return slide_search.search_project(query, root, canceled=cancel.is_set)
 
         def done(hits, error) -> None:
             if error is not None:

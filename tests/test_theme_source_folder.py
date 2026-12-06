@@ -139,12 +139,12 @@ def test_the_window_saves_the_theme_source_without_rendering_decks(qapp, repo_fo
     renders: list = []
     monkeypatch.setattr(window, "theme_installed", renders.append)
     window.open_theme_editor(path)
-    tab = window.centre.source.file_for(path)
+    tab = window.center.source.file_for(path)
     assert tab is not None and tab.theme_side.place.kind == "source"
     assert not tab.theme_side.place_label.isHidden() and str(repo_folder) in tab.theme_side.place_label.text()
     assert tab.theme_form.model.home == repo_folder and tab.theme_sample._home_args() == {"home": repo_folder}
     tab.theme_form.apply(lambda: tab.theme_form.model.set_value("SMLogoHeight", "4ex"))
-    assert window.centre.source.save()
+    assert window.center.source.save()
     assert r"\SMLogoHeight}{4ex}" in path.read_text(encoding="utf-8").replace(" ", "")
     assert window._themes_written == set() and renders == []
     assert not (window.project.root / path.name).exists()

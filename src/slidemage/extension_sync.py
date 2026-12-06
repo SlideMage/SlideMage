@@ -25,7 +25,7 @@ The slides reach the deck through a region of ``decks/slidemage-manual.tex`` tha
     % <<< SlideMage extensions
 
 A chapter only for a kind with slides, extensions in name order. What lies between the markers is left out of the
-deck's hash (normalised_deck), so the manual deck keeps getting the manual's updates. Only projects whose manual is
+deck's hash (normalized_deck), so the manual deck keeps getting the manual's updates. Only projects whose manual is
 there get extension slides; an extension slide whose id the project already uses for a slide of its own is not synced,
 and of two extensions that claim one id block, the one already in the project (else the first by kind and key) wins.
 
@@ -71,7 +71,7 @@ _BODY_RE_B = re.compile(_BODY_RE.pattern.encode(), _BODY_RE.flags & ~re.UNICODE)
 _PREAMBLE_RE_B = re.compile(_PREAMBLE_RE.pattern.encode(), _PREAMBLE_RE.flags & ~re.UNICODE)
 
 
-def normalised_deck(data: bytes) -> bytes:
+def normalized_deck(data: bytes) -> bytes:
     """The manual deck without what SlideMage wrote between its extension markers (the markers stay), for hashing:
     the bundled deck, whose regions are empty, hashes as it always did."""
     for pattern in (_PREAMBLE_RE_B, _BODY_RE_B):

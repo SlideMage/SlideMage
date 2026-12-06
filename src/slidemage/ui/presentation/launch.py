@@ -27,7 +27,7 @@ from .controller import PresentationController
 class StartSlide:
     """Where "Present from current slide" starts: the slide's place among the frames the presenter PDF has (its
     `ordinal`, 1-based, counted over the slides the Instructor view typesets), `slides` of them in all, and its title
-    to recognise it by. `ordinal` None: no slide to start at (`note` says why); the talk then starts at page 1."""
+    to recognize it by. `ordinal` None: no slide to start at (`note` says why); the talk then starts at page 1."""
     ordinal: Optional[int]
     slides: int = 0
     title: str = ""
@@ -140,7 +140,7 @@ def _compile_then_present(window, deck: Deck, start_slide: Optional[StartSlide] 
     from ..workspace import compile_actions
     compile_actions.compile_current(window, "presenter")
     if not window.compile.running:
-        return                                    # it did not start (busy, cancelled, nothing to typeset)
+        return                                    # it did not start (busy, canceled, nothing to typeset)
 
     def settled(_run) -> None:
         window.compile.settled.disconnect(settled)

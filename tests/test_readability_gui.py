@@ -74,7 +74,7 @@ def shown_buttons(env) -> list[str]:
 
 
 def no_slide_in_view(env, monkeypatch) -> None:
-    monkeypatch.setattr(type(env.window.centre), "path", property(lambda _self: None))
+    monkeypatch.setattr(type(env.window.center), "path", property(lambda _self: None))
 
 
 def deck_pdf(env, *draws):
@@ -97,7 +97,7 @@ def test_the_slide_command_checks_a_draft_and_check_again_uses_the_edited_buffer
     assert "Body text · 2.8 % of slide height, needs ≥ 3.3 · 3 lines" in texts
     assert "An ordinary line of body text" in texts
 
-    env.window.centre.source.current.editor.insertPlainText("% edited\n")
+    env.window.center.source.current.editor.insertPlainText("% edited\n")
     env.panel.again.click()
     assert env.panel.report is None
     finished(env)
@@ -105,7 +105,7 @@ def test_the_slide_command_checks_a_draft_and_check_again_uses_the_edited_buffer
     bare_id, text, view, language, _ = env.renders[-1]
     assert (bare_id, view, language) == ("abc", "during-course", "EN")
     # Without the version line's "+": the app may add it to the buffer after the render took the text (CI, 2026-11-30).
-    shown = env.window.centre.slide_text(env.path)
+    shown = env.window.center.slide_text(env.path)
     assert "% edited\n" in text and slide_versioning.without_plus(text) == slide_versioning.without_plus(shown)
     assert env.path.read_bytes() == before
     assert env.panel.report.slides[0].findings == []

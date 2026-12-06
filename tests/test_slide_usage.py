@@ -122,7 +122,7 @@ def test_dialog_defaults_to_leaving_calls_as_written(ctx, project, qapp, monkeyp
 
     # no deck calls it, no translation: nothing to ask
     assert dialogs.ask_deck_versions(None, ctx.root, replace(cap, usages=[]), current, "patch") == dialogs.DeckVersions({}, None)
-    # several decks: the dialog's answer; cancelling gives None
+    # several decks: the dialog's answer; canceling gives None
     answers = iter([QDialog.DialogCode.Accepted, QDialog.DialogCode.Rejected])
     monkeypatch.setattr(dialogs.SlideUsageDialog, "exec", lambda self: next(answers))
     asked = dialogs.ask_deck_versions(None, ctx.root, cap, current, "patch")

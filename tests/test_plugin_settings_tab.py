@@ -19,7 +19,7 @@ import pytest
 from PySide6.QtWidgets import QLabel, QScrollArea, QWidget
 
 from conftest import answer, build_window, make_project, qapp as qapp, wait_until
-from slidemage.plugins import catalogue, installer, loader, session, updates
+from slidemage.plugins import catalog, installer, loader, session, updates
 from slidemage.plugins.registry import Registrar
 from slidemage.project import ProjectContext
 from slidemage.ui.dialogs import settings_plugins
@@ -37,7 +37,7 @@ HELLO_SHA = "0" * 64
 def isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(loader.project, "config_dir", lambda: tmp_path / "config")
     monkeypatch.delenv(loader.PATH_ENV, raising=False)
-    monkeypatch.delenv(catalogue.CATALOGUE_ENV, raising=False)
+    monkeypatch.delenv(catalog.CATALOG_ENV, raising=False)
     monkeypatch.setenv("no_proxy", "127.0.0.1,localhost")
     monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
     installer._changed.clear()
@@ -79,7 +79,7 @@ def app(qapp, tmp_path):
 
 
 def load_plugins():
-    session.set_loaded(loader.load_all(Registrar, "v8.64.0"))
+    session.set_loaded(loader.load_all(Registrar, "v0.8.64.0"))
 
 
 def load_dev(monkeypatch, *names):
@@ -104,13 +104,13 @@ def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def catalogue_json(*plugins, schema=1):
+def catalog_json(*plugins, schema=1):
     return {"schema": schema, "generated": "2026-10-27T11:45:44Z", "plugins_page": "https://example.org/all/",
             "plugins": list(plugins)}
 
 
 def entry(plugin_id="hello", name="Hello", version="0.1.0", sha256=HELLO_SHA, size=100, recommended=False,
-          network=(), requires=">=8.0"):
+          network=(), requires=">=0.8.0"):
     return {
         "id": plugin_id, "name": name, "summary": f"{name} does things.", "homepage": "https://example.org/",
         "source": "https://example.org/src", "icon": None, "license": "GPL-3.0-or-later", "maintainer": "Test",
@@ -121,9 +121,9 @@ def entry(plugin_id="hello", name="Hello", version="0.1.0", sha256=HELLO_SHA, si
 
 
 def write_cache(*plugins):
-    path = loader.plugins_dir() / catalogue.CACHE_NAME
+    path = loader.plugins_dir() / catalog.CACHE_NAME
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(catalogue_json(*plugins)), encoding="utf-8")
+    path.write_text(json.dumps(catalog_json(*plugins)), encoding="utf-8")
 
 
 def fake_download(monkeypatch, source):
@@ -313,7 +313,7 @@ def test_download_checks_size_and_cap(tmp_path, file_server):
         installer.download(tmp_path.as_uri(), dest)
 
 
-# -- the catalogue
+# -- the catalog
 
 def test_available_list_from_the_cache(app, monkeypatch):
     load_dev(monkeypatch, "hello")
@@ -324,10 +324,10 @@ def test_available_list_from_the_cache(app, monkeypatch):
     assert "Recommended" in all_text(tab.available["alpha"]) and "Contacts: x.org" in all_text(tab.available["alpha"])
     assert tab.available["alpha"].install_button.isEnabled()
     assert not tab.available["future"].install_button.isEnabled()
-    assert tab.catalogue.plugins_page == "https://example.org/all/"
+    assert tab.catalog.plugins_page == "https://example.org/all/"
 
 
-def test_catalogue_install_checks_download_and_hash_and_asks_about_updates(app, tmp_path, monkeypatch, auto_answers):
+def test_catalog_install_checks_download_and_hash_and_asks_about_updates(app, tmp_path, monkeypatch, auto_answers):
     archive = zip_plugin(tmp_path)
     installed = loader.plugins_dir() / "hello" / "plugin.toml"
     write_cache(entry("hello", sha256="2" * 64))
@@ -364,7 +364,7 @@ def test_catalogue_install_checks_download_and_hash_and_asks_about_updates(app, 
     assert updates.auto_choice("hello") is False
 
 
-class CatalogueServer:
+class CatalogServer:
     def __init__(self):
         self.body, self.status = b"", 200
         outer = self
@@ -390,8 +390,8 @@ class CatalogueServer:
 
 @pytest.fixture
 def server(monkeypatch):
-    s = CatalogueServer()
-    monkeypatch.setenv(catalogue.CATALOGUE_ENV, s.url)
+    s = CatalogServer()
+    monkeypatch.setenv(catalog.CATALOG_ENV, s.url)
     yield s
     s.close()
 
@@ -399,13 +399,13 @@ def server(monkeypatch):
 def test_check_refreshes_the_list_and_preserves_it_when_too_new(app, server):
     tab = PluginsTab(app)
     assert not tab.available
-    server.body = json.dumps(catalogue_json(entry("hello"))).encode()
+    server.body = json.dumps(catalog_json(entry("hello"))).encode()
     tab.check_button.click()
     idle(tab)
     assert list(tab.available) == ["hello"] and "up to date" in tab.plugin_status.text()
-    assert (loader.plugins_dir() / catalogue.CACHE_NAME).is_file()
+    assert (loader.plugins_dir() / catalog.CACHE_NAME).is_file()
 
-    server.body = json.dumps(catalogue_json(schema=2)).encode()
+    server.body = json.dumps(catalog_json(schema=2)).encode()
     tab.check_button.click()
     idle(tab)
     assert tab.plugin_status.text() == "Update SlideMage to see plugins." and list(tab.available) == ["hello"]
@@ -413,7 +413,7 @@ def test_check_refreshes_the_list_and_preserves_it_when_too_new(app, server):
 
 def test_check_for_plugins_offline_keeps_the_cache(app, monkeypatch):
     write_cache(entry("hello"))
-    monkeypatch.setenv(catalogue.CATALOGUE_ENV, "http://127.0.0.1:9/index.json")
+    monkeypatch.setenv(catalog.CATALOG_ENV, "http://127.0.0.1:9/index.json")
     tab = PluginsTab(app)
     tab.check_button.click()
     idle(tab)
@@ -470,7 +470,7 @@ def test_check_for_updates_leaves_the_tab_where_it_is(app, qapp, monkeypatch):
     """The check says what it does under the Plugins heading, so it does not scroll up to the status line (user,
     2026-12-06); its button is a real button next to "Explore plugins on SlideMage.org"."""
     write_cache(entry("hello"))
-    monkeypatch.setenv(catalogue.CATALOGUE_ENV, "http://127.0.0.1:9/index.json")
+    monkeypatch.setenv(catalog.CATALOG_ENV, "http://127.0.0.1:9/index.json")
     tab = PluginsTab(app)
     area = QScrollArea()
     area.setWidget(tab)

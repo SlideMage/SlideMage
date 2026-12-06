@@ -125,7 +125,7 @@ screenshots.
   opens the SlideMage manual. Snapshot, previews, slide versions, the .bib file, project compatibility, version
   history and the update check are also in Deck settings → General → Maintenance and Settings → Project / About.
 - **Left:** the slide list in sections (find, drag and drop, multi-select, *Call as*
-  variants, undo); **centre:** the focused slide as a page, as source (with lint, Insert,
+  variants, undo); **center:** the focused slide as a page, as source (with lint, Insert,
   Cite, QR, Ask AI to fix), side by side, or as facts (rename, duplicate, delete);
   **right:** one side panel for the slide (used in decks, versions, visibility,
   citations, language, image descriptions, transcript entry, speaker notes) above the AI
@@ -202,7 +202,7 @@ screenshots.
   AI dialogs show the route read-only as a small badge under their title); each route keeps its own models and its own chat draft
   and conversation, a task a route cannot do is
   refused instead of using another route, and the first cloud request in a project says
-  what will be sent. AI requests honour the proxy settings of the network, and **Stop** ends a connection
+  what will be sent. AI requests honor the proxy settings of the network, and **Stop** ends a connection
   that is stuck. On Cloud · Claude Code the body is a terminal running the user's own installed `claude`
   in the project folder (permissions are Claude Code's). In **AI setup → Chat**, choose a
   saved model and effort for new sessions. While Claude Code is running, a changed default asks
@@ -375,7 +375,7 @@ shows it and opens the log folder. `slidemage --debug` turns it on for one run a
 
 The app writes one file per session, `app_<date>_<time>_<pid>.log`, starting with what produced it: the version,
 Python, Qt, the system, the TeX programs found and the `SLIDEMAGE_` environment variables. Claude Code hooks, plugin
-entry points and the preview rasteriser share one file per kind (`hook.log`, `plugin.log`, `raster.log`). When a session
+entry points and the preview rasterizer share one file per kind (`hook.log`, `plugin.log`, `raster.log`). When a session
 starts, the oldest files go beyond 20 sessions or 100 MB in all, and a file moves to `.1` at 10 MB.
 
 Each line has the time, the seconds since the process started, the level, the area, the process, the thread and
@@ -508,7 +508,7 @@ Installed plugins are in `plugins/<id>/` inside SlideMage's settings folder:
 `~/.config/slidemage/` on Linux (or `$XDG_CONFIG_HOME`),
 `~/Library/Application Support/SlideMage/` on macOS, `%APPDATA%\SlideMage\` on
 Windows. The same folder holds `plugins/state.json` (the plugins switched off),
-`plugins/catalogue.json` (the last list, for offline use) and
+`plugins/catalog.json` (the last list, for offline use) and
 `plugins/settings/<id>.json` (each plugin's settings). Caches go to the per-user
 cache folder, not the project. Removing a plugin moves its folder to `plugins/.old/`,
 which is deleted at the next start.
@@ -736,7 +736,7 @@ shows them all on.
   pull-ups of the frames the automatic Top Margin does not manage (`\SMContentTopShift`,
   `\SMColumnsTopCorrection`, `\SMColumnsTTopCompensation`). Everything else it held until v10.7.0 is
   read from the font where it is used, or is a hook of the catalog, since v10.8.0: the footer text's drop
-  (the frame number's ink centred in the footer box, from the digits' glyph boxes), the box of the label
+  (the frame number's ink centered in the footer box, from the digits' glyph boxes), the box of the label
   of the lettered and numbered lists (`\SMLabelItemWidth`, the widest of a) to c) and 1) to 9) in the list's
   font, with the gap `\SMLabelItemGap`), the numeral column of a nested enumerate (the widest numeral plus
   `\SMEnumerateNestedSlotExtra`, then `\SMEnumerateNestedLabelGap`), the footnotes' offset
@@ -845,7 +845,7 @@ shows them all on.
   `decks/slidemage-manual.tex`, is the demo deck in it.
 - `latex/SlideMage_template_grayscale.tex` — the **grayscale template** (since v10.18.0),
   a second look that ships with SlideMage and the starting point to copy for a template of your
-  own: Latin Modern Roman (the `lmroman` profile), greys only, en dashes as bullets, numbered
+  own: Latin Modern Roman (the `lmroman` profile), grays only, en dashes as bullets, numbered
   footnotes, a taller title bar and footer, more room around the SlideMage logo and wider
   margins, all of it through catalog settings with a comment each. The regression harness
   compiles the manual under it too (`tools/framework_regression_repo.json`).
@@ -1712,7 +1712,7 @@ coming up counts as used), within a deck the
 instructor version comes first, then During course and After course, and within a version
 the slides start where you last looked. A deck whose files did not change is not rendered
 again. Whatever you do stops it: a render you ask for, a compile or an AI task goes first, and
-the slider's renders never wait for it. A small dial at the bottom of the centre column shows how much of all your decks' previews is up to date (hover for
+the slider's renders never wait for it. A small dial at the bottom of the center column shows how much of all your decks' previews is up to date (hover for
 details); clicking it, or the status text next to it, opens the same *Background previews* window: a large dial, every deck
 with its three versions and what is outstanding, the disk space the stored previews take, a tick per deck that turns
 its background previews on or off, and **Pause**, **Render now** and **Try failed slides again**. The status text
@@ -1777,7 +1777,7 @@ progress includes cached and hidden results, and failures retain other successes
 An unchanged refresh avoids compilation.
 
 Claude Code and chat can call `render_preview(view="during-course")` or
-`render_preview(view="all")` to inspect labelled images and per-view outcomes.
+`render_preview(view="all")` to inspect labeled images and per-view outcomes.
 Omitting `view` uses the selected view. `refresh_preview` accepts the same
 choices and defaults to **all three views** (v8.21.2); it refreshes saved-source
 artifacts rather than providing visual inspection. Tool renders update the
@@ -1870,7 +1870,7 @@ to its usual name.
   languages; a project's own `hyphenation/` folder comes first, the TeX installation's patterns last). A language
   without patterns anywhere hyphenates as English, with a warning in the log; one that hyph-utf8 has no patterns for
   (Arabic, Hebrew, Persian, Chinese, Japanese, Korean, Vietnamese, Maltese) is not hyphenated. Titles and quotes keep
-  hyphenation off. `tools/fetch_hyphenation_patterns.py` fetches the patterns again; their licences are in
+  hyphenation off. `tools/fetch_hyphenation_patterns.py` fetches the patterns again; their licenses are in
   `latex/hyphenation/NOTICES.txt`.
 
 `\ifSMGerman` is still true in a German deck, for templates and slides that test it.
@@ -2140,7 +2140,7 @@ pixel-identical; everything below is what new slides should use.
   `height=` (the other follows from the aspect ratio) and the argument is the
   image file; `border` adds the yellow image border. Other keys:
   `corner=ne|nw|se|sw|e|w` (default `ne`; `e`/`w` = on the Right/Left Margin,
-  centred between Top and Bottom Margin), `xshift=`, `yshift=`, `node={...}`.
+  centered between Top and Bottom Margin), `xshift=`, `yshift=`, `node={...}`.
   Without `width`/`height` the argument is arbitrary content; `block` for a
   `SMFloatingInfoBlock` (lifts it by its own top padding, aligns its
   visible right edge with the logo).
@@ -2206,7 +2206,7 @@ pixel-identical; everything below is what new slides should use.
   prints `\slide`; the argument is typeset, so write `\_`, `\{`, `\}` as in
   any text. The transcript shows both as `code`.
 - **`\SMQRCode[height]{media/qr-x.pdf}{caption}`** (since v8.62.0) -- a QR
-  code with an optional caption centred under it (`{}` for none): the link,
+  code with an optional caption centered under it (`{}` for none): the link,
   or a text such as `QR 1` that the slide refers to. `[height]` defaults to
   `0.6\textheight`; the caption's look is `\SMQRCodeCaptionStyle`
   (`\scriptsize`). An inline box, so several codes go side by side, and
@@ -2228,7 +2228,7 @@ pixel-identical; everything below is what new slides should use.
 - **Text column beside a figure (two minipages):** align them at the top --
   `\begin{minipage}[t]{...}\vspace{0pt}` for both -- and start the text's first
   line with `\SMLineTop`; text and figure then both start on the Top Margin.
-  Without `[t]` the minipages are vertically *centred* (LaTeX's default) and the
+  Without `[t]` the minipages are vertically *centered* (LaTeX's default) and the
   shorter column starts lower.
 - **`\sectionfigure[keys]{image}`** (in a `sectionframe`) -- the side image
   from the title bar to the footer, flush with the right edge; the frame's
@@ -2839,7 +2839,7 @@ word the way a real footnote is — use `\source{citation}` inside a
 ```
 
 This renders exactly like the slide's other footnotes (same font, spacing,
-right-alignment, and the same stretch-to-sit-just-above-the-footer behaviour),
+right-alignment, and the same stretch-to-sit-just-above-the-footer behavior),
 but with no marker — neither inline in the body text nor next to the note
 itself. Unlike a real footnote, no label is added automatically — write
 "Source:"/"Image source:"/whatever fits as part of the argument yourself, since
@@ -3028,7 +3028,7 @@ its actual notes page rather than assuming it fits.
 
 **Present it from SlideMage.** Press **F5** (or Ctrl+K, "Present deck") and SlideMage shows the presenter PDF itself: the projector (the second screen) gets only the current slide, full-screen; your own screen gets the current slide, the next slide and your notes, plus an optional clock and timer. With one screen, or with duplicated screens, only the full-screen slide appears. If the deck has no Presenter PDF yet, or an older one than the deck, SlideMage asks whether to compile it first; it can also present a normal PDF, without notes. The computer stays awake and the screensaver off while you present.
 
-Controls: the mouse wheel, the arrow keys and a clicker's Page Up/Page Down move through the pages (each reveal step is a page); digits and Enter jump to the slide with that number (the one printed in the footer; the PDF page when SlideMage has no frame data for the PDF); `B` or `.` blacks out the projector, `F` freezes it on the slide it shows while you move ahead on your own screen (press again to catch up); hold **Ctrl** and the left mouse button on the small current slide for a laser pointer; `D` draws, `E` erases, `Delete` clears the page's drawings (Shift: all pages); links in the slide work (`Alt+Left` goes back from a jump); `T` starts or pauses the timer, `P` switches the presenter layout, `Esc` ends the presentation. `Ctrl+F` (or the **Find** button) finds text in the whole PDF, ignoring case and accents: the matching slides show as thumbnails with the match highlighted, grouped by section and labelled with their number and title, on your screen only (with one screen everyone sees it). Up/Down choose one, `Enter` or a double-click shows it (on the projector too; `Alt+Left` goes back), `Esc` closes. A switch in the panel (and in the presentation settings) decides whether the notes are searched too. The timer is optional: click it to set an end time of day or a duration; it flashes red when the time is up.
+Controls: the mouse wheel, the arrow keys and a clicker's Page Up/Page Down move through the pages (each reveal step is a page); digits and Enter jump to the slide with that number (the one printed in the footer; the PDF page when SlideMage has no frame data for the PDF); `B` or `.` blacks out the projector, `F` freezes it on the slide it shows while you move ahead on your own screen (press again to catch up); hold **Ctrl** and the left mouse button on the small current slide for a laser pointer; `D` draws, `E` erases, `Delete` clears the page's drawings (Shift: all pages); links in the slide work (`Alt+Left` goes back from a jump); `T` starts or pauses the timer, `P` switches the presenter layout, `Esc` ends the presentation. `Ctrl+F` (or the **Find** button) finds text in the whole PDF, ignoring case and accents: the matching slides show as thumbnails with the match highlighted, grouped by section and labeled with their number and title, on your screen only (with one screen everyone sees it). Up/Down choose one, `Enter` or a double-click shows it (on the projector too; `Alt+Left` goes back), `Esc` closes. A switch in the panel (and in the presentation settings) decides whether the notes are searched too. The timer is optional: click it to set an end time of day or a duration; it flashes red when the time is up.
 
 Other presenter software works with the same PDF, too: **[pympress](https://github.com/Cimbali/pympress)** and **pdfpc** understand this wide layout (a plain PDF viewer would show the combined page on both screens).
 
@@ -3333,9 +3333,9 @@ slide-centric, filtered by state, and the top bar's **Close images** returns to 
    content say "· cloud", and a note under each picker names the route's model. A batch
    keeps the route it started on even if you move the switch meanwhile ("Image 2 of 4 ·
    chart.png · Claude Code · Haiku · effort medium"). When it ends, is stopped or
-   is cancelled by the switch, a results panel lists every image — drafted · needs
+   is canceled by the switch, a results panel lists every image — drafted · needs
    review, "You edited it during the run · your text kept" (text you wrote or reviewed
-   meanwhile is never overwritten), failed with the reason, or cancelled · not sent —
+   meanwhile is never overwritten), failed with the reason, or canceled · not sent —
    with **Retry failed (n)**, which runs only the failed ones as a new batch on the
    current route. The assistant's *Describe images* and *Translate image descriptions*
    tasks end in the same panel.
@@ -3780,21 +3780,21 @@ completed 80 requests in 7 minutes 54 seconds without failures or PDF mismatches
 Saved unchanged median improved from 0.235 s to 0.138 s; visible-edit speed was
 essentially unchanged.
 
-## Licence
+## License
 
-| Part | Licence |
+| Part | License |
 |---|---|
 | The SlideMage application (`src/`, `tools/`, `packaging/`, `tests/`) | GPL-3.0-or-later |
 | The SlideMage LaTeX framework (`latex/`, except the theme) | LPPL 1.3c or later |
 | The SlideMage beamer theme (`latex/beamerthemeSlideMage.sty`), a modified version of the Gotham theme v1.2.5.a | LPPL 1.3c, © Romain Noël (original) and © Stefan Palan, Jürgen Fleiß (modifications) |
 | This documentation and the example project (`README.md`, `docs/`, `example/`) | CC BY-SA 4.0 |
 
-The full texts are in `LICENSES/`, the overview in `LICENSE`, the licences of the bundled third-party software in
+The full texts are in `LICENSES/`, the overview in `LICENSE`, the licenses of the bundled third-party software in
 `THIRD_PARTY_NOTICES.md` (also shown in SlideMage under Info → About → License). The executable bundles PyMuPDF
 (AGPL-3.0) and Qt for Python (LGPL-3.0); the complete source of every release is attached to it as a source archive.
-Slides and PDFs made with SlideMage are not covered by these licences. Releases up to v8.30.0 were published under
+Slides and PDFs made with SlideMage are not covered by these licenses. Releases up to v8.30.0 were published under
 CC BY-SA 4.0 and stay available under it.
 
 SlideMage comes with no warranty: to the extent permitted by applicable law, it is provided "as is", without warranty
 of any kind, and the copyright holders are not liable for any damage arising from its use (see `LICENSE` and the
-licence texts).
+license texts).

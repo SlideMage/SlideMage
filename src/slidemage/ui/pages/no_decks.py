@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The "No decks" state (UI_REDESIGN_PLAN.md, step 9): what the window shows, in place of the
-slide list, centre and side panels, while the project has no deck.
+slide list, center and side panels, while the project has no deck.
 
 A deck is the list of slides for one course or talk. The page offers what SlideMage can do about
 an empty project: add the SlideMage manual (bundled_copies: a finished deck to look at and copy
@@ -27,7 +27,7 @@ class NoDecksPage(QWidget):
         card = Card()
         card.setFixedWidth(520)
         layout = card.layout()
-        # The centred empty state keeps more breathing room than a content card.
+        # The centered empty state keeps more breathing room than a content card.
         layout.setContentsMargins(2 * SPACE.s_2xl, SPACE.s_2xl + SPACE.xl, 2 * SPACE.s_2xl, SPACE.s_2xl + SPACE.xl)
         layout.setSpacing(SPACE.xl)
         title = QLabel("This project has no decks yet")

@@ -6,7 +6,7 @@ and Up is not where anyone looks; ClaudeCodeView.switch_session reads it here be
 the new session's input box.
 
 The screen comes from terminal.js's screenLines(): each line twice, as shown and with its dim cells as spaces --
-Claude Code's grey placeholder ("Try ...") is dim, typed text is not. The input box is the last line that starts
+Claude Code's gray placeholder ("Try ...") is dim, typed text is not. The input box is the last line that starts
 with the prompt (> or ❯, inside an optional │ border) right under a rule line (─), down to the next rule or
 border; transcript lines that show past prompts have no rule above them.
 """

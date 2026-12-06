@@ -359,7 +359,7 @@ def test_beamer_labels_written_as_hex_strings_are_decoded():
     assert decode_label("A-<FEFF0031>7") == "A-17" and decode_label("12") == "12" and decode_label("") == ""
 
 
-def test_presenter_pdf_is_labelled_only_if_the_nav_fits(tmp_path, qapp):
+def test_presenter_pdf_is_labeled_only_if_the_nav_fits(tmp_path, qapp):
     from slidemage.compiler import label_presenter_pages
     from slidemage.presentation.frame_map import parse_nav
     pdf, nav = make_pdf(tmp_path / "p.pdf"), tmp_path / "p.nav"

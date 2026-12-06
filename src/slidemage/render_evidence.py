@@ -118,7 +118,7 @@ def input_state(paths) -> dict:
 
 
 def webp(image: bytes, size: tuple[int, int] | None = None) -> bytes:
-    """A stored page image as lossless WebP (the rasteriser's exact pixels, about half a PNG's bytes;
+    """A stored page image as lossless WebP (the rasterizer's exact pixels, about half a PNG's bytes;
     docs/plans/render-store-fixes.md, D9), shrunk to fit `size` for the thumbnail."""
     from PIL import Image
 
@@ -154,7 +154,7 @@ _BUNDLED_CACHE: dict = {}
 
 
 def _bundled_framework():
-    """(absolute folder, normalised prefix to compare names with) of the bundled framework, or (None, None). Looked up
+    """(absolute folder, normalized prefix to compare names with) of the bundled framework, or (None, None). Looked up
     once: project.template_dir stats the disk, and _place asks for every file of every unit while the sweep plans (a
     scan of 4800 units spent about two minutes there, 2026-11-19). It does not change while the program runs."""
     lookup = project.template_dir

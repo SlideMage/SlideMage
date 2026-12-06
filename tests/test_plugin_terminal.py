@@ -131,7 +131,7 @@ def test_watch_external_edits(host, qapp):
     for changes in (Changes(added=(block,)), Changes(modified=(block,)), Changes(removed=(block,))):
         window.reset_mock()
         sync._apply(changes)
-        window.centre.disk_changed.assert_called_once_with(block)
+        window.center.disk_changed.assert_called_once_with(block)
         window.after_deck_edit.assert_called_once_with(block, "Claude Code changed topic.tex")
     window.reset_mock()
     GuiWorkspace._show_written(Mock(window=window), block)

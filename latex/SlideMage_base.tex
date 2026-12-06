@@ -320,7 +320,7 @@
 %   puts the first text line's box on (the Top Margin is in bp, the coordinate in pt: 41.58bp is 41.7359pt).
 \setlength{\SMContentTopAlign}{\SMTopMargin}
 % - \SMTitleBarBottomAlign, the visible bottom of the title bar: where the logo ends. The frame title
-%   template centres the logo on the capital height of the title font (\raisebox{.5\fontcharht\font`E-0.5\height}
+%   template centers the logo on the capital height of the title font (\raisebox{.5\fontcharht\font`E-0.5\height}
 %   at the baseline, which is the top padding plus the height of an X below the bar's top), so the
 %   bottom is the top padding, plus that X, minus half an E, plus half the logo.
 \begingroup\usebeamerfont{frametitle}\settototalheight{\dimen0}{X}\dimen1=\fontcharht\font`E
@@ -433,7 +433,7 @@
 %\colorlet{colorDark}{gDarkBlack} % FG in light/normal mode
 %\colorlet{colorA}{gAnthracite} % frametitle, standin.out,
 %\colorlet{colorAreversed}{gLightTeal} % frametitle, standin.in,
-%\colorlet{colorB}{gMidGrey} % gray BG : progress bar, blocks
+%\colorlet{colorB}{gMidGray} % gray BG : progress bar, blocks
 %\colorlet{colorC}{gDeepYellOr} % progress bar
 %\colorlet{colorD}{gLightOrange} % alert
 %\colorlet{colorE}{gLightGreen} % example
@@ -511,7 +511,7 @@
 % and the text's line box starts exactly where the figure starts -- so the
 % automatic Top Margin puts both on it. Without it the first line's box is
 % only as tall as its glyphs and the figure lands ~1.8pt below the margin
-% (2026-10-01, m2k: its two minipages were vertically *centred*, LaTeX's
+% (2026-10-01, m2k: its two minipages were vertically *centered*, LaTeX's
 % default, and the text column started 12pt below the Top Margin;
 % check_layout.py's `coltop` check now reports that pattern).
 \newcommand{\SMLineTop}{\rule{0pt}{\SMFontAscender em}}
@@ -825,7 +825,7 @@
 % The optional argument is either a number (the multiplier above -- any
 % argument made only of digits and dots) or anything else, which is taken as
 % a bullet label and passed on as \item[<label>] with the default spacing:
-% \tallitem[\SMBulletEllipsis] gives an ellipsis-labelled item with the
+% \tallitem[\SMBulletEllipsis] gives an ellipsis-labeled item with the
 % usual headroom (2026-09-26, direct instruction), \tallitem[] a label-less
 % one. (For a label-less item with a custom multiplier, use
 % \tallitemnobullet[<multiplier>].)
@@ -1318,7 +1318,7 @@
 % and babel only finds patterns the TeX format registered. Patterns loaded in the preamble are stored in the format
 % with the rest of TeX's state, and the language's number is a \chardef, so nothing has to be replayed. English is
 % the format's own language 0, as before. A language whose patterns are neither shipped nor installed (Romanian:
-% its patterns have no licence) hyphenates as English, as before, with a warning; one without patterns in hyph-utf8
+% its patterns have no license) hyphenates as English, as before, with a warning; one without patterns in hyph-utf8
 % is not hyphenated.
 % \SM@hyph{<code>}{<hyph-utf8 file, without hyph- and .pat.txt>}{<lefthyphenmin>}{<righthyphenmin>} (the minimums of
 % TeX Live's language.dat).
@@ -2362,7 +2362,7 @@
 % above).
 
 % \SMFooterTextDrop (v10.8.0: derived; it was a number of the layout profile since v10.4.0, -0.49pt for
-% Fira Sans, -0.37pt for Latin Modern Sans) centres the ink of the frame number in the footer box. The
+% Fira Sans, -0.37pt for Latin Modern Sans) centers the ink of the frame number in the footer box. The
 % template below starts the footer line with \vspace*{drop}, which in the footline box's horizontal
 % mode is a \vadjust below the line, as is the \vspace*{0.4ex} that ends it; the box has the declared
 % depth \SM@footlinedepth, so the number's baseline lies
@@ -2370,7 +2370,7 @@
 % above the page's bottom edge. The depth of the line is that of the slide id's strut
 % (\SMFooterIDStrut makes it the same on every slide). The ink of the digits is what luaotfload
 % keeps as the height and depth of a digit's box (the glyph's bounding box: 676 and 19 units in Fira
-% Sans Light), so centring it in the footer box of height \SMFooterBoxHeight gives the drop.
+% Sans Light), so centering it in the footer box of height \SMFooterBoxHeight gives the drop.
 \makeatletter
 \newlength{\SM@footerlinedepth}
 \newcommand{\SM@footertextdrop}{%
@@ -2384,7 +2384,7 @@
 % it, as the footnotes' lines end there. The footer line is typeset in the footline box, which is
 % \hsize wide and ends its lines \rightskip before that; after the number come, in this order,
 % \hspace*{-4em} and the shift (set here), then the box's \SMFootlineHRightOffset (until v10.11.0 an
-% allowance \SMRightFooterPadding came before it, which the shift cancelled). So the number's right edge is
+% allowance \SMRightFooterPadding came before it, which the shift canceled). So the number's right edge is
 %     \hsize - \rightskip - \SMFootlineHRightOffset + 4em + shift
 % and the shift that puts it at \paperwidth - \SMFrametitleRightPadding follows. Every term is the
 % one in force where the footer is typeset (the \rightskip is 3ex of the footline font, the 4em is
@@ -2392,7 +2392,7 @@
 % two fonts differ in size, and a profile with another x-height has other paddings in ex.
 % Internal, not hooks (v0.14.18, step 5's open class): the 2em between the slide id and the number,
 % the 4em the number backs up by (it cancels against the shift's -4em, so its value moves nothing),
-% and the 0.4ex below the line (part of \SMFooterTextDrop's centring, above). All three are in the
+% and the 0.4ex below the line (part of \SMFooterTextDrop's centering, above). All three are in the
 % footer's own font, so they cannot be lengths fixed in the preamble; a template moves the footer
 % through \SMFooterBoxHeight, \SMFooterIDSize and the paddings.
 
@@ -2656,7 +2656,7 @@
 % (common at the bottom/edge of a converted PowerPoint slide) that should look
 % and sit *exactly* like the footnotes above -- same font, spacing,
 % right-alignment, and the same stretch-to-sit-just-above-the-footer
-% behaviour beamer already gives real footnotes -- but with no marker, neither
+% behavior beamer already gives real footnotes -- but with no marker, neither
 % inline in the body text nor next to the note itself, since a source line
 % isn't anchored to one specific word. Implemented as a real \footnote{} (so
 % it gets that positioning for free, rather than reimplementing it) with
@@ -3255,7 +3255,7 @@
 % presence/absence of that immediate nested list, reproduced the exact same
 % 1.834pt gap independent of which text/list type/item count was used).
 % Not chased to one named TeX primitive (most likely some interaction of
-% \addvspace's glue-coalescing behaviour with \partopsep/\topsep at the
+% \addvspace's glue-coalescing behavior with \partopsep/\topsep at the
 % \begin{itemize}/\begin{frame} boundary, given the existing
 % \SMMinipageTopCorrection comment above already flags topsep/partopsep
 % as varying with box vs. paragraph context) -- calibrated empirically like
@@ -3308,7 +3308,7 @@
 % latexmk reruns while the file changes, and one rerun converges.
 % Any older \SMIncrease/ReduceContentTopShift call still works but no
 % longer matters: the measurement corrects whatever is left.
-% Exceptions: [c] frames (centred on purpose: no pull-up at all), sectionframe
+% Exceptions: [c] frames (centered on purpose: no pull-up at all), sectionframe
 % (own geometry), and any frame opened after
 %   \SMManualTopMargin
 % which keeps the frame's default position: no correction that depends on what
@@ -4669,7 +4669,7 @@
 %                        (\SMContentTopAlign/\SMContentBottomAlign)
 %                        and Right/Left Margin (\SMFrametitleRightPadding,
 %                        \SMFrametitleLeftPadding)
-%   corner=e|w           on the Right/Left Margin, centred vertically between
+%   corner=e|w           on the Right/Left Margin, centered vertically between
 %                        Top and Bottom Margin
 %   block                the content is a SMFloatingInfoBlock: lifts it by
 %                        \SMFloatingInfoblockTopAlign and aligns its
@@ -4741,7 +4741,7 @@
 	\ifdefstring{\SM@cf@corner}{sw}{%
 		\def\SM@cf@anchor{south west}%
 		\edef\SM@cf@at{(current page.south west)+(\SMFrametitleLeftPadding+\SM@cf@x,\SMContentBottomAlign+\SM@cf@y)}}{}%
-	% e/w: on the Right/Left Margin, centred vertically between Top and Bottom Margin
+	% e/w: on the Right/Left Margin, centered vertically between Top and Bottom Margin
 	\ifdefstring{\SM@cf@corner}{e}{%
 		\def\SM@cf@anchor{east}%
 		\edef\SM@cf@at{(current page.north east)+(-\SM@cf@right+\SM@cf@x,-0.5\paperheight-0.5\SMContentTopAlign+0.5\SMContentBottomAlign+\SM@cf@y)}}{}%
@@ -4781,7 +4781,7 @@
 %   width=<length>       the box's outer width, border included; the text
 %                        wraps inside. Without it the box is as wide as its
 %                        text, lines broken with \\.
-%   border=<color>|none  the border's colour (default SMImageBorderColor, the
+%   border=<color>|none  the border's color (default SMImageBorderColor, the
 %                        image border's: c_primary_highlight unless a mode
 %                        changes it)
 %   borderwidth=<length> default \SMImageBorderWidth (SMImageBorder's, 2.5pt)
@@ -4832,8 +4832,8 @@
 	\edef\SM@tb@opts{anchor=\SM@tb@anchor, rotate=\SM@tb@rot,
 		inner sep=\unexpanded\expandafter{\SM@tb@pad},
 		align=\SM@tb@align, fill={\unexpanded\expandafter{\SM@tb@fill}}}%
-	% (colours and the font in braces again: the keys took theirs off, and a
-	% colour such as {rgb,255:red,146;green,208;blue,80} holds commas)
+	% (colors and the font in braces again: the keys took theirs off, and a
+	% color such as {rgb,255:red,146;green,208;blue,80} holds commas)
 	\ifdefstring{\SM@tb@border}{none}{}{%
 		\edef\SM@tb@opts{\unexpanded\expandafter{\SM@tb@opts}, draw={\unexpanded\expandafter{\SM@tb@border}},
 			line width=\unexpanded\expandafter{\SM@tb@bw}, outer sep=0.5\noexpand\pgflinewidth}}%
@@ -4909,7 +4909,7 @@
 \newdimen\SM@bf@ink
 \def\SM@bf@auto{auto}
 % Only a figure in a top corner (ne, nw: the default) meets the column's first ink; one in another corner
-% (se, sw, or e and w, centred vertically) keeps the 0.2em it always had, so its place does not change.
+% (se, sw, or e and w, centered vertically) keeps the 0.2em it always had, so its place does not change.
 \def\SM@bf@measure{%
 	\edef\SM@bf@given{\SMBesideFigureTopGap}%
 	\edef\SM@bf@where{,\SM@bf@corner,}%
@@ -5079,7 +5079,7 @@
 %
 % \SMTitleframeBoxHeight is a fixed target for the box's *bottom* edge
 % (matching what was actually asked for: "reaching down to where the lower
-% grey bar currently ends" in the two-band design this replaces), not the
+% gray bar currently ends" in the two-band design this replaces), not the
 % blank space above the text -- that space is derived from it instead (box
 % height minus the title+subtitle content's own measured height), so the
 % bottom edge stays fixed even if a longer title ever wraps onto a second
@@ -5256,7 +5256,7 @@
 	% emitted).
 	\end{frame}%
 }
-% The plain title frame (\SMTitleframeStyle{plain}): no box and no logo. Every line centred in \SMTitleTextColor, in a
+% The plain title frame (\SMTitleframeStyle{plain}): no box and no logo. Every line centered in \SMTitleTextColor, in a
 % text box that fills the page between the border's top (\SMPageBorderInsetTop, plus the text sep) and the footer box
 % (likewise): the title block (title, subtitle, author, affiliation) in its upper part, the logos and the venue
 % lower down, the free space shared out by fill glue (2 : 2 : 1 : 1 above the title, between the blocks, under the
@@ -5271,7 +5271,7 @@
 		\centering
 		\color{\SMTitleTextColor}%
 		% \centering's own line break (beamer's \\ cannot run in a raw \vbox, see the box style; plain LaTeX's
-		% \@normalcr would fill the line on the right, so a broken line would not be centred)
+		% \@normalcr would fill the line on the right, so a broken line would not be centered)
 		\let\\\@centercr
 		\vskip 0pt plus 2fill
 		{\SMTitleframeTitleFont #1\par}%
@@ -5699,8 +5699,8 @@
 		\end{beamercolorbox}}%
 	\setlength{\SMFrametitleTopPadding}{\dimexpr2\SMSectionframeBoxHeight-\ht\SM@sectionprobe-\dp\SM@sectionprobe\relax}}
 \makeatother
-% The plain style (\SMSectionframeStyle{plain}): no bar. A frame without a title bar, its content centred on the
-% page (beamer's [c]): the title in \SMSectionframeTitleFont, then the body, both centred; the footer stays and
+% The plain style (\SMSectionframeStyle{plain}): no bar. A frame without a title bar, its content centered on the
+% page (beamer's [c]): the title in \SMSectionframeTitleFont, then the body, both centered; the footer stays and
 % the background is the section kind's. #1 (the frame options) is not used: the frame is [c].
 % Which of the two is sectionframe is decided once, after the template (it sets \SMSectionframeStyle before this
 % file is read), by \let below: beamer finds a frame's end by expanding the end code of the environment it sits in
@@ -5715,7 +5715,7 @@
 	{\SMSectionframeTitleFont #2\par}%
 	\vskip\SMTitleframeTextSep
 }{%
-	% the space of the line end before \end{sectionframe} would stay on the centred last line (the frame's own
+	% the space of the line end before \end{sectionframe} would stay on the centered last line (the frame's own
 	% closing code comes before the paragraph ends) and push it half a space to the left
 	\ifhmode\unskip\par\fi
 	\end{standardframe}%
@@ -6074,7 +6074,7 @@
 % \SMChapterLogoPath's comment for why plain macros need \global\def but
 % beamer's own set-commands don't), but the footer box's fill is read from a
 % plain macro inside a tikz key, same category as \SMChapterLogoPath.
-\makeatletter\SM@rolecolour{highlight_fill}{SMHighlightColor}{c_primary_gray}\makeatother
+\makeatletter\SM@rolecolor{highlight_fill}{SMHighlightColor}{c_primary_gray}\makeatother
 \newenvironment{highlightframe}[2][t]{%
 	\begingroup
 	% The plain title style has no bar to color: the title text takes the highlight color instead,
@@ -6220,7 +6220,7 @@
 % direct instruction: the Source view's Insert QR, the assistant's
 % make_qr_code; src/slidemage/qr_code.py), the code at [height] (default
 % 0.6\textheight: a lecture hall's back row needs about that) with an
-% optional caption centred under it, as wide as the code -- the link, or a
+% optional caption centered under it, as wide as the code -- the link, or a
 % text such as "QR 1" that the slide refers to; {} for none. An inline box:
 % several codes go side by side or in columns, and
 % \cornerfigure{\SMQRCode{...}{...}} puts one in a corner. The caption's
@@ -6239,10 +6239,10 @@
 % rule set a whole line lower, found 2026-10-29).
 %
 % A caption wider than the code (a line TeX cannot break: a long word or
-% link) is centred on the code and overhangs it equally on both sides; it
+% link) is centered on the code and overhangs it equally on both sides; it
 % stuck out to the right before (2026-10-29). The caption is set once at the
 % code's width to find its widest line (\__SM_qr_widest_line:); only when that
-% is wider than the code is it set again at that width, in a box centred
+% is wider than the code is it set again at that width, in a box centered
 % under the code. The code's box stays as wide as the code, so its place in
 % columns and corners does not change, and a caption that fits is set as
 % before.
@@ -6696,7 +6696,7 @@
 %   theme-<key>/colors-<mode>.tex     one \SMSwatch{<name>}{<RRGGBB>} line per color the mode gives the c_* names
 %   citation-<key>/sample.pdf         the citation sample deck: page 1 what you type / what you get, page 2 the list
 %   <kind>-<key>/failed.tex           \def\SMSampleFailure{<reason>} when the render failed
-% Until a file is there, each command draws a grey box saying so; the slide fills in by itself once the render lands.
+% Until a file is there, each command draws a gray box saying so; the slide fills in by itself once the render lands.
 %
 %   \SMThemeFrames{<key>}[<pages>][<mode>]   pages of the theme sample deck (default 1,2,3,4; mode base), with captions
 %   \SMThemeColors{<key>}[<mode>]            the colors as swatches with their names and values
@@ -6712,7 +6712,7 @@
 \newcommand{\SM@ThemePageCaption}[1]{%
 	\ifcase#1\or Title frame\or Title bar, lists, footnotes\or Blocks\or Code\or Highlight frame\or
 		Standout frame\or Quote frame\else Page #1\fi}
-% A grey box of the given height in place of a picture that is not there (yet).
+% A gray box of the given height in place of a picture that is not there (yet).
 \newcommand{\SM@ShowcasePending}[3]{% #1 kind, #2 key, #3 height
 	\begingroup
 	\let\SMSampleFailure\relax

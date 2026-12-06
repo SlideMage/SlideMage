@@ -123,9 +123,9 @@ def test_the_profile_a_template_names_comes_along_instead_of_the_default(project
 
 def test_a_deck_on_the_shipped_grayscale_template_gets_it_its_profile_and_the_logo(project):
     root = project.root
-    (root / "decks" / "grey.tex").write_text(HEAD.format(template="grayscale", calls="\\slide{zz1-EN-One}"),
+    (root / "decks" / "gray.tex").write_text(HEAD.format(template="grayscale", calls="\\slide{zz1-EN-One}"),
                                              encoding="utf-8")
-    result = export(project, "grey")
+    result = export(project, "gray")
     files = set(result.files)
     assert {"SlideMage_template_grayscale.tex", "SlideMage_layout_lmroman.tex", "slidemage-logo.pdf"} <= files
     assert "SlideMage_layout_fira.tex" not in files and result.missing == []

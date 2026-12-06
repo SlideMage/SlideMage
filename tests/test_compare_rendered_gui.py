@@ -33,14 +33,14 @@ def png(color: str, width: int = 320) -> bytes:
 class FakeRequest:
     def __init__(self, service, index: int, text: str) -> None:
         self.service, self.index, self.text = service, index, text
-        self.release, self.cancelled = threading.Event(), False
+        self.release, self.canceled = threading.Event(), False
 
     def wait(self, cancel=None, timeout=5):
         plan = self.service.plans.get(self.text, {})
         if plan.get("hold"):
             while not self.release.wait(0.01):
                 if cancel is not None and cancel.is_set():
-                    self.cancelled = True
+                    self.canceled = True
                     raise RuntimeError("Preview canceled")
         if plan.get("error"):
             raise RuntimeError(plan["error"])
@@ -83,7 +83,7 @@ def env(fake):  # noqa: F811
 @pytest.fixture
 def renders(env, monkeypatch):
     service = FakeRenders()
-    monkeypatch.setattr(env.window.centre.preview, "_renders", service)
+    monkeypatch.setattr(env.window.center.preview, "_renders", service)
     monkeypatch.setattr(compare_rendered.preview_pages, "read_document", service.read_pages)
     return service
 
@@ -167,7 +167,7 @@ def test_closing_cancels_the_pending_renders(env, renders):  # noqa: F811
     assert chips(dialog) == ["Rendering…", "Rendering…"] and not renders.closed
     QTest.keyClick(dialog, Qt.Key.Key_Escape)
     assert dialog.closed and not renders.closed and dialog._cancel.is_set()
-    wait_until(lambda: all(entry[0].cancelled for entry in renders.requests))
+    wait_until(lambda: all(entry[0].canceled for entry in renders.requests))
     assert all(not side.worker.isRunning() or side.worker.wait(2000) for side in dialog._sides)
 
 
@@ -220,10 +220,10 @@ def test_a_recorded_ai_edit_can_be_compared_from_details_and_palette(env, render
     assert not window.commands["slide:compare"].visible(window)
     after = LF.replace("First point", "AI change")
     ai_review.mark(window.project, env.path, "edit", "fake route", before=LF, text=after)
-    window.centre.edit_slide_text(env.path, lambda _text: after)
+    window.center.edit_slide_text(env.path, lambda _text: after)
     window.refresh_ai_review()
     wait_until(lambda: window.commands["slide:compare"].visible(window))
-    button = next(b for b in window.centre.details.findChildren(Button) if b.text() == "Compare rendered")
+    button = next(b for b in window.center.details.findChildren(Button) if b.text() == "Compare rendered")
     button.click()
     (dialog,) = renders.dialogs(window)
     assert dialog.texts["Before"] == LF and "AI change" in dialog.texts["After"]
@@ -245,7 +245,7 @@ def test_the_command_says_so_when_the_slide_is_as_it_was(env, renders):  # noqa:
     window.toast.show_message = shown.append
     kept = LF.replace("First", "Old")
     ai_review.mark(window.project, env.path, "edit", "terminal", before=kept)
-    window.centre.edit_slide_text(env.path, lambda _text: kept)               # the slide is back to the kept text
+    window.center.edit_slide_text(env.path, lambda _text: kept)               # the slide is back to the kept text
     compare_rendered.compare_with_last_edit(window, env.path)
     assert shown == ["Nothing to compare: the slide is as it was before the last AI edit."] and not renders.requests
 

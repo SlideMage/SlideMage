@@ -100,10 +100,10 @@ def test_the_region_is_left_out_of_the_deck_hash():
     empty = f"\t{extension_sync.BODY_START}\n\t{extension_sync.BODY_END}\n"
     pre = f"{extension_sync.PREAMBLE_START}\n\\newcommand{{\\SMManualPartCSections}}{{1}}\n{extension_sync.PREAMBLE_END}\n"
     pre_empty = f"{extension_sync.PREAMBLE_START}\n{extension_sync.PREAMBLE_END}\n"
-    assert extension_sync.normalised_deck((pre + region).encode()) == (pre_empty + empty).encode()
-    assert extension_sync.normalised_deck(DECK.encode()) == DECK.encode()
+    assert extension_sync.normalized_deck((pre + region).encode()) == (pre_empty + empty).encode()
+    assert extension_sync.normalized_deck(DECK.encode()) == DECK.encode()
     crlf = (pre + region).replace("\n", "\r\n").encode()
-    assert extension_sync.normalised_deck(crlf) == (pre_empty + empty).replace("\n", "\r\n").encode()
+    assert extension_sync.normalized_deck(crlf) == (pre_empty + empty).replace("\n", "\r\n").encode()
 
 
 def test_install_adds_the_slides_and_lists_them_in_part_c(tmp_path, root):
@@ -154,7 +154,7 @@ def test_an_update_brings_that_versions_slides_and_a_removal_takes_them(tmp_path
     assert not any(i.startswith("3b") for i in registry(root))
     text = deck(root)
     assert "Your plugins" not in text and "SMManualPartCSections" not in text
-    assert extension_sync.normalised_deck(text.encode()) == DECK.encode()
+    assert extension_sync.normalized_deck(text.encode()) == DECK.encode()
 
 
 def test_a_slide_whose_id_the_project_uses_is_not_synced(tmp_path, root):

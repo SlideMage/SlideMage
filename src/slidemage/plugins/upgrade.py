@@ -26,7 +26,7 @@ from ..fileio import read_json
 from ..project import ProjectContext
 from . import session
 from .migrate import legacy_anthropic_key
-from .catalogue import Catalogue, CataloguePlugin, best_release
+from .catalog import Catalog, CatalogPlugin, best_release
 from .loader import discover, plugins_dir
 from .manifest import parse_app_version
 from ..version import VERSION_NUMBER
@@ -35,7 +35,7 @@ log = logging.getLogger(__name__)
 
 CLAUDE, OLLAMA, CAMPUSONLINE = "claude", "ollama", "campusonline"
 # The comment CampusOnline decks carry in their preamble. Core no longer parses or writes it (the CampusOnline plugin
-# does); this is only the host recognising a plugin's data, to offer the plugin.
+# does); this is only the host recognizing a plugin's data, to offer the plugin.
 COURSE_URL_RE = re.compile(r"^[ \t]*%% SlideMage course URL:[ \t]*\S", re.MULTILINE)
 OFFER_SEEN_NAME = "offer_seen"
 MIGRATIONS_SEEN_NAME = "migrations_seen.json"
@@ -49,7 +49,9 @@ class Migration:
 
 
 # Each removed feature gets a one-time offer in the release that removes it.
-MIGRATIONS: list[Migration] = [Migration(CAMPUSONLINE, "v9.0.0"), Migration(CLAUDE, "v9.1.0"), Migration(OLLAMA, "v9.1.0")]
+# (Released as v9.0.0 and v9.1.0 under the numbering before v0.11.0, which is v0.9.0.0 and v0.9.1.0 today.)
+MIGRATIONS: list[Migration] = [Migration(CAMPUSONLINE, "v0.9.0.0"), Migration(CLAUDE, "v0.9.1.0"),
+                               Migration(OLLAMA, "v0.9.1.0")]
 
 
 def _routes_with_models(ctx: ProjectContext) -> set[str]:
@@ -98,9 +100,9 @@ def used_features(ctx: ProjectContext) -> dict[str, str]:
     return used
 
 
-def preselect(catalogue_plugins: Iterable[CataloguePlugin], used: dict[str, str]) -> set[str]:
-    """The ids to tick: the catalogue's plugins whose feature is in use."""
-    return {plugin.id for plugin in catalogue_plugins if plugin.id in used}
+def preselect(catalog_plugins: Iterable[CatalogPlugin], used: dict[str, str]) -> set[str]:
+    """The ids to tick: the catalog's plugins whose feature is in use."""
+    return {plugin.id for plugin in catalog_plugins if plugin.id in used}
 
 
 # -- the flag: the sheet is offered once per machine ---------------------------------------------
@@ -120,10 +122,10 @@ def mark_offer_seen() -> None:
         log.exception("could not write %s", OFFER_SEEN_NAME)
 
 
-def offerable(catalogue: Catalogue) -> list[CataloguePlugin]:
-    """The catalogue's plugins the first-start sheet can offer: not installed, with a release this SlideMage runs."""
+def offerable(catalog: Catalog) -> list[CatalogPlugin]:
+    """The catalog's plugins the first-start sheet can offer: not installed, with a release this SlideMage runs."""
     present = {p.id for p in session.loaded()} | {f.id for f in discover()}
-    return [c for c in catalogue.plugins if c.id not in present and best_release(c) is not None]
+    return [c for c in catalog.plugins if c.id not in present and best_release(c) is not None]
 
 
 # -- migrations: a removed feature is announced once, whatever happened to the first-start sheet ----

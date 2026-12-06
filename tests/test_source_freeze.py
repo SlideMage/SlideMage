@@ -30,7 +30,7 @@ def test_deck_source_stays_open_after_include_removal_and_saves_on_close(qapp, m
     qapp.processEvents()
     assert window.state.focused_slide == "1ym"
     window.open_deck_source_editor(window.state.deck)
-    source = window.centre.source.current
+    source = window.center.source.current
     assert source.path == deck.path
     text = source.editor.text()
     line = "\t\\slide{1ym-EN-Framework-Project-App}\n"
@@ -41,10 +41,10 @@ def test_deck_source_stays_open_after_include_removal_and_saves_on_close(qapp, m
     qapp.processEvents()
     # The whole traceback in the message: CI's log cut it off once (2026-11-30, Windows, an editor already deleted).
     assert not errors, "".join("".join(traceback.format_exception(*error[:3])) for error in errors)
-    assert window.centre.source.file_for(deck.path) is source
-    assert window.centre.source.current is source
+    assert window.center.source.file_for(deck.path) is source
+    assert window.center.source.current is source
 
-    window.centre.source.current.editor.insertPlainText("% a\n")
+    window.center.source.current.editor.insertPlainText("% a\n")
     window._on_edit_bib()
-    window.centre.close_tab(window.centre.tabs.tab_for(deck.path))
+    window.center.close_tab(window.center.tabs.tab_for(deck.path))
     assert "% a\n" in deck.path.read_text(encoding="utf-8")

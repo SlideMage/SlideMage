@@ -6,7 +6,7 @@ import json
 import pytest
 
 from slidemage.project import ProjectContext
-from slidemage.slide_similarity import find_clusters, normalise, tokens
+from slidemage.slide_similarity import find_clusters, normalize, tokens
 from slidemage.slide_usage import deck_calls, decks_by
 
 
@@ -50,10 +50,10 @@ def test_clusters(tmp_path):
     assert [c.overlap for c in clusters] == [1.0, 1.0, pytest.approx(10 / 12)]
     assert all(c.sequence_deck is None for c in clusters)
     assert clusters[0].fingerprint == hashlib.sha256(
-        json.dumps([normalise(exact)] * 2, ensure_ascii=False).encode()).hexdigest()
+        json.dumps([normalize(exact)] * 2, ensure_ascii=False).encode()).hexdigest()
     assert tokens(same) == ["markup", "preserves", "these", "words", "with", "x", "=", "42",
                             "and", "media/a-b.png"]
-    assert normalise(slides["b"]) == exact
+    assert normalize(slides["b"]) == exact
     (ctx.slides_dir / f"a-{language}-Demo-current.tex").write_text("%% changed header\n" + exact)
     assert find_clusters(ctx)[0].fingerprint == clusters[0].fingerprint
 
@@ -87,11 +87,11 @@ def test_verbatim_and_math():
     for source in (r"\verb|a  b % first|", r"\verb*+a  b % first+", *(
             "\\begin{" + env + "}\na  b % first\n\\end{" + env + "}"
             for env in ("verbatim", "Verbatim", "lstlisting", "minted"))):
-        assert normalise("% metadata\n  " + source + "  % comment\n") == source
-        assert normalise(source) != normalise(source.replace("first", "second"))
-        assert normalise(source) != normalise(source.replace("a  b", "a b"))
-    assert normalise(r"a \% b % comment") == r"a \% b"
-    assert normalise(r"a \\% comment" + "\n b") == r"a \\ b"
+        assert normalize("% metadata\n  " + source + "  % comment\n") == source
+        assert normalize(source) != normalize(source.replace("first", "second"))
+        assert normalize(source) != normalize(source.replace("a  b", "a b"))
+    assert normalize(r"a \% b % comment") == r"a \% b"
+    assert normalize(r"a \\% comment" + "\n b") == r"a \\ b"
     assert tokens(r"$\Gamma$") != tokens(r"$\gamma$")
     for env in ("equation", "align*", "gather", "multline"):
         assert tokens(r"\begin{" + env + r"}x\le y\end{" + env + "}") != tokens(

@@ -410,11 +410,11 @@ class DeckGroupsSection(Surface):
 
     def retag_decks(self, decks: Sequence, old: str, new: str | None) -> None:
         """Rewrite each deck's \\decktags with `old` replaced by `new` (or dropped), one undo step per deck."""
-        centre = getattr(self.app, "centre", None)
+        center = getattr(self.app, "center", None)
         changed = False
         failed: list[str] = []
         for deck in decks:
-            if centre is not None and centre.unsaved(deck.path):
+            if center is not None and center.unsaved(deck.path):
                 failed.append(f"{deck.name}: it has edits in the Source view that could not be saved")
                 continue
             try:

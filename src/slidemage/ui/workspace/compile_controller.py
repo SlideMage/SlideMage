@@ -142,7 +142,7 @@ class CompileController(QObject):
                 row.started = True
                 if event.status == 'failed':
                     row.state = FAILED
-                elif event.status == 'cancelled' and row.state != FAILED:
+                elif event.status == 'canceled' and row.state != FAILED:
                     row.state = STOPPED
                 elif row.state not in (FAILED, STOPPED):
                     row.state = DONE if completed == event.total else RUNNING

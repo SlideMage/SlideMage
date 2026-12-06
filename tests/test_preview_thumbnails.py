@@ -31,7 +31,7 @@ def thumbnails(make_list, tmp_path):  # noqa: F811 -- fixture
         store.close()
 
 
-def publish(listing, resolver, row, colours):
+def publish(listing, resolver, row, colors):
     ctx, store = resolver.ctx, resolver.store
     target = preview_target.for_call(ctx, listing.deck, row.call, row.position, frame_number=row.frame_number)
     unit = render_key.unit_for(target, listing.state.view, listing.state.language)
@@ -43,9 +43,9 @@ def publish(listing, resolver, row, colours):
     pdf = store.root / 'input.pdf'
     pdf.write_bytes(b'%PDF test')
     pages = []
-    for colour in colours:
+    for color in colors:
         png = BytesIO()
-        Image.new('RGB', (1920, 1080), colour).save(png, format='PNG')
+        Image.new('RGB', (1920, 1080), color).save(png, format='PNG')
         pages.append(png.getvalue())
     key = resolver.fast_key(unit)
     store.put(key, pdf, pages, meta)

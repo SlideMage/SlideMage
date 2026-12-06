@@ -119,7 +119,7 @@ def test_missing_package(tmp_path):
 @pytest.mark.parametrize("old, new, message", [
     ('id = "hello"', 'id = "Hello!"', "not valid"),                 # a bad id
     ("api_version = 1", "api_version = 99", "interface 99"),         # a newer plugin interface
-    (">=8.0", ">=1.99.0", "needs SlideMage"),                         # needs a newer SlideMage
+    (">=0.8.0", ">=1.99.0", "needs SlideMage"),                         # needs a newer SlideMage
 ])
 def test_a_manifest_that_cannot_be_installed(tmp_path, old, new, message):
     fails(make_zip(tmp_path, toml=HELLO_TOML.replace(old, new)), message)
@@ -279,7 +279,7 @@ def test_install_after_removal_replaces_pending_removal(tmp_path):
     assert loader.read_manifest(loader.plugins_dir() / "hello").version == "2.0.0"
 
 
-@pytest.mark.parametrize("plugin_id", ["settings", "secrets", "pending", "staging", "old", "state", "catalogue"])
+@pytest.mark.parametrize("plugin_id", ["settings", "secrets", "pending", "staging", "old", "state", "catalog"])
 def test_reserved_ids_cannot_replace_host_storage(tmp_path, plugin_id):
     settings = loader.plugins_dir() / "settings" / "other.json"
     settings.parent.mkdir(parents=True)

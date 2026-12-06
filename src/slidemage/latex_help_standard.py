@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Help for the standard LaTeX, beamer and math commands a slide uses (latex_help.py's third catalogue, after
+"""Help for the standard LaTeX, beamer and math commands a slide uses (latex_help.py's third catalog, after
 SlideMage's own and a theme's). Written by hand and short: a one-line reminder of how to call each, its common keys
 and an example, not the packages' manuals. SlideMage's own commands win a name clash (latex_help.lookup), so
 none of these may reuse a name latex/ defines; tests/test_latex_help.py checks that.
@@ -61,8 +61,8 @@ _COMMAND_LIST = [
        example=r"\item<2-> Second point"),
     # -- text --
     _c("textbf", r"\textbf{text}", "Bold.", example=r"\textbf{important}"),
-    _c("textit", r"\textit{text}", "Italic.", example=r"\textit{emphasised}"),
-    _c("emph", r"\emph{text}", "Emphasis: italic, or upright inside an italic text.", example=r"\emph{emphasised}"),
+    _c("textit", r"\textit{text}", "Italic.", example=r"\textit{emphasized}"),
+    _c("emph", r"\emph{text}", "Emphasis: italic, or upright inside an italic text.", example=r"\emph{emphasized}"),
     _c("texttt", r"\texttt{text}", "Typewriter (monospace) text, for code and file names.",
        example=r"\texttt{main.py}"),
     _c("textcolor", r"\textcolor{color}{text}",
@@ -92,7 +92,7 @@ _COMMAND_LIST = [
     _c("hspace", r"\hspace{length}", "Horizontal space; \\hfill pushes what follows to the right edge.",
        example=r"\hspace{2em}"),
     _c("newline", r"\newline", "Ends the line without a new paragraph (like \\\\).", example=r"line one\newline line two"),
-    _c("centering", r"\centering", "Centres what follows in the current group or environment.",
+    _c("centering", r"\centering", "Centers what follows in the current group or environment.",
        example=r"{\centering Text\par}"),
     _c("frametitle", r"\frametitle{title}", "Sets the title of the current frame (the bar at its top).",
        example=r"\frametitle{Results}"),
@@ -124,7 +124,7 @@ _COMMAND_LIST = [
        example=r"\left\{ x \right."),
     _c("hat", r"\hat{x}", "A hat accent over a math symbol; \\widehat spans several.", example=r"\hat{\beta}"),
     _c("bar", r"\bar{x}", "A bar over a math symbol; \\overline spans several.", example=r"\bar{x}"),
-    _c("cdot", r"\cdot", "A centred dot (multiplication).", example=r"a \cdot b"),
+    _c("cdot", r"\cdot", "A centered dot (multiplication).", example=r"a \cdot b"),
     _c("times", r"\times", "A multiplication cross.", example=r"3 \times 4"),
     _c("leq", r"\leq", "Less than or equal; \\geq is its opposite.", example=r"a \leq b"),
     _c("neq", r"\neq", "Not equal.", example=r"a \neq b"),
@@ -140,7 +140,7 @@ _ENVIRONMENT_LIST = [
        KeyHelp("fragile", "", "needed when the body holds verbatim or lstlisting; also written [fragile]."),
        KeyHelp("shrink", "<percent>", "shrinks the content to fit, at most to this percentage; avoid it."),
        KeyHelp("allowframebreaks", "", "continues the content on further frames when it is too long."),
-       KeyHelp("t", "", "aligns the content at the top (c centres, b bottom)."),
+       KeyHelp("t", "", "aligns the content at the top (c centers, b bottom)."),
        KeyHelp("label", "<name>", "names the frame so \\againframe can show it again."),
        KeyHelp("noframenumbering", "", "the frame does not count in the page numbers."),
        KeyHelp("squeeze", "", "squeezes the vertical space of lists and blocks to fit."),
@@ -148,7 +148,7 @@ _ENVIRONMENT_LIST = [
     _e("columns", r"\begin{columns}[options] \column{width} ... \end{columns}",
        "Side-by-side columns. Each \\column{0.5\\textwidth} starts one; give the widths as fractions of the "
        "text width.",
-       KeyHelp("t", "", "aligns the columns' tops (c centres, b bottom, T by the first line)."),
+       KeyHelp("t", "", "aligns the columns' tops (c centers, b bottom, T by the first line)."),
        KeyHelp("onlytextwidth", "", "the columns sum to the text width, ignoring the margin."),
        KeyHelp("totalwidth", "<length>", "the total width of all columns."),
        example="\\begin{columns}[t]\n\t\\column{0.5\\textwidth} Left\n\t\\column{0.5\\textwidth} Right\n"
@@ -174,7 +174,7 @@ _ENVIRONMENT_LIST = [
        "rows go in a tabular. SlideMage's SMTable is the usual choice.",
        example="\\begin{table}\n\t\\begin{tabular}{ll} a & b \\\\ \\end{tabular}\n\\end{table}"),
     _e("tabular", r"\begin{tabular}{column spec} a & b \\ ... \end{tabular}",
-       "A table. The column spec gives l, c, r (left, centre, right) or p{width} per column; | draws a rule; "
+       "A table. The column spec gives l, c, r (left, center, right) or p{width} per column; | draws a rule; "
        "\\hline a horizontal rule; & separates cells and \\\\ ends a row.",
        example="\\begin{tabular}{lcr}\n\\hline a & b & c \\\\ \\hline\n\\end{tabular}"),
     _e("equation", r"\begin{equation} ... \end{equation}", "A numbered display equation (equation* is unnumbered).",
@@ -188,11 +188,11 @@ _ENVIRONMENT_LIST = [
        example=r"\begin{bmatrix} 1 & 0 \\ 0 & 1 \end{bmatrix}"),
     _e("cases", r"\begin{cases} value & condition \\ ... \end{cases}", "A definition by cases, with a left brace.",
        example=r"f(x) = \begin{cases} 0 & x < 0 \\ 1 & x \geq 0 \end{cases}"),
-    _e("center", r"\begin{center} ... \end{center}", "Centres its content horizontally.",
+    _e("center", r"\begin{center} ... \end{center}", "Centers its content horizontally.",
        example="\\begin{center}\n\tText\n\\end{center}"),
     _e("minipage", r"\begin{minipage}[position]{width} ... \end{minipage}",
        "A box of a given width holding paragraphs, for placing things side by side.",
-       KeyHelp("t", "", "aligns by the top line (c centre, b bottom)."),
+       KeyHelp("t", "", "aligns by the top line (c center, b bottom)."),
        example="\\begin{minipage}[t]{0.4\\textwidth}\n\tText\n\\end{minipage}"),
     _e("tikzpicture", r"\begin{tikzpicture}[options] ... \end{tikzpicture}",
        "A TikZ drawing. In a SlideMage deck, use tikzillustration to give it an image description.",

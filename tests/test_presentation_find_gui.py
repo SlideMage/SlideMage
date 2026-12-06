@@ -101,10 +101,10 @@ def test_a_single_click_selects_and_a_double_click_jumps(make):
     panel = open_find(controller, "slide")
     pause(50)
     item = panel.list.item(2)
-    centre = panel.list.visualItemRect(item).center()
-    QTest.mouseClick(panel.list.viewport(), LEFT, Qt.KeyboardModifier.NoModifier, centre)
+    center = panel.list.visualItemRect(item).center()
+    QTest.mouseClick(panel.list.viewport(), LEFT, Qt.KeyboardModifier.NoModifier, center)
     assert panel.list.currentRow() == 2 and controller.session.page == 0 and controller.find_open()
-    QTest.mouseDClick(panel.list.viewport(), LEFT, Qt.KeyboardModifier.NoModifier, centre)
+    QTest.mouseDClick(panel.list.viewport(), LEFT, Qt.KeyboardModifier.NoModifier, center)
     assert controller.session.page == 2 and not controller.find_open()
 
 

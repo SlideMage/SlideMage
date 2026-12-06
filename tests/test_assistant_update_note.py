@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QLabel, QWidget
 
 from conftest import qapp as qapp  # noqa: F401
 from slidemage.ai import routes
-from slidemage.plugins.catalogue import Release
+from slidemage.plugins.catalog import Release
 from slidemage.ui.workspace.assistant_header import AssistantHeader
 
 RELEASE = Release("1.2.1", 1, ">=0.13.31", "https://example.org/claude.smplugin", "0" * 64, 1, "2026-11-07")

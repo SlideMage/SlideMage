@@ -22,7 +22,7 @@ def test_cancel_waiting_build_releases_reservations(tmp_path, monkeypatch):
     cancel = compiler.CancelToken()
     entered = threading.Event()
     errors = []
-    monkeypatch.setattr(compiler, 'run_latexmk', lambda *a, **k: pytest.fail('cancelled waiter compiled'))
+    monkeypatch.setattr(compiler, 'run_latexmk', lambda *a, **k: pytest.fail('canceled waiter compiled'))
 
     def render():
         entered.set()

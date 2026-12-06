@@ -43,7 +43,7 @@ ID_FIRST_ALPHABET = "".join(c for c in ID_ALPHABET if c.isalpha())
 RESERVED_FIRST_DIGITS = "12"
 # First digits of extension manual slides (2026-12-06, docs/plans/extension-manual-slides.md, 4.3): a plugin, theme
 # or citation format ships its manual slides with ids from its own block, the digit and a letter ("3b" -> 3ba, 3bb,
-# ...). SlideMage never mints these; the block is reserved in the website's catalogue.
+# ...). SlideMage never mints these; the block is reserved in the website's catalog.
 EXTENSION_FIRST_DIGITS = "3456789"
 # Every id starting with one of these belongs to the SlideMage manual (core, demo or extension slides): read-only in
 # a project (slide_protection.manual_reason).

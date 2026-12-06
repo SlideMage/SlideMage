@@ -9,7 +9,7 @@ with git, and replacing its files with a release binary would be wrong.
 
 Every release has two builds per platform, and an installation updates itself with the one it is:
 the single file (SlideMage.exe: unpacks itself at every start, so it starts slowly) and the folder
-(SlideMage.exe next to its _internal folder: starts quickly). install_flavour() tells which one is running.
+(SlideMage.exe next to its _internal folder: starts quickly). install_flavor() tells which one is running.
 
 The running single file can't be overwritten in place on Windows, but it can
 be renamed, so installing moves it aside as "<name>.old" first and drops
@@ -22,7 +22,7 @@ it ("<folder>.update", stage_folder_update()) and a small helper script, started
 "<folder>.old", removed by the next start: remove_leftover_folder()) and, when the user chose to restart,
 starts the new SlideMage.
 
-SlideMage Presenter (docs/plans/presenter-app.md, v0.13.6) is a third flavour: always a folder build, with its own
+SlideMage Presenter (docs/plans/presenter-app.md, v0.13.6) is a third flavor: always a folder build, with its own
 assets (PRESENTER_ASSETS, SlideMagePresenter-<os>.zip) attached to the same releases, but only to those that
 change it. It updates with the same stage_folder_update() and spawn_folder_swap(). On macOS it is an unsigned
 .app and does not replace itself: can_self_update() is False there and it shows the release page instead.
@@ -61,7 +61,7 @@ from typing import Callable, Optional
 
 from . import diagnostics, fileio, release_signing, tls_trust
 from .project import MARKER, config_dir
-from .version import base_version, is_beta, release_key, to_zero_x
+from .version import base_version, is_beta, release_key
 
 REPO = "SlideMage/SlideMage"
 RELEASES_URL = f"https://api.github.com/repos/{REPO}/releases"
@@ -94,7 +94,8 @@ PRESENTER_APP = "SlideMage Presenter.app"
 SINGLE, FOLDER, PRESENTER = "single", "folder", "presenter"
 OLD_SUFFIX = ".old"
 UPDATE_SUFFIX = ".update"
-FLAVOUR_ENV_VAR = "SLIDEMAGE_FLAVOUR"      # tests and support: "single", "folder" or "presenter" instead of detecting it
+OLD_FLAVOR_ENV_VAR = "SLIDEMAGE_FLAVOUR"     # american-english: allow (the old name, still read)
+FLAVOR_ENV_VAR = "SLIDEMAGE_FLAVOR"      # tests and support: "single", "folder" or "presenter" instead of detecting it
 
 UPDATE_MODE_OFF = "off"
 UPDATE_MODE_ASK = "ask"
@@ -135,13 +136,12 @@ class UpdatePlan:
 
 
 def parse_version(tag: str) -> Optional[tuple[int, ...]]:
-    """(0, 11, 2) for "v0.11.2" or "0.11.2"; None for anything else. An old-scheme version reads as 0.<old>:
-    "v10.19.0" is (0, 10, 19, 0), below (0, 11, 0) (version.to_zero_x). A beta reads as the release it belongs to
+    """(0, 11, 2) for "v0.11.2" or "0.11.2"; None for anything else. A beta reads as the release it belongs to
     ("v1.1.0-beta.2" is (1, 1, 0)); is_newer() and plan_update() order betas with version.release_key."""
     parts = base_version(tag).lstrip("vV").split(".")
     if not parts or not all(part.isdigit() for part in parts):
         return None
-    return to_zero_x(tuple(int(part) for part in parts))
+    return tuple(int(part) for part in parts)
 
 
 # v1.0.0 is the stable continuation of the 0.x line, not a break with it: going from 0.x to exactly 1.0.0 (or a
@@ -180,10 +180,10 @@ def can_self_update() -> bool:
     return getattr(sys, "frozen", False) and sys.platform in ASSETS
 
 
-def install_flavour() -> str:
+def install_flavor() -> str:
     """FOLDER when SlideMage runs from a folder build (PyInstaller's onedir: the libraries sit in _internal/ next to
     the executable), else SINGLE; PRESENTER for SlideMage Presenter, which is always a folder build."""
-    forced = os.environ.get(FLAVOUR_ENV_VAR)
+    forced = os.environ.get(FLAVOR_ENV_VAR) or os.environ.get(OLD_FLAVOR_ENV_VAR)
     if forced in (SINGLE, FOLDER, PRESENTER):
         return forced
     if is_presenter():
@@ -194,10 +194,10 @@ def install_flavour() -> str:
     return SINGLE
 
 
-def asset_names(flavour: Optional[str] = None) -> tuple[Optional[str], Optional[str]]:
-    """(zip name, binary name) of this platform's release asset for `flavour` (the running one by default)."""
-    flavour = flavour or install_flavour()
-    table = PRESENTER_ASSETS if flavour == PRESENTER else FOLDER_ASSETS if flavour == FOLDER else ASSETS
+def asset_names(flavor: Optional[str] = None) -> tuple[Optional[str], Optional[str]]:
+    """(zip name, binary name) of this platform's release asset for `flavor` (the running one by default)."""
+    flavor = flavor or install_flavor()
+    table = PRESENTER_ASSETS if flavor == PRESENTER else FOLDER_ASSETS if flavor == FOLDER else ASSETS
     return table.get(sys.platform, (None, None))
 
 
@@ -402,8 +402,8 @@ def _valid_digest(value) -> Optional[str]:
     return value.lower() if isinstance(value, str) and _DIGEST_RE.fullmatch(value) else None
 
 
-def _release_from(data: dict, flavour: Optional[str] = None) -> Release:
-    asset_name = asset_names(flavour)[0]
+def _release_from(data: dict, flavor: Optional[str] = None) -> Release:
+    asset_name = asset_names(flavor)[0]
     assets = [a for a in data.get("assets", []) if isinstance(a, dict)]
     asset = next((a for a in assets if a.get("name") == asset_name), None)
     signature = next((a for a in assets if asset_name and a.get("name") == asset_name + release_signing.SIGNATURE_SUFFIX), None)
@@ -419,17 +419,17 @@ def _release_from(data: dict, flavour: Optional[str] = None) -> Release:
     )
 
 
-def fetch_releases(limit: int = 30, timeout: float = 10, flavour: Optional[str] = None,
+def fetch_releases(limit: int = 30, timeout: float = 10, flavor: Optional[str] = None,
                    betas: Optional[bool] = None) -> list[Release]:
     """The newest `limit` published releases (drafts skipped; betas only with `betas`, by default the setting
     get_beta_updates()), in GitHub's order -- plan_update() sorts them itself.
-    `flavour` picks the asset each Release carries (PRESENTER from a source checkout)."""
+    `flavor` picks the asset each Release carries (PRESENTER from a source checkout)."""
     betas = get_beta_updates() if betas is None else betas
     data = _get_json(f"{RELEASES_URL}?per_page={limit}", timeout)
     if not isinstance(data, list):
         raise UpdateError("GitHub sent an unexpected answer for the release list.")
     return [
-        _release_from(item, flavour) for item in data
+        _release_from(item, flavor) for item in data
         if isinstance(item, dict) and not item.get("draft")
         and offered(str(item.get("tag_name", "")), bool(item.get("prerelease")), betas=betas)
     ]

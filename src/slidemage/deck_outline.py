@@ -239,7 +239,7 @@ class Outline:
 
 def resolve_outline(ctx: ProjectContext, deck: Deck, view: str, language: str, *,
                     resolution: deck_language.Resolution | None = None) -> Outline:
-    """`build_outline`, with what resolving it learnt kept for others to reuse."""
+    """`build_outline`, with what resolving it learned kept for others to reuse."""
     links = slide_language.links_for(ctx)
     resolution = resolution or deck_language.resolve(deck)
     resolved = resolve_slots(ctx, deck, view, language, links=links, resolution=resolution)

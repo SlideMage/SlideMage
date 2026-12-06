@@ -396,7 +396,7 @@ def test_adding_a_language_that_names_slides_asks_what_language_they_are_in(tmp_
         return 1
 
     monkeypatch.setattr(UntaggedSlugsSheet, "exec", lambda sheet: 0)
-    assert not page.add_language("it")                          # cancelled: nothing renamed, nothing added
+    assert not page.add_language("it")                          # canceled: nothing renamed, nothing added
     assert (app.project.slides_dir / "x7k-IT-Governance-current.tex").is_file() and shown(page) == ["de"]
     monkeypatch.setattr(UntaggedSlugsSheet, "exec", answer)
     assert page.add_language("it")

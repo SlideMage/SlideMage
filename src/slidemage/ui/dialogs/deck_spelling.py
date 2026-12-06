@@ -121,7 +121,7 @@ class DeckSpellingSheet(ModalSheet):
             self.status.setText("The deck could not be checked; see the log.")
             self._update_buttons()
             return
-        if result.cancelled:
+        if result.canceled:
             return
         self.result = result
         self._fill(result)
@@ -209,7 +209,7 @@ class DeckSpellingSheet(ModalSheet):
         self.status.setText(f"{verb}: {len(findings) - len(failed)} words."
                             + (f" Could not add: {', '.join(failed)}." if failed else ""))
         self._update_buttons()
-        self.window_.centre.source.recheck_spelling()
+        self.window_.center.source.recheck_spelling()
 
     def _open(self, item: QTreeWidgetItem, _column: int) -> None:
         data = item.data(WORD, FINDING)

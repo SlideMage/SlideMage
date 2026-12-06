@@ -56,7 +56,7 @@ def uncomment(text: str) -> str:
     return "".join(lines)
 
 
-def normalise(text: str) -> str:
+def normalize(text: str) -> str:
     """Remove comments and version metadata; preserve verbatim whitespace."""
     verbatim = []
 
@@ -74,7 +74,7 @@ def normalise(text: str) -> str:
 def tokens(text: str) -> list[str]:
     """Lower-case words, numbers, media paths and formulas, retaining math macro names."""
     text = re.sub(MATH_RE.pattern + "|" + MACRO_RE.pattern,
-                  lambda m: m[0] if MATH_RE.fullmatch(m[0]) else " ", normalise(text), flags=re.DOTALL)
+                  lambda m: m[0] if MATH_RE.fullmatch(m[0]) else " ", normalize(text), flags=re.DOTALL)
     return [token if token.startswith("\\") else token.lower()
             for token in re.findall(MACRO_RE.pattern + "|" + TOKEN_RE.pattern, text)]
 
@@ -83,7 +83,7 @@ def _exact_paths(ctx: ProjectContext, kept: str, other: str) -> tuple[Path, Path
     paths = [slide_language.current_path_for_bare_id(ctx, i) for i in (kept, other)]
     if kept == other or any(p is None for p in paths):
         raise ValueError("Both copies must still exist.")
-    if normalise(paths[0].read_text(encoding="utf-8")) != normalise(paths[1].read_text(encoding="utf-8")):
+    if normalize(paths[0].read_text(encoding="utf-8")) != normalize(paths[1].read_text(encoding="utf-8")):
         raise ValueError("The slides are no longer exact copies. Reopen the Library.")
     return tuple(paths)
 
@@ -139,13 +139,6 @@ def _refuse_lost_links(ctx: ProjectContext, kept: str, other: str) -> None:
     reference = re.compile(rb"(?<![A-Za-z0-9])" + re.escape(other.encode()) + rb"(?![A-Za-z0-9])")
     paths = [p for p in ctx.settings_dir.rglob("*") if p.relative_to(ctx.settings_dir).parts[0] not in CORE_SETTINGS
              and not p.name.startswith("library (conflict")]
-    # TODO(C1): remove once Exam Forge with add_slide_reference_check is in the catalogue.
-    # Also while Exam Forge is installed but not loaded (disabled, failed): its remembered bank folders are still
-    # there, and only a loaded Exam Forge with the check answers for them.
-    if not any(p.id == "exam-forge" and p.state == "loaded" and p.contributions.slide_reference_checks
-               for p in loaded):
-        for folder in _legacy_exam_forge_folders():
-            paths.extend(folder.rglob("*.json"))
     for path in sorted(set(paths)):
         try:
             if path.is_file() and reference.search(path.name.encode() + b"\0" + path.read_bytes()):
@@ -153,20 +146,6 @@ def _refuse_lost_links(ctx: ProjectContext, kept: str, other: str) -> None:
                                  f"SlideMage cannot transfer these links. {_SCOPE}")
         except OSError as exc:
             raise ValueError(f"Cannot check plugin links in {path}: {exc}. {_SCOPE}") from exc
-
-
-def _legacy_exam_forge_folders() -> list[Path]:
-    """The bank folders an Exam Forge without the reference check remembers in its settings."""
-    settings = project.config_dir() / "plugins" / "settings" / "exam-forge.json"
-    try:
-        choices = json.loads(settings.read_text(encoding="utf-8")).get("bank_folders", {}) if settings.exists() else {}
-        folders = [Path(value).expanduser() for value in choices.values()]
-        for folder in folders:
-            if not folder.is_dir():
-                raise OSError(f"Remembered bank is unavailable: {folder}")
-    except (OSError, ValueError, TypeError, AttributeError) as exc:
-        raise ValueError(f"Cannot check Exam Forge links: {exc}. {_SCOPE}") from exc
-    return folders
 
 
 def replacement_files(ctx: ProjectContext, kept: str, other: str) -> dict[Path, deck_scan.Deck]:
@@ -230,7 +209,7 @@ def find_clusters(ctx: ProjectContext, *, usage=None) -> list[Cluster]:
             continue
         slug = path.name[:-len(slide_language.CURRENT_SUFFIX)]
         slide_id = slide_language.bare_id(slug)
-        texts[slide_id] = normalise(text)
+        texts[slide_id] = normalize(text)
         words[slide_id] = tuple(tokens(text))
         own[slide_id] = slide_language.own_language(slug, codes)
         hashes[slide_id] = hashlib.sha256(texts[slide_id].encode()).hexdigest()
@@ -266,18 +245,18 @@ def find_clusters(ctx: ProjectContext, *, usage=None) -> list[Cluster]:
 
     clusters = []
     for kind in ("exact", "same_words", "similar"):
-        neighbours = defaultdict(set)
+        neighbors = defaultdict(set)
         for (a, b), (pair_kind, _) in pairs.items():
             if pair_kind == kind:
-                neighbours[a].add(b)
-                neighbours[b].add(a)
+                neighbors[a].add(b)
+                neighbors[b].add(a)
         seen = set()
-        for start in sorted(neighbours):
+        for start in sorted(neighbors):
             if start in seen:
                 continue
             members, todo = {start}, [start]
             while todo:
-                for other in neighbours[todo.pop()] - members:
+                for other in neighbors[todo.pop()] - members:
                     members.add(other)
                     todo.append(other)
             seen.update(members)

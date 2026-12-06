@@ -11,7 +11,7 @@ import threading
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QLabel, QLineEdit, QVBoxLayout, QWidget
 
-from slidemage.ai.task_result import CANCELLED, FAILED, Outcome, judge
+from slidemage.ai.task_result import CANCELED, FAILED, Outcome, judge
 
 
 class FakeChatSurface(QWidget):
@@ -76,7 +76,7 @@ class FakeTaskRunner:
             self.calls.append((task, captured, request, cancel, span))
             step = self.steps[min(index, len(self.steps) - 1)] if self.steps else Outcome(FAILED, message="No scripted answer.")
         if cancel.is_set():
-            return Outcome(CANCELLED)
+            return Outcome(CANCELED)
         if callable(step):
             step = step(task, captured, request, cancel, span)
         if isinstance(step, Exception):

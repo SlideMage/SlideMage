@@ -34,7 +34,7 @@ Two repository variables (Settings → Secrets and variables → Actions → **V
 
 ## Setting up a computer (the private PC, the work laptop)
 
-The SimplySign Desktop licence covers one computer and one portable device, not both at the same time.
+The SimplySign Desktop license covers one computer and one portable device, not both at the same time.
 
 1. **SimplySign account** (once): Certum creates the account `info@slidemage.org` when it issues the certificate and
    mails how to set it up. Install the **SimplySign** app on your phone and connect it to the account: it shows the

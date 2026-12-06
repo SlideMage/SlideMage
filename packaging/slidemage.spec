@@ -141,7 +141,7 @@ a = Analysis(
     datas=[
         (str(ASSETS), "slidemage/assets"),
         (str(ROOT / "src" / "slidemage" / "CHANGELOG.md"), "slidemage"),
-        # The licences, for the About sheet (app_info.license_text) and for everyone who gets the executable.
+        # The licenses, for the About sheet (app_info.license_text) and for everyone who gets the executable.
         (str(ROOT / "LICENSE"), "slidemage/legal"),
         (str(ROOT / "THIRD_PARTY_NOTICES.md"), "slidemage/legal"),
         (str(ROOT / "LICENSES"), "slidemage/legal/LICENSES"),
@@ -153,7 +153,7 @@ a = Analysis(
     hiddenimports=HIDDEN_IMPORTS,
 )
 # pyspellchecker's word lists (spellchecker/resources/*.json.gz, about 7 MB) are downloaded on first use of a
-# language (slidemage/spelling/catalogue.py), never bundled: no hook collects them today, and this keeps a future
+# language (slidemage/spelling/catalog.py), never bundled: no hook collects them today, and this keeps a future
 # one from doing so.
 a.datas = [entry for entry in a.datas if "spellchecker/resources" not in entry[0].replace("\\", "/")]
 pyz = PYZ(a.pure)
@@ -180,7 +180,7 @@ BUILD = os.environ.get("SLIDEMAGE_BUILD", "")
 
 # The same program as a folder (dist/SlideMage-folder/: SlideMage[.exe] and _internal/). It does not unpack itself
 # at every start, so it starts in about a quarter of the time (v8.33.0); the release publishes both and an
-# installation updates itself with the build it is (updater.install_flavour()).
+# installation updates itself with the build it is (updater.install_flavor()).
 if BUILD != "onefile":
     folder_exe = EXE(
         pyz,

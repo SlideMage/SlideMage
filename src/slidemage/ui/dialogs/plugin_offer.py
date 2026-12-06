@@ -14,9 +14,9 @@ only the migration notice: titled "These features are now plugins", listing just
 flags (offer_seen for onboarding, the migration ids in migrations_seen.json) are written when the sheet closes,
 by any button; a sheet that never opened leaves them unwritten, so the next start tries again.
 
-The start-up caller (workspace/maintenance.py) fetches the catalogue first and opens the sheet, with that
-catalogue in `catalogue_data`, only when something is offerable; so offline and too-new never reach the sheet
-there. Opened without `catalogue_data` the sheet fetches the list itself and keeps its own loading, offline
+The start-up caller (workspace/maintenance.py) fetches the catalog first and opens the sheet, with that
+catalog in `catalog_data`, only when something is offerable; so offline and too-new never reach the sheet
+there. Opened without `catalog_data` the sheet fetches the list itself and keeps its own loading, offline
 and too-new texts (a future caller, the tests).
 """
 from __future__ import annotations
@@ -28,8 +28,8 @@ from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QCheckBox, QLabel, QVBoxLayout, QWidget
 
-from ...plugins import catalogue, installer, loader, session, upgrade
-from ...plugins.catalogue import Catalogue, CataloguePlugin, CatalogueError, CatalogueTooNew, Release
+from ...plugins import catalog, installer, loader, session, upgrade
+from ...plugins.catalog import Catalog, CatalogPlugin, CatalogError, CatalogTooNew, Release
 from .. import background, tex_needs_ui
 from ..kit import kit_qss as q
 from ..kit.tokens import SPACE
@@ -53,7 +53,7 @@ ALL_INSTALLED = "Every plugin of the list is installed."
 class PluginRow(Card):
     """One plugin of the list: a checkbox with its name, what it does, needs and contacts, and More…."""
 
-    def __init__(self, sheet: PluginOfferSheet, plugin: CataloguePlugin, release: Release | None,
+    def __init__(self, sheet: PluginOfferSheet, plugin: CatalogPlugin, release: Release | None,
                  reason: str = "") -> None:
         super().__init__()
         self.plugin_id = plugin.id
@@ -80,16 +80,16 @@ class PluginRow(Card):
 
 class PluginOfferSheet(ModalSheet):
     def __init__(self, parent: QWidget | None = None, *, preselected: dict[str, str] | None = None,
-                 catalogue_data: Catalogue | None = None, onboarding: bool = True) -> None:
+                 catalog_data: Catalog | None = None, onboarding: bool = True) -> None:
         super().__init__("Plugins for SlideMage" if onboarding else MIGRATION_TITLE, parent, width=620)
         self.preselected = dict(preselected or {})
         self.onboarding = onboarding
-        self.catalogue: Catalogue | None = None
+        self.catalog: Catalog | None = None
         self.rows: dict[str, PluginRow] = {}
         self.restart_requested = False
         self._job: background.Handle | None = None
-        self._queue: list[tuple[CataloguePlugin, Release]] = []
-        self._current: tuple[CataloguePlugin, Release] | None = None
+        self._queue: list[tuple[CatalogPlugin, Release]] = []
+        self._current: tuple[CatalogPlugin, Release] | None = None
         self._total = 0
         self._installed: list[str] = []
         self._manifests: list = []          # of the plugins installed, for their TeX needs
@@ -123,10 +123,10 @@ class PluginOfferSheet(ModalSheet):
         self.install_button.hide()
         self.close_button = self.add_button("Not now", role="reject")
 
-        if catalogue_data is not None:
-            self._on_catalogue(catalogue_data, None)
+        if catalog_data is not None:
+            self._on_catalog(catalog_data, None)
         else:
-            self._start(catalogue.fetch, self._on_catalogue)
+            self._start(catalog.fetch, self._on_catalog)
 
     # -- the flag and closing
 
@@ -146,19 +146,19 @@ class PluginOfferSheet(ModalSheet):
     # -- the list
 
     def _plugins_page(self) -> str:
-        return self.catalogue.plugins_page if self.catalogue else PLUGINS_PAGE
+        return self.catalog.plugins_page if self.catalog else PLUGINS_PAGE
 
     def open_url(self, url: str) -> None:
         QDesktopServices.openUrl(QUrl(url))
 
-    def _on_catalogue(self, result: Catalogue | None, error: Exception | None) -> None:
-        if isinstance(error, CatalogueTooNew):
+    def _on_catalog(self, result: Catalog | None, error: Exception | None) -> None:
+        if isinstance(error, CatalogTooNew):
             return self._show_message(str(error))
         if error is not None:
-            if not isinstance(error, CatalogueError):
+            if not isinstance(error, CatalogError):
                 log.error("plugin list failed", exc_info=error)
             return self._show_message(OFFLINE, offer_file=True)
-        self.catalogue = result
+        self.catalog = result
         present = {p.id for p in session.loaded()} | {f.id for f in loader.discover()}
         todo = [c for c in result.plugins if c.id not in present and (self.onboarding or c.id in self.preselected)]
         if not todo:
@@ -175,7 +175,7 @@ class PluginOfferSheet(ModalSheet):
             label.setObjectName(q.ROW_NAME)
             self._list.addWidget(label)
             for entry in group:
-                plugin_row = PluginRow(self, entry, catalogue.best_release(entry), self.preselected.get(entry.id, ""))
+                plugin_row = PluginRow(self, entry, catalog.best_release(entry), self.preselected.get(entry.id, ""))
                 self.rows[entry.id] = plugin_row
                 self._list.addWidget(plugin_row)
         self.install_button.show()
@@ -200,15 +200,15 @@ class PluginOfferSheet(ModalSheet):
     def install_selected(self) -> None:
         if self._busy:
             return
-        self._queue = [(self.catalogue_entry(r.plugin_id), r.release) for r in self.checked()]
+        self._queue = [(self.catalog_entry(r.plugin_id), r.release) for r in self.checked()]
         self._total = len(self._queue)
         self._installed, self._failed = [], []
         if self._queue:
             self._set_busy(True)
             self._next()
 
-    def catalogue_entry(self, plugin_id: str) -> CataloguePlugin:
-        return next(c for c in self.catalogue.plugins if c.id == plugin_id)
+    def catalog_entry(self, plugin_id: str) -> CatalogPlugin:
+        return next(c for c in self.catalog.plugins if c.id == plugin_id)
 
     def _next(self) -> None:
         if not self._queue:

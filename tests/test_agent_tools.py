@@ -105,7 +105,7 @@ def test_get_focus_does_not_name_a_file_the_model_may_not_see(box):
     assert not result.is_error and "app_settings" not in result.text and "may see" in result.text
 
 
-def test_read_file_numbers_lines_normalises_line_ends_and_pages(box):
+def test_read_file_numbers_lines_normalizes_line_ends_and_pages(box):
     text = box.ok("read_file", path=SLIDE)
     assert text.startswith(f"{SLIDE} (12 lines; file)\n1\t%% Included in decks: test\n")
     assert "\r" not in text and "6\t\\begin{standardframe}{Hello}" in text

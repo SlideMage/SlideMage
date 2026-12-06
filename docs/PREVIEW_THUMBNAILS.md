@@ -19,7 +19,7 @@ Nothing compiles or rasterizes while constructing the list.
 If validation expires, both surfaces can retain their own previous render for the
 exact view, source and deck identity, marked as old. These historical images pass
 artifact integrity checks but never count as fresh results or skip rendering.
-A shared Instructor snapshot is a last-resort reference, explicitly labelled in
+A shared Instructor snapshot is a last-resort reference, explicitly labeled in
 the list. Hidden rows show no image for the selected view. Region, element and
 individual-step previews can intentionally differ from the whole-slide thumbnail.
 Editor changes debounce thumbnail freshness updates without replacing tree items

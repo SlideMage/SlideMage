@@ -163,7 +163,7 @@ class TaskCardView(Surface):
     def _target_text(self, card: TaskCard) -> str:
         if not card.target:
             return "No slide in view"
-        moved = card.focus is not None and self.app.centre.path != card.focus
+        moved = card.focus is not None and self.app.center.path != card.focus
         return f"Target: {card.target}" + (f" · {card.target_title}" if card.target_title else "") + (MOVED_ON if moved else "")
 
     def _diff_of(self, card: TaskCard) -> tuple[str, str, str, str] | None:
@@ -252,7 +252,7 @@ class TaskCardView(Surface):
             self.app.toast.show_message("Nothing to compare: the two texts are the same.")
 
     def _view(self) -> None:
-        """View DE version: the new slide in the centre column; View change: the diff of what was written."""
+        """View DE version: the new slide in the center column; View change: the diff of what was written."""
         if self.tasks.card.is_translation:
             self.tasks.show_result()
         else:

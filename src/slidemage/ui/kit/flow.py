@@ -73,7 +73,7 @@ class FlowLayout(QLayout):
 class TitleFlowLayout(FlowLayout):
     """A title line: the widgets added with addWidget at the left, those added with add_trailing at the right. When
     they do not all fit on one line, the trailing ones go to the lines below, and each group wraps as a FlowLayout
-    does. The widgets of a line keep their own height and are centred in it."""
+    does. The widgets of a line keep their own height and are centered in it."""
 
     def __init__(self, parent: QWidget | None = None, spacing: int = SPACE.md) -> None:
         super().__init__(parent, spacing)

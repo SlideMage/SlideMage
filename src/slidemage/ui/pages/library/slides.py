@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Translation groups in a virtualised grid, with visible-row previews only."""
+"""Translation groups in a virtualized grid, with visible-row previews only."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -205,7 +205,7 @@ class SlidesView(Surface):
         self.status = caption("Loading slides…")
         column.addWidget(self.status)
         self.grid = QListView()
-        self.grid.setObjectName(q.SURFACE)          # on the centre's card, as the Library is a tab (page-tabs.md)
+        self.grid.setObjectName(q.SURFACE)          # on the center's card, as the Library is a tab (page-tabs.md)
         self.grid.viewport().setObjectName(q.SURFACE)
         self.grid.setViewMode(QListView.ViewMode.IconMode)
         self.grid.setResizeMode(QListView.ResizeMode.Adjust)
@@ -489,7 +489,7 @@ class SlidesView(Surface):
 
     def _open_deck(self, deck, block=None):
         row = self._current
-        self.app.centre.leave_page()          # the deck's working tab, out of the Library's tab
+        self.app.center.leave_page()          # the deck's working tab, out of the Library's tab
         self.app.state.set_deck(deck_scan.read_deck(deck.path))
         self.app.slide_list.focus(block, {slide_language.bare_id(s) for s in row.members})
         self.app.state.set_mode("preview")
@@ -537,7 +537,7 @@ class SlidesView(Surface):
             return
         row, ctx = self._current, self.app.project
         language = self.app.state.language
-        service = self.app.centre.preview._renders
+        service = self.app.center.preview._renders
         self.render_button.setEnabled(False)
         self.detail_status.setText("Rendering…")
 

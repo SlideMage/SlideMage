@@ -110,7 +110,7 @@ continues to work quietly.
 Every plugin, theme and citation format explains itself in the SlideMage manual: a few slides of its own that
 SlideMage adds to the user's manual when the extension is installed, updates with it and removes with it. They appear in
 Part C, "Your extensions", one chapter per kind ("Your plugins", "Your themes", "Your citation formats"), extensions
-in name order. **A release needs them** (from SlideMage 1.3): the packing tools and the catalogue refuse a new release
+in name order. **A release needs them** (from SlideMage 1.3): the packing tools and the catalog refuse a new release
 without manual slides; releases already published stay installable as they are.
 
 **Files.** Next to `plugin.toml` (or `theme.toml`, `citation.toml`):
@@ -134,7 +134,7 @@ manual_slides = ["3ba-EN-Ollama-Local-AI-Models",    # deck order; file names wi
 
 - **Ids.** An extension's slide ids are a digit 3 to 9, a letter, then one more id character; the first two are your
   **block** (32 slides). Reserve a block in the website repository's `catalogue/manual-id-blocks.toml` before the first
-  release, also for a private extension that is not in the catalogue. Never reuse an id for a different slide.
+  release, also for a private extension that is not in the catalog. Never reuse an id for a different slide.
 - **Rules** (checked when packing and installing; a broken one refuses the package and says which): only the three
   folders; every slide in `manual/slides/` listed in `manual_slides` and every listed one present; no frozen versions
   (`-v1-0-0.tex`); a slide uses only the framework's commands (it is typeset in the manual's template, not in yours) and
@@ -147,7 +147,7 @@ manual_slides = ["3ba-EN-Ollama-Local-AI-Models",    # deck order; file names wi
   `\SMThemeColors{<key>}` and `\SMCitationSample{<key>}[1]` show pictures that SlideMage renders on each computer, in the
   background, from the installed package (the theme sample deck in each color mode, the theme's colors, and a citation
   sample deck: what you type and what you get for `\cite`, `\parencite`, `\textcite`, `\footcite` and the rest, page 2
-  the reference list). Until a picture is there, a grey box says it is being prepared; the slide fills in by itself.
+  the reference list). Until a picture is there, a gray box says it is being prepared; the slide fills in by itself.
   See [THEME_PACKAGE.md](THEME_PACKAGE.md#manual-slides) and [CITATION_PACKAGE.md](CITATION_PACKAGE.md#manual-slides).
 
 **What SlideMage does with them.** Each project whose manual is there (`decks/slidemage-manual.tex`) gets the slides of
@@ -185,7 +185,7 @@ needs_programs = ["pandoc"]
 - `needs_programs`: programs your plugin starts, found on PATH. SlideMage never installs a program; it tells the user
   which one is missing.
 - SlideMage checks both when the plugin is installed or updated, at every start and in Settings → Extensions, shows
-  them in the install confirmation and on the plugin's catalogue entry, and offers to install missing TeX packages
+  them in the install confirmation and on the plugin's catalog entry, and offers to install missing TeX packages
   after one confirmation: through MiKTeX, or tlmgr when the user can write to their TeX Live; otherwise it shows the
   `tlmgr`, `apt` or `dnf` command to run. It checks that a file exists, not its version.
 - Write the keys above any `[table]` header, or inline as shown: TOML puts every key below a header into that table,
@@ -218,12 +218,12 @@ plugin API 1" and not loaded.
 parameter foo."). A plugin that uses it declares `requires_slidemage = ">=1.x"`. Do not probe for it.
 
 **How a too-old SlideMage reacts.** The same check runs when a plugin is loaded, installed and chosen from the
-catalogue, and it is by `requires_slidemage` and `api_version` only:
+catalog, and it is by `requires_slidemage` and `api_version` only:
 
 - loading: the plugin is listed but not run, with the reason "needs SlideMage >=1.x" (or "written for plugin API 2");
-- installing from a file or from the catalogue: refused with "The plugin needs SlideMage >=1.x; this is 1.0.3." (or
+- installing from a file or from the catalog: refused with "The plugin needs SlideMage >=1.x; this is 1.0.3." (or
   "The plugin uses plugin interface 2, which this SlideMage does not support.");
-- the catalogue offers the newest release this SlideMage can run and skips the rest.
+- the catalog offers the newest release this SlideMage can run and skips the rest.
 
 `requires_slidemage` takes comparisons joined by commas, such as `">=1.2"` or `">=1.0, <2"`. Write it in the
 current numbering (SlideMage 1.0 and later: `>=1.0`); the old `>=9.0` style is read as 0.9 for plugins that still have it.

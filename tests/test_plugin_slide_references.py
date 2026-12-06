@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Plugins report slide references before an exact copy is replaced; the Exam Forge fallback for old releases."""
+"""Plugins report slide references before an exact copy is replaced."""
 import json
 from pathlib import Path
 
@@ -59,40 +59,6 @@ def test_check_that_cannot_tell_blocks_replacement(ctx, monkeypatch, error):
     with pytest.raises(ValueError, match=f"bank cannot tell.*{error}"):
         replace(ctx)
     assert (ctx.decks_dir / "replace.tex").read_text() == "\\slide{bbb-EN-Demo}\n"
-
-
-def test_exam_forge_fallback_only_without_a_check(ctx, tmp_path, monkeypatch):
-    bank = tmp_path / "bank"
-    bank.mkdir()
-    (bank / "question.json").write_text(json.dumps({"sources": [{"slide_id": "bbb"}]}))
-    settings = project.config_dir() / "plugins" / "settings" / "exam-forge.json"
-    settings.parent.mkdir(parents=True)
-    settings.write_text(json.dumps({"bank_folders": {"deck": str(bank)}}))
-    deck = ctx.decks_dir / "replace.tex"
-    # Exam Forge is not loaded (disabled, failed) but its remembered bank folders are there: the old search refuses
-    with pytest.raises(ValueError, match="unregistered external banks cannot be verified"):
-        replace(ctx)
-    assert deck.read_text() == "\\slide{bbb-EN-Demo}\n"
-    install(monkeypatch, "other")                   # another plugin's check does not answer for Exam Forge's banks
-    with pytest.raises(ValueError, match="unregistered external banks cannot be verified"):
-        replace(ctx)
-    session._loaded.pop()
-    settings.unlink()                               # no remembered banks: nothing to check, it goes through
-    replace(ctx)
-    assert deck.read_text() == "\\slide{aaa-EN-Demo}\n"
-    settings.write_text(json.dumps({"bank_folders": {"deck": str(bank)}}))
-    deck.write_text("\\slide{bbb-EN-Demo}\n")
-    install(monkeypatch, "exam-forge")              # Exam Forge without the check: the old search refuses
-    with pytest.raises(ValueError, match="unregistered external banks cannot be verified"):
-        replace(ctx)
-    bank.rename(tmp_path / "gone")                  # an offline bank refuses too
-    with pytest.raises(ValueError, match="Remembered bank is unavailable"):
-        replace(ctx)
-    assert deck.read_text() == "\\slide{bbb-EN-Demo}\n"
-    session._loaded.pop()
-    install(monkeypatch, "exam-forge", lambda ids: [])          # with a check the fallback is not used
-    replace(ctx)
-    assert deck.read_text() == "\\slide{aaa-EN-Demo}\n"
 
 
 def test_a_check_that_hangs_refuses_after_the_timeout(ctx, monkeypatch):

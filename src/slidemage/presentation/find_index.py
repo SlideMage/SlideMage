@@ -57,15 +57,15 @@ def section_of(starts: list[tuple[int, str]], page: int) -> str:
     return found
 
 
-def normalise_char(char: str) -> str:
+def normalize_char(char: str) -> str:
     """What a character is searched as: decomposed (ligatures come apart), accents dropped, case folded."""
     decomposed = unicodedata.normalize("NFKD", char)
     return "".join(c for c in decomposed if not unicodedata.combining(c)).casefold()
 
 
-def normalise(text: str) -> str:
-    """A query as it is searched for: each character normalised, any run of whitespace one space, trimmed."""
-    return " ".join("".join(normalise_char(c) for c in text).split())
+def normalize(text: str) -> str:
+    """A query as it is searched for: each character normalized, any run of whitespace one space, trimmed."""
+    return " ".join("".join(normalize_char(c) for c in text).split())
 
 
 @dataclass
@@ -79,7 +79,7 @@ class PartText:
     boxes: list[Optional[tuple[int, Box]]] = field(default_factory=list)
 
     def find(self, query: str) -> list[int]:
-        """Where `query` (normalised) starts in `norm`, without overlaps."""
+        """Where `query` (normalized) starts in `norm`, without overlaps."""
         found, start = [], self.norm.find(query)
         while start >= 0:
             found.append(start)
@@ -123,7 +123,7 @@ def read_part(page: pymupdf.Page, clip: pymupdf.Rect) -> PartText:
     def add(char: str, box: Optional[tuple[int, Box]]) -> None:
         index = len(text)
         text.append(char)
-        norm = " " if char.isspace() else normalise_char(char)
+        norm = " " if char.isspace() else normalize_char(char)
         for out in norm:
             if out == " " and (not part.norm or part.norm[-1] == " "):
                 continue                    # one space between words, none at the start
@@ -134,7 +134,7 @@ def read_part(page: pymupdf.Page, clip: pymupdf.Rect) -> PartText:
     def end_line(last_char: str) -> None:
         """A line break: a space, unless the line ended in a hyphen (the word goes on, and the hyphen is not
         searched)."""
-        if last_char and last_char in HYPHENS and part.norm.endswith(normalise_char(last_char)):
+        if last_char and last_char in HYPHENS and part.norm.endswith(normalize_char(last_char)):
             part.norm = part.norm[:-1]
             part.source.pop()
             part.boxes.pop()
@@ -191,7 +191,7 @@ class FindIndex:
 
     def search(self, query: str, notes: bool = True) -> list[Hit]:
         """The slides that contain `query`, in order; `notes` also searches the notes."""
-        query = normalise(query)
+        query = normalize(query)
         if len(query) < MIN_QUERY:
             return []
         hits = []
@@ -222,7 +222,7 @@ class FindIndex:
         return None
 
 
-class Cancelled(Exception):
+class Canceled(Exception):
     pass
 
 
@@ -230,7 +230,7 @@ def build_index(path: Path | str, frames: Optional[FrameMap], two_up: bool, *,
                 cancel: Optional[threading.Event] = None, hurry: Optional[threading.Event] = None,
                 report: Optional[Callable[[tuple[int, int]], None]] = None, pause: float = PAUSE) -> FindIndex:
     """Read every page of the PDF at `path` (a document of its own). `two_up`: the right half of every page is its
-    notes (PresentationDeck.two_up). Pauses `pause` seconds after each page until `hurry` is set; raises Cancelled
+    notes (PresentationDeck.two_up). Pauses `pause` seconds after each page until `hurry` is set; raises Canceled
     when `cancel` is set; `report((done, total))` after each page."""
     slides: list[PartText] = []
     notes: list[Optional[PartText]] = []
@@ -239,7 +239,7 @@ def build_index(path: Path | str, frames: Optional[FrameMap], two_up: bool, *,
         starts = section_starts(doc.get_toc())
         for number in range(total):
             if cancel is not None and cancel.is_set():
-                raise Cancelled()
+                raise Canceled()
             page = doc[number]
             rect = page.rect
             if two_up:

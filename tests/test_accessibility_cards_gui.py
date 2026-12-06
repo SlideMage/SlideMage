@@ -15,7 +15,7 @@ from slidemage.ai.ai_profile import Route
 
 from slidemage.ai import ai_profile
 from slidemage.ai.agent_types import EDIT_ASK
-from slidemage.batch_result import CANCELLED, DONE, FAILED
+from slidemage.batch_result import CANCELED, DONE, FAILED
 from slidemage.ui.pages import image_results
 from slidemage.ui.pages.image_results import BatchResultView
 from slidemage.ui.workspace import task_card as task_card_module
@@ -203,7 +203,7 @@ def test_the_results_panel_announces_its_end_and_closing_it_does_not_lose_the_ke
     layout.addWidget(after)
     host.show()
     panel.closed.connect(panel.clear)
-    result = result_of(a=DONE, b=FAILED, c=CANCELLED)
+    result = result_of(a=DONE, b=FAILED, c=CANCELED)
     panel.show_result(result)
     assert told == [(panel.title, f"{result.title}. {result.summary}")] and panel.route_icon.accessibleName() == "Local"
     host.activateWindow()

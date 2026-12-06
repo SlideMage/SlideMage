@@ -93,7 +93,7 @@
 %            \SMTitleBarBottomAlign (where the title bar ends), \SMFootnoteRightShift (a
 %            footnote's right edge against the text margin), \SMFooterRightShift (the same for
 %            the frame number)
-%   v10.8.0   \SMFooterTextDrop (the frame number's ink centred in the footer box),
+%   v10.8.0   \SMFooterTextDrop (the frame number's ink centered in the footer box),
 %            \SMFootlineVOffset (the footnotes' descender \SMFootnoteFooterGap above the
 %            footer box), \SMLabelItemWidth, \SMLabelItemSep (the widest label of the lists
 %            with "a)" / "1." labels and the gap to the text), \SMEnumerateNestedMinNumber,
@@ -152,7 +152,7 @@
 
 % Names that were hooks and are gone (v10.11.0): the footline box's height and depth and the allowance
 % before the frame number moved nothing on the page, because the derived \SMFootlineVOffset and
-% \SMFooterRightShift cancelled them; two hooks were renamed for what they do. A template or a
+% \SMFooterRightShift canceled them; two hooks were renamed for what they do. A template or a
 % profile that still sets one gets an error that says what to do.
 \makeatletter
 \newcommand{\SM@removedname}[2]{\PackageError{SlideMage}{#1 is no longer a hook}{#2}}
@@ -285,7 +285,7 @@
 % line always wins:
 %   dark        canvas and card from c_primary_dark mixed with white (17 % and 23 %), text, line and
 %               link white, text on an accent fill and on a button black, quote attribution muted
-%   gray        every palette color converted to its grey
+%   gray        every palette color converted to its gray
 %   colorblind  the accents (c_secondary_*) in the Okabe-Ito set, their tertiary 50 % towards white
 % Nothing applies until SlideMage_base calls \SMApplyColorRoles, after the template, so a role
 % sees the template's palette. In the base mode every role resolves to what it was before
@@ -394,7 +394,7 @@
 	\expandafter\gdef\csname SM@derived@text_on_accent\endcsname{c_true_black}%
 	\gdef\SM@derived@link{c_true_white}%
 	% v0.16.5: a button is filled with the link color, white here, so its text is black; the quote
-	% attribution (c_custom_gray in the base, a dark grey) is muted text
+	% attribution (c_custom_gray in the base, a dark gray) is muted text
 	\expandafter\gdef\csname SM@derived@button_text\endcsname{c_true_black}%
 	\expandafter\gdef\csname SM@derived@quote_attribution\endcsname{c_primary_gray!60!white}}
 \newcommand{\SM@preset@gray}{%
@@ -410,8 +410,8 @@
 	\SM@hexcolor{c_secondary_yellow}{F0E442}\SM@hexcolor{c_secondary_violet}{CC79A7}%
 	\@for\SM@n:={blue,green,red,orange,yellow,violet}\do{%
 		\colorlet{c_tertiary_\SM@n}{c_secondary_\SM@n!50!white}}}
-% \SM@rolecolour{<role>}{<color name>}{<base source>}
-\newcommand{\SM@rolecolour}[3]{%
+% \SM@rolecolor{<role>}{<color name>}{<base source>}
+\newcommand{\SM@rolecolor}[3]{%
 	\ifcsname SM@role@#1\endcsname
 		\edef\SM@tmpa{\csname SM@role@#1\endcsname}%
 	\else\ifcsname SM@derived@#1\endcsname
@@ -436,37 +436,37 @@
 			\ifcsname SM@preset@\SM@tmpa\endcsname\csname SM@preset@\SM@tmpa\endcsname\fi
 		\fi}%
 	\SM@palettelines
-	\SM@rolecolour{text}{c_text}{c_primary_dark}%
-	\SM@rolecolour{canvas}{c_canvas}{SMCanvasColor}\colorlet{SMCanvasColor}{c_canvas}%
-	\SM@rolecolour{card}{c_card}{SMCardBackgroundColor}\colorlet{SMCardBackgroundColor}{c_card}%
-	\SM@rolecolour{line}{c_line}{SMCardBorderColor}\colorlet{SMCardBorderColor}{c_line}%
-	\SM@rolecolour{text_muted}{c_text_muted}{c_primary_gray}%
-	\SM@rolecolour{text_on_accent}{c_text_on_accent}{c_primary_dark}%
-	\SM@rolecolour{link}{c_link}{c_custom_gray}%
-	\SM@rolecolour{block_title_fill}{SMBlockTitleFill}{c_secondary_violet}%
-	\SM@rolecolour{alerted_block_title_fill}{SMAlertedBlockTitleFill}{c_secondary_red}%
-	\SM@rolecolour{example_block_title_fill}{SMExampleBlockTitleFill}{c_secondary_green}%
-	\SM@rolecolour{reference_block_title_fill}{SMReferenceBlockTitleFill}{c_secondary_orange}%
-	\SM@rolecolour{info_block_title_fill}{SMInfoBlockTitleFill}{c_secondary_blue}%
-	\SM@rolecolour{block_body_fill}{SMBlockBodyFill}{c_tertiary_gray}%
-	\SM@rolecolour{block_body_text}{SMBlockBodyText}{c_primary_dark}%
-	\SM@rolecolour{block_body_fill}{SMProcessFill}{c_tertiary_gray}%
-	\SM@rolecolour{link_underline}{SMLinkUnderline}{c_secondary_blue}%
+	\SM@rolecolor{text}{c_text}{c_primary_dark}%
+	\SM@rolecolor{canvas}{c_canvas}{SMCanvasColor}\colorlet{SMCanvasColor}{c_canvas}%
+	\SM@rolecolor{card}{c_card}{SMCardBackgroundColor}\colorlet{SMCardBackgroundColor}{c_card}%
+	\SM@rolecolor{line}{c_line}{SMCardBorderColor}\colorlet{SMCardBorderColor}{c_line}%
+	\SM@rolecolor{text_muted}{c_text_muted}{c_primary_gray}%
+	\SM@rolecolor{text_on_accent}{c_text_on_accent}{c_primary_dark}%
+	\SM@rolecolor{link}{c_link}{c_custom_gray}%
+	\SM@rolecolor{block_title_fill}{SMBlockTitleFill}{c_secondary_violet}%
+	\SM@rolecolor{alerted_block_title_fill}{SMAlertedBlockTitleFill}{c_secondary_red}%
+	\SM@rolecolor{example_block_title_fill}{SMExampleBlockTitleFill}{c_secondary_green}%
+	\SM@rolecolor{reference_block_title_fill}{SMReferenceBlockTitleFill}{c_secondary_orange}%
+	\SM@rolecolor{info_block_title_fill}{SMInfoBlockTitleFill}{c_secondary_blue}%
+	\SM@rolecolor{block_body_fill}{SMBlockBodyFill}{c_tertiary_gray}%
+	\SM@rolecolor{block_body_text}{SMBlockBodyText}{c_primary_dark}%
+	\SM@rolecolor{block_body_fill}{SMProcessFill}{c_tertiary_gray}%
+	\SM@rolecolor{link_underline}{SMLinkUnderline}{c_secondary_blue}%
 	\@ifundefinedcolor{SMCodeKeywordColor}{\colorlet{SMCodeKeywordColor}{c_primary_highlight}}{}%
 	\@ifundefinedcolor{SMCodeCommentColor}{\colorlet{SMCodeCommentColor}{c_primary_gray}}{}%
 	\@ifundefinedcolor{SMCodeBackgroundColor}{\colorlet{SMCodeBackgroundColor}{c_tertiary_gray}}{}%
 	\@ifundefinedcolor{SMCodeTextColor}{\colorlet{SMCodeTextColor}{c_primary_dark}}{}%
-	\SM@rolecolour{quote_attribution}{SMQuoteAttributionColor}{c_custom_gray}%
-	\SM@rolecolour{table_rule}{SMTableRuleColor}{c_primary_highlight}%
-	\SM@rolecolour{image_border}{SMImageBorderColor}{c_primary_highlight}%
-	\SM@rolecolour{marker}{SMMarkerColor}{c_custom_red}%
-	\SM@rolecolour{citation}{SMCitationColor}{black}%
-	\SM@rolecolour{strip_fill}{SMStripFill}{c_tertiary_yellow}%
-	\SM@rolecolour{strip_text}{SMStripText}{c_text_on_accent}%
-	\SM@rolecolour{code_keyword}{SMCodeKeywordColor}{SMCodeKeywordColor}%
-	\SM@rolecolour{code_comment}{SMCodeCommentColor}{SMCodeCommentColor}%
-	\SM@rolecolour{code_panel}{SMCodeBackgroundColor}{SMCodeBackgroundColor}%
-	\SM@rolecolour{code_text}{SMCodeTextColor}{SMCodeTextColor}%
+	\SM@rolecolor{quote_attribution}{SMQuoteAttributionColor}{c_custom_gray}%
+	\SM@rolecolor{table_rule}{SMTableRuleColor}{c_primary_highlight}%
+	\SM@rolecolor{image_border}{SMImageBorderColor}{c_primary_highlight}%
+	\SM@rolecolor{marker}{SMMarkerColor}{c_custom_red}%
+	\SM@rolecolor{citation}{SMCitationColor}{black}%
+	\SM@rolecolor{strip_fill}{SMStripFill}{c_tertiary_yellow}%
+	\SM@rolecolor{strip_text}{SMStripText}{c_text_on_accent}%
+	\SM@rolecolor{code_keyword}{SMCodeKeywordColor}{SMCodeKeywordColor}%
+	\SM@rolecolor{code_comment}{SMCodeCommentColor}{SMCodeCommentColor}%
+	\SM@rolecolor{code_panel}{SMCodeBackgroundColor}{SMCodeBackgroundColor}%
+	\SM@rolecolor{code_text}{SMCodeTextColor}{SMCodeTextColor}%
 	\SM@rolehook{title_fill}\SMTitleBoxColor
 	\SM@rolehook{title_text}\SMTitleTextColor
 	\SM@rolehook{footer_fill}\SMFooterBoxColorDefault
@@ -480,8 +480,8 @@
 	\SM@rolehook{reference_block_title_text}\SMReferenceBlockTitleTextColor
 	\SM@rolehook{info_block_title_text}\SMInfoBlockTitleTextColor
 	\SM@rolehook{standout_text}\SMStandoutTextColor
-	\SM@rolecolour{standout_fill}{SMStandoutFill}{\SMTitleBoxColor}%
-	\SM@rolecolour{button_text}{SMButtonText}{white}%
+	\SM@rolecolor{standout_fill}{SMStandoutFill}{\SMTitleBoxColor}%
+	\SM@rolecolor{button_text}{SMButtonText}{white}%
 	\SM@rolehook{process_line}\SM@processline
 	\SM@rolehook{inline_code}\SM@inlinecode}
 % process_line and inline_code: empty (off) unless the active mode sets them.
@@ -586,7 +586,7 @@
 % and everything placed by them stay where they are.
 \newcommand{\SMFrametitleStyle}{bar}            % bar: the title on a bar of \SMTitleBoxColor, the logo on a patch of the canvas (as always);
                                                 % plain: no bar and no patches, the text (and the logo, if there is one) on the slide's background
-\newcommand{\SMFrametitleAlign}{left}           % left or center; one frame: \begin{standardframe}[t,titlealign=center]{...}. Centred, the title keeps the
+\newcommand{\SMFrametitleAlign}{left}           % left or center; one frame: \begin{standardframe}[t,titlealign=center]{...}. Centered, the title keeps the
                                                 % same distance from both page edges (the larger of the left padding and the logo's column) and the logo
                                                 % stays at the right end of the bar's first line
 
@@ -623,7 +623,7 @@
 \newcommand{\SMFootlineSidePadding}{3ex}        % padding at the left end of the footline, where the footer text begins (a macro: its ex is the footline font's). The right end of the line is
                                                 % pinned to the logo's padding edge by \SMFooterRightShift, so this padding has no effect there
 \newlength{\SMFooterTextRaise}
-\setlength{\SMFooterTextRaise}{0pt}             % raises the whole footer line (text, slide id, number) from where it is centred in the footer box; negative: lowers it
+\setlength{\SMFooterTextRaise}{0pt}             % raises the whole footer line (text, slide id, number) from where it is centered in the footer box; negative: lowers it
 \newcommand{\SMFooterRightEdge}{}               % the slide number's right edge, as a distance from the page's right edge (a length, e.g. 10.6pt, to line it up with a page border); empty: at \SMFrametitleRightPadding, where the logo's edge is
 \newlength{\SMFootnoteFooterGap}
 % The clear space between the descenders of the last footnote line and the top edge of the
@@ -683,7 +683,7 @@
 % \titleframe[author=..., affiliation=..., logos={a.pdf,b.png}, logoheight=..., venue=...]{title}{subtitle}: the
 % keys are optional lines under the subtitle (author, affiliation, a row of logos, the venue or a journal line).
 \newcommand{\SMTitleframeStyle}{box}            % box: the title box of \SMTitleBoxColor with the logo (as always); plain: no box and no logo, every line
-                                                % centred on the slide's background in \SMTitleTextColor, spread over the page between the border's top
+                                                % centered on the slide's background in \SMTitleTextColor, spread over the page between the border's top
                                                 % (\SMPageBorderInsetTop) and the footer box, the logos and the venue lower down
 \newcommand{\SMTitleframeTitleFont}{\Huge\bfseries}   % the fonts of the title frame's lines
 \newcommand{\SMTitleframeSubtitleFont}{\Large}
@@ -693,7 +693,7 @@
 \newlength{\SMTitleframeLogoHeight}
 \setlength{\SMTitleframeLogoHeight}{1cm}        % the height of the logos in the row (the key logoheight changes it for one frame)
 \newcommand{\SMSectionframeStyle}{bar}          % bar: the title on a tall bar, the body under it (as always); plain: no bar, the title (in
-                                                % \SMSectionframeTitleFont) and the body centred on the slide, the footer kept
+                                                % \SMSectionframeTitleFont) and the body centered on the slide, the footer kept
 \newcommand{\SMSectionframeTitleFont}{\huge\bfseries}
 \newlength{\SMSectionframeBoxHeight}
 \setlength{\SMSectionframeBoxHeight}{85.34pt}   % \sectionframe: height of the bar (85.02bp, as drawn since v5.28.0)
@@ -799,7 +799,7 @@
 % (\titleframe), section (sectionframe); [standout] and \quoteframe get none.
 %   \SMSetBackground, with {<kind>}{<TikZ code>}: what to draw (an overlay picture on the page)
 %   \SMBackgroundPicture[height=<length>, at=<coordinate>, shift={(<x>,<y>)}, opacity=<0..1>]{<file>}
-%       a picture of that height, centred on the coordinate (current page.center by default; e.g.
+%       a picture of that height, centered on the coordinate (current page.center by default; e.g.
 %       current page.north west), clipped to the page. Each file and height is embedded in the
 %       PDF once, however many frames show it.
 % Example: \SMSetBackground{title}{\SMBackgroundPicture[height=\paperheight, opacity=0.07]{seal.pdf}}

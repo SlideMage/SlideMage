@@ -41,7 +41,7 @@ class Command:
     hint: str = ""            # a key that is bound elsewhere (a view's own shortcut, the system's Alt+F4): shown only
     meta: Text = ""           # a second text: a count, a hint
     tone: str = ""            # "danger" for what destroys something
-    enabled: Callable[[Context], bool] = _always   # shown greyed out when False
+    enabled: Callable[[Context], bool] = _always   # shown grayed out when False
     visible: Callable[[Context], bool] = _always   # left out when False
     keywords: str = ""        # more words the palette finds it by
     tip: Text = ""            # the hover text in the menus: what the command does (workspace/command_tips.py)

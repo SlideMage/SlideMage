@@ -145,7 +145,7 @@ def on_open_latest_pdf(window, deck: Deck) -> None:
 def on_deck_settings(window, deck: Deck, tab: int | str = GENERAL) -> None:
     """⋮ -> "Deck settings…": the deck-wide settings that live in the deck's own file
     (deck_settings.py), all written in one go."""
-    if window.centre.unsaved(deck.path):
+    if window.center.unsaved(deck.path):
         QMessageBox.information(
             window, "Deck settings",
             f"{deck.name}.tex has edits in the Source view that could not be saved -- resolve "
@@ -209,14 +209,14 @@ def save_deck_settings(window, deck: Deck, old: DeckSettings, new: DeckSettings,
             window.state.deck is not None and window.state.deck.path == deck.path
             and window.state.mode in ("preview", "split")):
         # reload_decks refreshes the target with the saved preamble first.
-        window.centre.preview.render_after_save()
+        window.center.preview.render_after_save()
 
 
 def on_edit_deck_tags(window, deck: Deck) -> None:
     """⋮ -> "Tags…": choose the groups the deck appears
     in. Written into the deck's own file as \\decktags{...}. Its "Edit groups…" opens Settings at the
     project's groups and then asks again, so a group just added can be chosen."""
-    if window.centre.unsaved(deck.path):
+    if window.center.unsaved(deck.path):
         QMessageBox.information(
             window, "Tags",
             f"{deck.name}.tex has edits in the Source view that could not be saved -- resolve "

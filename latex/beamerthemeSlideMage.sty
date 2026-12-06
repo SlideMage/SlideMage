@@ -174,14 +174,15 @@
 \definecolor[named]{SMAnthracite}{HTML}{2d3e50}
 \definecolor[named]{SMPaleYellow}{RGB}{255, 255, 240}
 \definecolor[named]{SMDarkBlack}{gray}{0.1}
-\definecolor[named]{SMMidGrey}{gray}{0.5}
+\definecolor[named]{SMMidGray}{gray}{0.5}
+\colorlet{SMMidGrey}{SMMidGray} % american-english: allow (old name, decks may still use it)
 
 % The color roles of the theme. \SMApplyColorRoles (below) redefines SMColorDark
 % and SMColorA from the template's colors before it applies the roles.
 \colorlet{SMColorPale}{SMPaleYellow}    % background
 \colorlet{SMColorDark}{SMDarkBlack}     % foreground
 \colorlet{SMColorA}{SMAnthracite}       % frame title bar, standout frame
-\colorlet{SMColorB}{SMMidGrey}          % grey background: blocks
+\colorlet{SMColorB}{SMMidGray}          % gray background: blocks
 \colorlet{SMColorC}{SMDeepYellowOrange} % progress bars
 \colorlet{SMColorD}{SMLightOrange}      % alert
 \colorlet{SMColorE}{SMLightGreen}       % example
@@ -277,7 +278,7 @@
 \setbeamercolor{footnote~mark}{fg=.}
 
 % Footer text, slide canvas and the buttons of \beamergotobutton and its relatives (white text on a
-% solid pill in the hyperlink grey); the roles are the template's (SlideMage_setup.tex).
+% solid pill in the hyperlink gray); the roles are the template's (SlideMage_setup.tex).
 \setbeamercolor{footline}{fg=\SMFooterTextColor}
 \setbeamercolor{background~canvas}{bg=SMCanvasColor}
 \setbeamercolor{button}{bg=c_link, fg=SMButtonText}
@@ -313,7 +314,7 @@
 % default). Local to the frame, as beamer processes the options inside the frame's group.
 \define@key{beamerframe}{titlealign}{ \def\SMFrametitleAlign{#1} }
 
-% [c]: centre the frame vertically (also with automatic breaks).
+% [c]: center the frame vertically (also with automatic breaks).
 \define@key{beamerframe}{c}[true]{
   \beamer@frametopskip=0pt~plus~1fill\relax
   \beamer@framebottomskip=0pt~plus~1fill\relax
@@ -449,7 +450,7 @@
 		}{}%
 	}{}}
 % \SMBackgroundPicture[height=<length>, at=<coordinate>, xshift=<length>, yshift=<length>,
-% opacity=<0..1>]{<file>}: the picture centred on the coordinate, clipped to the page. Each file
+% opacity=<0..1>]{<file>}: the picture centered on the coordinate, clipped to the page. Each file
 % and height is set into a box once and that box is used on every page, so the PDF holds one
 % copy of the image. Through \SMOrigIncludegraphics (the base's copy of graphicx's command,
 % from \begin{document} on) when there is one: a background is not one of the slide's images,
@@ -1288,11 +1289,11 @@ fg=normal~text.fg
 % The text between title and subtitle (\SMFrameSubtitleSep) and the space below the subtitle
 % (\SMFrameSubtitleStrutEnd) are hooks of the catalog.
 
-% Title and subtitle on one line, the logo at the right end. Centred (\SMFrametitleAlign, the frame
-% key titlealign): \SM@frametitlecentred, below, with the same box and struts.
+% Title and subtitle on one line, the logo at the right end. Centered (\SMFrametitleAlign, the frame
+% key titlealign): \SM@frametitlecentered, below, with the same box and struts.
 \defbeamertemplate{frametitle}{SMSubsameline}{
   \nointerlineskip
-  \SM@iftitlecenter{\SM@frametitlecentred}{
+  \SM@iftitlecenter{\SM@frametitlecentered}{
   \begin{beamercolorbox}[
     wd=\paperwidth,
     sep=0pt,
@@ -1328,15 +1329,15 @@ fg=normal~text.fg
 \newcommand{\SM@iflogo}[2]{\ifdefempty{\SMInstituteLogoPath}{#2}{#1}}
 \newcommand{\SM@ifplaintitle}[2]{\ifdefstring{\SMFrametitleStyle}{plain}{#1}{#2}}
 \newcommand{\SM@iftitlecenter}[2]{\ifdefstring{\SMFrametitleAlign}{center}{#1}{#2}}
-% A centred title keeps the same distance from both page edges: the larger of the left padding
+% A centered title keeps the same distance from both page edges: the larger of the left padding
 % and the logo's column (the logo, its padding on both sides; only the right padding without a logo).
 \newlength{\SM@titleside}
 \newcommand{\SM@settitleside}{%
 	\setlength{\SM@titleside}{\SMFrametitleRightPadding}%
 	\SM@iflogo{\addtolength{\SM@titleside}{\dimexpr\SMLogoWidth+\SMFrametitleRightPadding\relax}}{}%
 	\ifdim\SMFrametitleLeftPadding>\SM@titleside\setlength{\SM@titleside}{\SMFrametitleLeftPadding}\fi}
-% The centred title: the box and struts of SMSubsameline; the logo cannot follow the last line
-% (\hfill would undo the centring), so it is an overlay node at the right end of the first line,
+% The centered title: the box and struts of SMSubsameline; the logo cannot follow the last line
+% (\hfill would undo the centering), so it is an overlay node at the right end of the first line,
 % where the inline logo of a one-line title sits: its bottom on \SMTitleBarBottomAlign (which is
 % derived from exactly that position), \SMFrametitleRightPadding from the page's right edge. It
 % keeps the name SMLogoAnchor, so the frame title hook paints its patch and redraws it as always.
@@ -1346,7 +1347,7 @@ fg=normal~text.fg
 			at ($(current page.north east)+(-\SMFrametitleRightPadding,-\SMTitleBarBottomAlign)$)
 			{\SM@iflogo{\includegraphics[height=\SMLogoHeight]{\SMInstituteLogoPath}}{}};%
 	\end{tikzpicture}}
-\newcommand{\SM@frametitlecentred}{%
+\newcommand{\SM@frametitlecentered}{%
 	\SM@settitleside
 	\begin{beamercolorbox}[wd=\paperwidth, sep=0pt,
 	                        leftskip=\dimexpr\SM@titleside\relax plus 1fil, rightskip=\dimexpr\SM@titleside\relax plus 1fil]{frametitle}
@@ -1557,7 +1558,7 @@ fg=normal~text.fg
 				% west edge (i.e. slightly overlapping it) rather than exactly
 				% touching it -- both are solid white, so the overlap itself is
 				% invisible, but touching them exactly left a hairline yellow seam
-				% at the join (a real, if sub-millimetre, gap that persisted across
+				% at the join (a real, if sub-millimeter, gap that persisted across
 				% recompiles, most likely PDF fill-antialiasing at the shared edge
 				% of two separately-filled abutting shapes). The logo image itself
 				% (below) is *not* shifted, so the actual margin it defines is
@@ -1748,8 +1749,8 @@ fg=normal~text.fg
 % stretched to exactly fill the available width, which reads as oddly wide,
 % uneven word-gaps on a short title (most noticeable exactly when a title is
 % long enough to wrap, i.e. always, for this template).
-% Centred (\SMFrametitleAlign): the same distance from both edges (\SM@settitleside), every line
-% centred.
+% Centered (\SMFrametitleAlign): the same distance from both edges (\SM@settitleside), every line
+% centered.
 \newskip\SM@nilleftskip
 \newskip\SM@nilrightskip
 \defbeamertemplate{frametitle}{SMNoInlineLogo}{%
@@ -2152,7 +2153,7 @@ fg=normal~text.fg
 % on \end{frame} (same \global mechanics as \chapterlogo{} -- see the comment
 % there for why a plain local assignment doesn't survive beamer's frame group),
 % so it opts in only the single frame that follows, and any frame type derived
-% from standardframe inherits the behaviour automatically.
+% from standardframe inherits the behavior automatically.
 %
 % How it works: the footnote *template* below branches on this switch. In side
 % mode it typesets each footnote into \SMSideFootnotesBox (a plain box
@@ -2198,7 +2199,7 @@ fg=normal~text.fg
 % A real footnote's marker (e.g. "*") sits in an \hbox of its own whose
 % *ink* -- unlike \source{}'s marker, which is emptied to nothing and so has
 % no ink at all -- extends slightly left of that hbox's own nominal left
-% edge (ordinary optical behaviour for a small centred glyph like an
+% edge (ordinary optical behavior for a small centered glyph like an
 % asterisk, exaggerated further by \@makefnmark's superscript raise). With
 % every footnote's paragraph starting flush at the same \noindent left edge,
 % that overhang made real footnotes' markers visibly poke out to the left of

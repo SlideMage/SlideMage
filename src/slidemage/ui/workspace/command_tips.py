@@ -169,7 +169,7 @@ FAMILIES: dict[str, object] = {
                                          "originals.",
                    "fix_latex": "Let the AI fix the LaTeX errors of the deck's slides.",
                    "describe_images": "Let the AI describe the images of the deck that have no description.",
-                   "summarise": "Let the AI summarise the deck; the summary is shown, not written anywhere."},
+                   "summarize": "Let the AI summarize the deck; the summary is shown, not written anywhere."},
 }
 
 

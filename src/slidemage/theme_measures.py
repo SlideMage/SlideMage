@@ -76,7 +76,7 @@ def to_bp(value: str, key: str, geometry: dict, rendered_value: str = "") -> Opt
 
 
 def marks(key: str, value_bp: Optional[float], geometry: dict, unit: str = DEFAULT_DISPLAY_UNIT) -> list[Mark]:
-    """The marks of the field `key` at `value_bp` (None: as rendered) on a slide of the sample deck, labelled in
+    """The marks of the field `key` at `value_bp` (None: as rendered) on a slide of the sample deck, labeled in
     `unit`."""
     if PAGE_WIDTH not in geometry:
         return []

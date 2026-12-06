@@ -23,7 +23,7 @@
 # binaries that pass that test -- beameruserguide.pdf,
 # gotham-safetybox.pdf and three media/*.eps charts have no NUL that
 # early, so a blanket rule could silently EOL-mangle (i.e. corrupt) them.
-# Anything not listed below keeps today's behaviour of being left
+# Anything not listed below keeps today's behavior of being left
 # completely alone, and the binary declarations at the bottom make that
 # guarantee explicit for the formats where it actually matters.
 

@@ -40,9 +40,9 @@ slidemage-citation-<key>/                 its own repository (or any folder)
   SlideMage_citation_<key>.tex            the format; the file name carries the key
   SlideMage_citation_<key>_<name>.tex     optional extra files (also .bbx .cbx .dbx .lbx): biblatex styles it loads,
                                           named after the format so they never shadow a stock style
-  preview.png                             optional: the picture the catalogue shows
+  preview.png                             optional: the picture the catalog shows
   LICENSE, README.md, CHANGELOG.md        required
-  LICENSES/                               optional: licence texts (REUSE style)
+  LICENSES/                               optional: license texts (REUSE style)
 ```
 
 Nothing else. In particular:
@@ -135,10 +135,10 @@ invented sources. Add a slide of your own for what the format needs explained (n
   `%APPDATA%\SlideMage\citations\<key>\`), replacing an installed version of the key; it takes effect at once.
 - **Removing:** Settings → Extensions → Citation formats → Remove. Decks that choose the key then need a copy of the file
   in their project.
-- **From the catalogue:** Settings → Extensions → Citation formats lists the website's `"citations"` (the optional list
+- **From the catalog:** Settings → Extensions → Citation formats lists the website's `"citations"` (the optional list
   beside `"plugins"` in `https://slidemage.org/plugins/index.json`, schema 1) under "Available", after **Check for
   plugins** has loaded it. **Install** downloads the newest release whose `requires_slidemage` accepts this SlideMage and
-  installs it when its SHA-256 is the catalogue's; the house format's key is never offered. Such a format has no
+  installs it when its SHA-256 is the catalog's; the house format's key is never offered. Such a format has no
   `source.json`, so it is not updated from GitHub.
 - **From GitHub:** Settings → Extensions → Citation formats → **Add from GitHub…** takes
   `owner/name`, reads the repository's releases with the GitHub token of Settings → General and installs the newest

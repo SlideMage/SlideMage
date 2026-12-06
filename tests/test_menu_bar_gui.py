@@ -170,7 +170,7 @@ def test_manual_find_replace_and_compile_current_view_commands(window, monkeypat
     assert window.state.deck.path == manual.path
     window.state.set_mode("preview")
     shown = []
-    window.centre.source.show_find = lambda replace=False: shown.append(replace)
+    window.center.source.show_find = lambda replace=False: shown.append(replace)
     assert window.commands.run("find", window) and window.commands.run("replace", window)
     assert shown == [False, True] and window.state.mode == "split"
     seen = []
@@ -261,7 +261,7 @@ def test_save_debug_report_writes_the_zip_where_chosen(window, tmp_path, monkeyp
     assert "report.txt" in names and any(n.startswith("debug/app_") for n in names)
     assert window.toast.isVisible()
     monkeypatch.setattr(debug_log_ui.QFileDialog, "getSaveFileName", lambda *args: ("", ""))
-    window.commands.run("debug_report", window)               # cancelled: nothing happens
+    window.commands.run("debug_report", window)               # canceled: nothing happens
 
 
 def test_an_item_that_destroys_something_is_red_in_the_menu_bar_and_still_runs(qapp):

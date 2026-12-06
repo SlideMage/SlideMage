@@ -35,8 +35,8 @@ HEAD = "\\documentclass{beamer}\n\\begin{document}\n"
 FRAME = "\\begin{standardframe}{Demo}\nText\n\\end{standardframe}\n"
 
 
-class FakeCentre:
-    """What the panels ask of the centre column: versions, the Source view's buffers and its Save."""
+class FakeCenter:
+    """What the panels ask of the center column: versions, the Source view's buffers and its Save."""
 
     def __init__(self):
         self.path = None
@@ -74,18 +74,18 @@ class FakeWindow:
         self.theme = ThemeManager()
         self.slide_list = None
         self.panels = None
-        self.centre = FakeCentre()
+        self.center = FakeCenter()
         self.opened = []
         self.translated = []
         self.logged = []
         self.busy = None
         self.actions = PanelActions(
-            slide_text=self.centre.slide_text, is_dirty=self.centre.is_dirty,
-            edit_slide_text=self.centre.edit_slide_text, save_source=self.centre.source.save,
-            restore_version=self.centre.restore_version, freeze_version=self.centre.freeze_version,
+            slide_text=self.center.slide_text, is_dirty=self.center.is_dirty,
+            edit_slide_text=self.center.edit_slide_text, save_source=self.center.source.save,
+            restore_version=self.center.restore_version, freeze_version=self.center.freeze_version,
             edit_deck=lambda *a, **k: self.slide_list.edit(*a, **k),
             add_slide=lambda *a, **k: self.slide_list.add_slide(*a, **k), translate=lambda language=None: self.translated.append(language),
-            add_reference=self.centre.source.add_reference)
+            add_reference=self.center.source.add_reference)
 
     def acquire_route_task(self, route_id, label):
         from slidemage.plugins.host import _RouteTaskLease
@@ -143,7 +143,7 @@ def column(project, qapp, ctx, fake_routes, monkeypatch):
     window.panels._defer = window.panels.refresh     # these tests are about what a panel shows; `debounced` undoes this
     state.set_deck(next(d for d in deck_scan.scan_decks(ctx) if d.name == "course"))
     yield window.panels, state, window
-    # The panels hold a real assistant header whose timers poll this fake centre: they must not outlive the test
+    # The panels hold a real assistant header whose timers poll this fake center: they must not outlive the test
     # (they fired in later tests of the same worker on CI, 2026-11-30).
     window.panels.close()
     window.panels.deleteLater()
@@ -169,12 +169,12 @@ def test_de_panels_use_german_content_but_visibility_uses_the_original_call(colu
     notes = panels.panels["notes"]
     notes._new.setPlainText("English pending note")
     state.set_language("DE")
-    assert "English pending note" in window.centre.buffers[english]
-    assert german not in window.centre.buffers
+    assert "English pending note" in window.center.buffers[english]
+    assert german not in window.center.buffers
     assert notes.id_slug() == "ddd-DE-Beispiel" and notes.slide_path() == german
     notes._new.setPlainText("German pending note")
     notes.flush()
-    assert "German pending note" in window.centre.buffers[german]
+    assert "German pending note" in window.center.buffers[german]
     panels.set_panel("language")
     assert panels.panels["language"].id_slug() == "ddd-DE-Beispiel"
     assert "A translation of abc-EN-Demo." in texts(panels.panels["language"])
@@ -323,7 +323,7 @@ def test_the_versions_panel_lists_versions_opens_restores_pins_and_freezes(colum
     buttons(panel, "Make current")[0].click()
     slides = project.decks.parent / "slides"
     assert window.opened == [(slides / "abc-EN-Demo-v1-0-0.tex", {"tab": True})]     # a tab of its own (D10)
-    assert window.centre.restored == [slides / "abc-EN-Demo-v1-0-0.tex"]
+    assert window.center.restored == [slides / "abc-EN-Demo-v1-0-0.tex"]
     assert buttons(panel, "current ▾")
     panel._set_pin("abc-EN-Demo", "1-0-0")                  # the open deck's calls move to the frozen version
     deck = read(project.decks / "course.tex")
@@ -333,13 +333,13 @@ def test_the_versions_panel_lists_versions_opens_restores_pins_and_freezes(colum
     panel._set_pin("abc-EN-Demo", None)
     assert "\\slide{abc-EN-Demo}" in read(project.decks / "course.tex")
     assert "slideversion" not in read(project.decks / "course.tex")
-    current = state.project.slides_dir / "abc-EN-Demo-current.tex"        # changed since v1.0.0: freezing asks the centre
+    current = state.project.slides_dir / "abc-EN-Demo-current.tex"        # changed since v1.0.0: freezing asks the center
     current.write_text(current.read_text(encoding="utf-8") + "% changed\n", encoding="utf-8")
     panels.refresh()
     assert buttons(panel, "Update version to v1.1.0")
     panel.findChildren(SegmentedControl)[0]._buttons["patch"].click()
     buttons(panel, "Update version to v1.0.1")[0].click()
-    assert window.centre.frozen == [(current, "patch")]
+    assert window.center.frozen == [(current, "patch")]
     told = []                                                          # a frozen version that vanished is reported and dropped
     monkeypatch.setattr(QMessageBox, "warning", lambda *args: told.append(args[2]))
     open_frozen = buttons(panel, "Open")[1]
@@ -388,8 +388,8 @@ def test_citations_resolve_the_keys_and_mark_the_missing_ones(content, paths):
     next(r for r in rows(panel) if r.findChildren(QLabel)[0].text() == "smith2020").clicked.emit()
     assert window.opened[-1] == (paths.bib, {"line": 1})
     buttons(panel, "Add to .bib…")[0].click()
-    assert window.centre.references == ["ghost1999"]
-    window.centre.buffers[paths.path] = "\\begin{standardframe}{T}\n\\end{standardframe}\n"
+    assert window.center.references == ["ghost1999"]
+    window.center.buffers[paths.path] = "\\begin{standardframe}{T}\n\\end{standardframe}\n"
     panels.refresh()
     assert "No citations on this slide." in texts(panel)
 
@@ -647,9 +647,9 @@ def test_speaker_notes_are_listed_and_edited_in_the_source_buffer(content, paths
     assert panel.dirty and state.dirty
     buttons(panel, "Save notes")[0].click()
     assert read_slide_source(paths.path)[0] == CITED.replace("\n", "\n")     # the file itself is not written here
-    buffer = window.centre.buffers[paths.path]
+    buffer = window.center.buffers[paths.path]
     assert "\\note{First, revised}" in buffer and "Second note" not in buffer and "\t\\note{A third}\n\\end" in buffer
-    assert window.centre.saved == [True] and not state.dirty
+    assert window.center.saved == [True] and not state.dirty
     assert [e.toPlainText() for e in panel._edits] == ["First, revised", "A third"]
 
 
@@ -658,7 +658,7 @@ def test_pending_notes_go_to_the_buffer_unsaved_when_the_slide_is_left(content, 
     panel = shown(panels, "notes")
     panel._edits[0].setPlainText("Changed")
     state.set_focused_slide("abc")
-    assert "\\note{Changed}" in window.centre.buffers[paths.path] and window.centre.saved == []
+    assert "\\note{Changed}" in window.center.buffers[paths.path] and window.center.saved == []
     assert not panel.dirty
 
 
@@ -666,10 +666,10 @@ def test_notes_edited_in_the_source_view_meanwhile_are_not_overwritten(content, 
     panels, _state, window = content
     panel = shown(panels, "notes")
     panel._edits[0].setPlainText("Changed")
-    window.centre.buffers[paths.path] = CITED.replace("First note", "Edited in the Source view")
+    window.center.buffers[paths.path] = CITED.replace("First note", "Edited in the Source view")
     buttons(panel, "Save notes")[0].click()
-    assert "Edited in the Source view" in window.centre.buffers[paths.path]
-    assert window.centre.saved == [] and any("changed in the Source view" in line for line in window.logged)
+    assert "Edited in the Source view" in window.center.buffers[paths.path]
+    assert window.center.saved == [] and any("changed in the Source view" in line for line in window.logged)
 
 
 def test_a_frozen_versions_notes_are_read_only(ctx, content, project, paths):
@@ -832,7 +832,7 @@ def test_the_old_contents_stop_answering_at_once_and_the_new_ones_follow(debounc
     talk = next(r for r in rows(used) if r.findChildren(QLabel)[0].text() == "talk")
     state.set_focused_slide("xyz")
     hit = used.childAt(talk.mapTo(used, talk.rect().center()))           # what a click there reaches
-    assert hit is panels._shield and used.isEnabled()                    # covered, not greyed out
+    assert hit is panels._shield and used.isEnabled()                    # covered, not grayed out
     QTest.mouseClick(hit, Qt.MouseButton.LeftButton)                     # on the row of the slide that was left
     assert state.deck.name == "course"                                   # opened no deck
     rested(panels)
@@ -849,7 +849,7 @@ def test_a_pending_edit_is_saved_against_the_old_slide_at_once(debounced, paths)
     notes = panels.panels["notes"]
     notes._edits[0].setPlainText("Changed")
     state.set_focused_slide("abc")
-    assert "\\note{Changed}" in window.centre.buffers[paths.path] and not notes.dirty and not state.dirty
+    assert "\\note{Changed}" in window.center.buffers[paths.path] and not notes.dirty and not state.dirty
     assert notes._path == paths.path                                # the panel itself still shows the old slide
     rested(panels)
     assert notes._path.name == "abc-EN-Demo-current.tex"
@@ -894,25 +894,25 @@ def window(qapp, tmp_path, monkeypatch):
 def click_slide(window, slide, name):
     """The slide list's click: the press focuses the row, the release opens its file (keeping the mode)."""
     window.state.set_focused_slide(slide)
-    window.centre.open_file(window.root / "slides" / name, keep_mode=True)
+    window.center.open_file(window.root / "slides" / name, keep_mode=True)
 
 
 def test_a_pending_note_of_a_file_in_conflict_is_not_lost(window):
     abc = window.root / "slides" / "abc-EN-Hello-current.tex"
     window.state.set_mode("source")
-    window.centre.source.current.editor.insertPlainText("typed ")
+    window.center.source.current.editor.insertPlainText("typed ")
     abc.write_bytes(abc.read_bytes() + b"% elsewhere\r\n")                # a change on disk: the buffer is in conflict
     window.state.set_mode("preview")
     notes = window.side_panels.panels["notes"]
     wait_until(lambda: not window.side_panels._rebuild.isActive())
     notes._new.setPlainText("Panel note")
     click_slide(window, "abd", "abd-EN-Second-current.tex")
-    file = window.centre.source.file_for(abc)
+    file = window.center.source.file_for(abc)
     assert file is not None and file.conflicted and "\\note{Panel note}" in file.editor.text()
     assert "Panel note" not in abc.read_text(encoding="utf-8") and window.state.dirty    # kept, and reported
 
 
-# -- the panels follow the slide file tab on show (docs/plans/centre-tabs.md, step 2b) ---------------------------------
+# -- the panels follow the slide file tab on show (docs/plans/center-tabs.md, step 2b) ---------------------------------
 
 def settle(window):
     wait_until(lambda: not window.side_panels._rebuild.isActive())
@@ -928,34 +928,34 @@ def test_the_panels_follow_a_slide_file_tab_and_leave_the_focus_alone(window, mo
     panels = window.side_panels
     assert panels.panels["notes"]._path == abc
     open_tab(window, "abd-EN-Second-current.tex")
-    assert window.state.focused_slide == "abc" and window.centre.tab_slide()[0] == abd
+    assert window.state.focused_slide == "abc" and window.center.tab_slide()[0] == abd
     assert panels.panels["notes"]._path == abd
     panels.set_panel("versions")
     versions = panels.panels["versions"]
     assert versions.id_slug() == "abd-EN-Second" and versions.meta() == "none frozen"      # abc has one
     panels.set_panel("visibility")
     assert [c.id_slug for _, c in panels.panels["visibility"].deck_calls()] == ["abd-EN-Second"]
-    window.centre.show_slide_tab()                              # back on the slide tab: the focused slide again
+    window.center.show_slide_tab()                              # back on the slide tab: the focused slide again
     settle(window)
     assert panels.panels["visibility"].id_slug() == "abc-EN-Hello"
     built, rebuilt = panels._built_for, []                       # a bibliography tab changes nothing
     with monkeypatch.context() as patch:
         patch.setattr(panels.panels["visibility"], "build", lambda id_slug: rebuilt.append(id_slug))
         window.open_slide_editor(window.project.bibliography_path, tab=True)
-        assert window.centre.tab_slide() is None and panels._panel_state() == built
+        assert window.center.tab_slide() is None and panels._panel_state() == built
         assert not panels._rebuild.isActive() and not panels._shield.isVisible()
         pause(50)
     assert rebuilt == []
-    window.centre.show_slide_tab()
+    window.center.show_slide_tab()
     settle(window)
     frozen = window.root / "slides" / "abc-EN-Hello-v1-0-0.tex"
     panels.set_panel("versions")
     buttons(panels.panels["versions"], "Open")[1].click()        # a frozen version always gets a tab, from the slide tab too (D10)
-    tab = window.centre.tabs.active
+    tab = window.center.tabs.active
     assert tab.kind == "file" and tab.path == frozen and window.state.focused_slide == "abc"
     notes = shown(panels, "notes")
     settle(window)
-    assert window.centre.tab_slide() == (frozen, None, window.state.deck)
+    assert window.center.tab_slide() == (frozen, None, window.state.deck)
     assert notes.slide_path() == frozen and notes.id_slug() == "abc-EN-Hello" and notes._path == frozen
 
 
@@ -967,7 +967,7 @@ def test_a_pending_note_is_written_to_its_own_slide_when_the_tab_changes(window)
     assert "\\note{Typed for abc}" in abc.read_text(encoding="utf-8") and abd.read_bytes() == abd_before
     notes = window.side_panels.panels["notes"]
     notes._new.setPlainText("Typed for abd")
-    window.centre.close_active_tab()                            # closing the tab is leaving its slide too
+    window.center.close_active_tab()                            # closing the tab is leaving its slide too
     assert "\\note{Typed for abd}" in abd.read_text(encoding="utf-8")
     assert "Typed for abd" not in abc.read_text(encoding="utf-8") and not window.state.dirty
 
@@ -975,13 +975,13 @@ def test_a_pending_note_is_written_to_its_own_slide_when_the_tab_changes(window)
 def test_save_notes_and_a_deck_edit_on_a_slide_file_tab_stay_on_the_tab(window):
     abd = window.root / "slides" / "abd-EN-Second-current.tex"
     open_tab(window, "abd-EN-Second-current.tex")
-    tab = window.centre.tabs.active
+    tab = window.center.tabs.active
     notes = window.side_panels.panels["notes"]
     notes._new.setPlainText("Saved on the tab")
     notes._save.click()
-    assert window.centre.tabs.active is tab and window.centre.path == abd
+    assert window.center.tabs.active is tab and window.center.path == abd
     assert "\\note{Saved on the tab}" in abd.read_text(encoding="utf-8")
-    assert window.state.focused_slide == "abc" and window.centre._slide_path.name == "abc-EN-Hello-current.tex"
+    assert window.state.focused_slide == "abc" and window.center._slide_path.name == "abc-EN-Hello-current.tex"
     window.side_panels.set_panel("visibility")
     visibility = window.side_panels.panels["visibility"]
     ((_place, call),) = visibility.deck_calls()
@@ -990,7 +990,7 @@ def test_save_notes_and_a_deck_edit_on_a_slide_file_tab_stay_on_the_tab(window):
     settle(window)
     deck = window.state.deck.path.read_text(encoding="utf-8")
     assert "{abd-EN-Second}" in deck and "\\slide{abc-EN-Hello}" in deck and "\\slide{abd-EN-Second}" not in deck
-    assert window.state.focused_slide == "abc" and window.centre.tab_slide()[0].name == "abd-EN-Second-current.tex"
+    assert window.state.focused_slide == "abc" and window.center.tab_slide()[0].name == "abd-EN-Second-current.tex"
 
 
 def test_rename_and_set_language_keep_the_slide_file_tab(window, monkeypatch):
@@ -1000,12 +1000,12 @@ def test_rename_and_set_language_keep_the_slide_file_tab(window, monkeypatch):
     monkeypatch.setattr(QMessageBox, "question", lambda *a: QMessageBox.StandardButton.Yes)
     monkeypatch.setattr(details_view.QInputDialog, "getText", lambda *a, **k: ("Zweite", True))
     open_tab(window, "abd-EN-Second-current.tex")
-    tab = window.centre.tabs.active
+    tab = window.center.tabs.active
     window.state.set_mode("details")
-    window.centre.details._rename()
+    window.center.details._rename()
     renamed = slides / "abd-EN-Zweite-current.tex"
-    assert renamed.is_file() and tab in window.centre.tabs.tabs and tab.path == renamed
-    assert window.centre.tabs.active is tab and window.centre.path == renamed
+    assert renamed.is_file() and tab in window.center.tabs.tabs and tab.path == renamed
+    assert window.center.tabs.active is tab and window.center.path == renamed
     settle(window)
     language = window.side_panels.panels["language"]
     window.side_panels.set_panel("language")
@@ -1013,8 +1013,8 @@ def test_rename_and_set_language_keep_the_slide_file_tab(window, monkeypatch):
     language._set_language("abd-EN-Zweite", "DE")
     settle(window)
     german = slides / "abd-DE-Zweite-current.tex"
-    assert german.is_file() and tab in window.centre.tabs.tabs and tab.path == german
-    assert window.centre.tabs.active is tab and language.id_slug() == "abd-DE-Zweite"
+    assert german.is_file() and tab in window.center.tabs.tabs and tab.path == german
+    assert window.center.tabs.active is tab and language.id_slug() == "abd-DE-Zweite"
     assert window.state.focused_slide == "abc"
 
 
@@ -1023,7 +1023,7 @@ def test_a_slide_outside_every_deck_shows_a_placeholder_and_the_panels_say_so(wi
     extra = slides / "abx-EN-Extra-current.tex"
     extra.write_text((slides / "abd-EN-Second-current.tex").read_text(encoding="utf-8"), encoding="utf-8")
     open_tab(window, "abx-EN-Extra-current.tex")
-    assert window.centre.tabs.active.context is None
+    assert window.center.tabs.active.context is None
     assert window.slide_list.stack.currentWidget() is window.slide_list.placeholder
     assert "not in an open deck" in window.slide_list.placeholder_text.text()
     panels = window.side_panels
@@ -1031,7 +1031,7 @@ def test_a_slide_outside_every_deck_shows_a_placeholder_and_the_panels_say_so(wi
         panels.set_panel(key)
         settle(window)
         assert "This slide is not in an open deck." in texts(panels.panels[key])
-    window.centre.show_slide_tab()
+    window.center.show_slide_tab()
     settle(window)
     assert window.slide_list.stack.currentWidget() is window.slide_list.tree
 
@@ -1072,91 +1072,91 @@ def _second_deck(window, name="second"):
 
 
 def test_a_second_deck_gets_a_working_tab_the_first_decks_list_comes_back_and_the_tabs_of_a_deck_stay_together(window):
-    centre, state, slide_list = window.centre, window.state, window.slide_list
+    center, state, slide_list = window.center, window.state, window.slide_list
     other = _second_deck(window)
-    first = centre.tabs.working_tab(next(d.path for d in window.decks if d.name == "test"))
+    first = center.tabs.working_tab(next(d.path for d in window.decks if d.name == "test"))
     state.set_focused_slide("abd")
     slide_list.tree.collapsed.add("Part")
     state.set_deck(other)                                           # O1: from the top bar, the palette, the menu
-    second = centre.tabs.working_tab(other.path)
-    assert centre.tabs.working_tabs == [first, second] and centre.tabs.active is second
+    second = center.tabs.working_tab(other.path)
+    assert center.tabs.working_tabs == [first, second] and center.tabs.active is second
     assert state.deck.name == "second" and state.focused_slide is None and slide_list.tree.collapsed == set()
     assert first.work.focused_slide == "abd" and first.work.collapsed == ("Part",)      # kept when it was left
-    centre.tabs.activate(first)                                     # a click on its tab: the deck comes back under it
+    center.tabs.activate(first)                                     # a click on its tab: the deck comes back under it
     assert state.deck.name == "test" and state.focused_slide == "abd" and slide_list.tree.collapsed == {"Part"}
     assert slide_list.stack.currentWidget() is slide_list.tree
-    centre.tabs.activate(second)
+    center.tabs.activate(second)
     assert state.deck.name == "second"
-    centre.open_file(window.root / "SlideMage.bib")                 # no deck: its tab comes last
-    centre.open_file(other.path)                                    # the source of the deck on show
-    centre.tabs.activate(centre.tabs.slide_tab)
-    centre.open_file(window.root / "slides" / "abd-EN-Second-current.tex", tab=True)   # a slide of the first deck
-    first_path = centre.tabs.slide_tab.context
-    assert [t.context for t in centre.tabs.tabs] == [first_path, first_path, other.path, other.path, None]
-    assert [b.property("deckColor") for b in centre.tab_strip.tab_buttons()] == ["0", "0", "1", "1", ""]    # a stripe per deck
+    center.open_file(window.root / "SlideMage.bib")                 # no deck: its tab comes last
+    center.open_file(other.path)                                    # the source of the deck on show
+    center.tabs.activate(center.tabs.slide_tab)
+    center.open_file(window.root / "slides" / "abd-EN-Second-current.tex", tab=True)   # a slide of the first deck
+    first_path = center.tabs.slide_tab.context
+    assert [t.context for t in center.tabs.tabs] == [first_path, first_path, other.path, other.path, None]
+    assert [b.property("deckColor") for b in center.tab_strip.tab_buttons()] == ["0", "0", "1", "1", ""]    # a stripe per deck
 
 
 def test_closing_a_deck_closes_its_tabs_and_cancel_keeps_the_whole_deck_while_a_tab_without_a_deck_stays(window, monkeypatch):
-    from slidemage.ui.workspace import centre as centre_module
-    centre, state = window.centre, window.state
+    from slidemage.ui.workspace import center as center_module
+    center, state = window.center, window.state
     other = _second_deck(window)
-    first = centre.tabs.slide_tab
+    first = center.tabs.slide_tab
     state.set_deck(other)
-    centre.open_file(window.root / "SlideMage.bib")
+    center.open_file(window.root / "SlideMage.bib")
     assert state.deck.name == "second"                              # E3: Compile and the top bar still name it
-    centre.open_file(other.path)                                    # the deck's source, with edits that are not saved
-    centre.source.current.editor.insertPlainText("% edit\n")
-    monkeypatch.setattr(centre_module, "autosave_on", lambda: False)
-    second = centre.tabs.working_tab(other.path)
+    center.open_file(other.path)                                    # the deck's source, with edits that are not saved
+    center.source.current.editor.insertPlainText("% edit\n")
+    monkeypatch.setattr(center_module, "autosave_on", lambda: False)
+    second = center.tabs.working_tab(other.path)
     asked = []
-    monkeypatch.setattr(centre, "_ask_save", lambda name: asked.append(name))      # Cancel
-    assert centre.close_tab(second) is False
-    assert asked == ["second.tex"] and len(centre.tabs.working_tabs) == 2 and centre.tabs.tab_for(other.path) is not None
-    monkeypatch.setattr(centre, "_ask_save", lambda name: "discard")
-    assert centre.close_tab(second) is True
-    assert centre.tabs.working_tabs == [first] and centre.tabs.tab_for(other.path) is None
+    monkeypatch.setattr(center, "_ask_save", lambda name: asked.append(name))      # Cancel
+    assert center.close_tab(second) is False
+    assert asked == ["second.tex"] and len(center.tabs.working_tabs) == 2 and center.tabs.tab_for(other.path) is not None
+    monkeypatch.setattr(center, "_ask_save", lambda name: "discard")
+    assert center.close_tab(second) is True
+    assert center.tabs.working_tabs == [first] and center.tabs.tab_for(other.path) is None
     assert state.deck.name == "test" and not first.closable
-    assert centre.tabs.tab_for(window.root / "SlideMage.bib") is not None
+    assert center.tabs.tab_for(window.root / "SlideMage.bib") is not None
 
 
 def test_a_rescan_follows_an_archived_deck_and_closes_the_working_tab_of_a_deleted_one(window):
-    centre, state = window.centre, window.state
+    center, state = window.center, window.state
     other = _second_deck(window)
     gone = _second_deck(window, "gone")
     state.set_deck(other)
-    centre.open_file(other.path)
+    center.open_file(other.path)
     state.set_deck(gone)
-    centre.open_file(gone.path)
-    centre.tabs.activate(centre.tabs.slide_tab)
+    center.open_file(gone.path)
+    center.tabs.activate(center.tabs.slide_tab)
     window.project.archive_dir.mkdir(exist_ok=True)
     moved = other.path.replace(window.project.archive_dir / other.path.name)
     gone.path.unlink()
     window.reload_decks()
-    moved_tab = centre.tabs.working_tab(moved)
-    assert moved_tab is not None and all(t.context != other.path for t in centre.tabs.tabs)   # followed by name
-    assert centre.tabs.working_tab(gone.path) is None
-    assert state.deck.name == "test" and len(centre.tabs.working_tabs) == 2
+    moved_tab = center.tabs.working_tab(moved)
+    assert moved_tab is not None and all(t.context != other.path for t in center.tabs.tabs)   # followed by name
+    assert center.tabs.working_tab(gone.path) is None
+    assert state.deck.name == "test" and len(center.tabs.working_tabs) == 2
 
 
 # -- restore at start with contexts (tab-contexts.md step 4) -------------------------------------------------------------
 
 def _reopen(window, monkeypatch):
-    window.centre.save_tabs()
+    window.center.save_tabs()
     reopened = build_window(monkeypatch, ProjectContext.at(window.root))
     reopened.show()
     return reopened
 
 
 def test_the_working_tabs_and_their_decks_come_back_as_they_were_left(window, monkeypatch):
-    centre, state = window.centre, window.state
+    center, state = window.center, window.state
     other = _second_deck(window)
     state.set_focused_slide("abd")
     window.slide_list.tree.collapsed.add("Part")
     state.set_deck(other)
-    centre.open_file(window.root / "SlideMage.bib")
-    centre.open_file(other.path)
+    center.open_file(window.root / "SlideMage.bib")
+    center.open_file(other.path)
     reopened = _reopen(window, monkeypatch)
-    tabs = reopened.centre.tabs
+    tabs = reopened.center.tabs
     assert [t.kind for t in tabs.tabs] == ["deck", "deck", "file", "file"]
     assert [t.context.stem if t.context else None for t in tabs.tabs] == ["test", "second", "second", None]
     assert tabs.active.path == other.path and reopened.state.deck.name == "second"
@@ -1168,26 +1168,26 @@ def test_the_working_tabs_and_their_decks_come_back_as_they_were_left(window, mo
 
 
 def test_a_deck_that_is_gone_drops_its_working_tab_on_restore(window, monkeypatch):
-    centre, state = window.centre, window.state
+    center, state = window.center, window.state
     other = _second_deck(window)
     state.set_deck(other)
-    centre.open_file(other.path)
-    centre.save_tabs()
+    center.open_file(other.path)
+    center.save_tabs()
     other.path.unlink()
     reopened = build_window(monkeypatch, ProjectContext.at(window.root))
     reopened.show()
-    assert [t.kind for t in reopened.centre.tabs.tabs] == ["deck"] and reopened.state.deck.name == "test"
+    assert [t.kind for t in reopened.center.tabs.tabs] == ["deck"] and reopened.state.deck.name == "test"
 
 
 def test_the_save_format_of_the_steps_before_is_restored_with_contexts(window, monkeypatch):
     other = _second_deck(window)
     first = window.state.deck.path.relative_to(window.root).as_posix()
-    app_settings.set(window.project, "centre_tabs", {"v": 2, "active": 2, "tabs": [
+    app_settings.set(window.project, "center_tabs", {"v": 2, "active": 2, "tabs": [
         {"kind": "slide", "deck": first, "mode": "preview"},
         {"kind": "file", "deck": first, "mode": "preview", "path": "slides/abd-EN-Second-current.tex"},
         {"kind": "file", "deck": None, "mode": "source", "path": other.path.relative_to(window.root).as_posix()}]})
     reopened = build_window(monkeypatch, ProjectContext.at(window.root))
     reopened.show()
-    tabs = reopened.centre.tabs
+    tabs = reopened.center.tabs
     assert [t.kind for t in tabs.tabs] == ["deck", "file", "deck", "file"]       # a deck's source brings its working tab
     assert tabs.tab_for(other.path).context == other.path

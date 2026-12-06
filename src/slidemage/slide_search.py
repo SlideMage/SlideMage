@@ -13,7 +13,7 @@ to keep in sync. Matching the raw source is deliberate too: it also finds a
 citation key, a macro name or an exact LaTeX fragment.
 
 The palette runs the search on a worker thread and cancels it when the query
-changes, hence `cancelled`, asked between two files.
+changes, hence `canceled`, asked between two files.
 """
 from __future__ import annotations
 
@@ -50,12 +50,12 @@ def project_files(root: Path) -> list[Path]:
 
 
 def search_project(
-    query: str, root: Path, cancelled: Callable[[], bool] = lambda: False,
+    query: str, root: Path, canceled: Callable[[], bool] = lambda: False,
     allow: Callable[[Path], bool] = lambda path: True,
 ) -> list[SearchHit]:
     """One hit per file that contains `query` (case-insensitive): "which file has
     this text" is the question, not how often it appears. [] for a blank query, and
-    whatever was found so far once `cancelled()` says so. Only files `allow` accepts are read."""
+    whatever was found so far once `canceled()` says so. Only files `allow` accepts are read."""
     query = query.strip()
     if not query:
         return []
@@ -63,7 +63,7 @@ def search_project(
     hits: list[SearchHit] = []
     codes = languages.project_languages(ProjectContext.at(root)).codes
     for path in project_files(root):
-        if cancelled():
+        if canceled():
             break
         if not allow(path):
             continue

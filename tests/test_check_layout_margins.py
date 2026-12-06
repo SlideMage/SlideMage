@@ -63,7 +63,7 @@ def test_a_frame_has_the_ordinary_title_bar_when_its_bar_ends_near_the_decks_own
     assert not page_with_bar(85.0, 30.43).standard                      # a section frame's bar never is
 
 
-def test_maths_fonts_are_not_body_fonts_and_the_others_are():
+def test_math_fonts_are_not_body_fonts_and_the_others_are():
     for name in ("LMRoman10-Italic", "CMR10", "CMMI8", "CMSY10", "LMMathItalic10-Regular", "ABCDEF+CMR10"):
         assert cl.MATH_FONT_RE.match(name), name
     for name in ("FiraSans-Light", "FiraMono-Regular", "LMSans10-Regular", "LMMono10-Regular", "LMSans10-Bold"):

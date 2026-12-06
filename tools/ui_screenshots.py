@@ -32,7 +32,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--sizes", nargs="+", type=window_size,
                         default=[(1024, 640), (1280, 800), (1600, 900), (1920, 1080)])
     parser.add_argument("--mode", choices=("preview", "split", "source", "details"),
-                        help="centre view to show (default: the remembered one)")
+                        help="center view to show (default: the remembered one)")
     args = parser.parse_args(argv)
     output = args.output or Path(tempfile.mkdtemp(prefix="slidemage-ui-screenshots-"))
     output = output.resolve()

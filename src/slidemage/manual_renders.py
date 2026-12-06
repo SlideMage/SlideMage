@@ -16,7 +16,7 @@ manual: SlideMage compiles them on their own, outside any project, with its own 
 with ``done.json`` (the files) or ``failed.json`` (the reason): they depend on those two versions alone. A project only
 gets a copy, in ``media/extensions/<kind>-<key>/`` (copy_into_project), where the framework's \SMThemeFrames,
 \SMThemeColors and \SMCitationSample read them; after a failure, ``failed.tex`` defines \SMSampleFailure, which those
-draw in their grey box. The copies are not part of the extension's baseline: they go when the extension goes.
+draw in their gray box. The copies are not part of the extension's baseline: they go when the extension goes.
 
 Free of Qt; ui/workspace/maintenance.py runs render() on a worker, one at a time.
 """

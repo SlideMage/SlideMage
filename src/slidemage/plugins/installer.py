@@ -4,8 +4,8 @@
 
 A plugin runs in-process with the user's rights, so nothing here is trusted. What is checked, and why:
 
-- The SHA-256, when the caller has one (the catalogue pins a hash per release): a download that differs from what
-  the catalogue promised is refused before anything is written.
+- The SHA-256, when the caller has one (the catalog pins a hash per release): a download that differs from what
+  the catalog promised is refused before anything is written.
 - Every zip member: no absolute paths, drive letters, "..", backslashes (zip-slip), no symlinks, no compiled files
   (.pyc .pyo .so .pyd .dll .dylib .exe: they cannot be reviewed, and in the frozen build they cannot load anyway),
   and caps on member count and sizes (zip bombs). Nothing is extracted until all members pass.
@@ -80,7 +80,7 @@ def read_sha256_file(path: Path) -> str | None:
 def download(url: str, dest: Path, *, expected_size: int | None = None, timeout: float = 30,
              max_bytes: int = MAX_DOWNLOAD_BYTES) -> None:
     """Stream `url` (http or https only: urlopen would also read file: addresses) into `dest`. Stops at `max_bytes`
-    and, with `expected_size`, refuses a download of another size: the catalogue states each release's size. Raises
+    and, with `expected_size`, refuses a download of another size: the catalog states each release's size. Raises
     InstallError; `dest` is deleted on any failure. Blocking: call it from a worker thread."""
     if not re.match(r"^https?://", url):
         raise InstallError("The download address is not an http(s) address.")
@@ -108,7 +108,7 @@ def download(url: str, dest: Path, *, expected_size: int | None = None, timeout:
 
 def peek(archive: Path) -> Manifest:
     """The checked manifest of `archive`, read without unpacking anything else (the Extensions tab shows it before
-    it asks whether to install a file that is not from the catalogue). Raises InstallError."""
+    it asks whether to install a file that is not from the catalog). Raises InstallError."""
     try:
         with zipfile.ZipFile(archive) as zf:
             info = next((i for i in zf.infolist() if i.filename == MANIFEST_NAME), None)

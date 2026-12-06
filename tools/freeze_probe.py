@@ -102,7 +102,7 @@ def main() -> int:
     burners = [multiprocessing.Process(target=_burn, daemon=True) for _ in range(args.burners)]
     for burner in burners:
         burner.start()
-    source = window.centre.source.current
+    source = window.center.source.current
     marks = []
     for run in range(args.runs):
         text = source.editor.text()

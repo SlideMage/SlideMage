@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """A plugin's plugin.toml: read it, check every field, and compare versions.
 
-The rules are the ones the plugin website's catalogue uses (PLUGINS_PLAN 2.9), so a plugin that passes here
+The rules are the ones the plugin website's catalog uses (PLUGINS_PLAN 2.9), so a plugin that passes here
 passes there. A bad manifest raises ManifestError with a sentence the Extensions tab can show as it is.
 """
 from __future__ import annotations
@@ -14,16 +14,17 @@ from pathlib import Path
 
 from .. import manual_slides
 from ..tex_needs import NO_NEEDS, Needs, NeedsError, read_manifest_needs
-from ..version import base_version, to_zero_x
+from ..version import base_version
 
 MANIFEST_NAME = "plugin.toml"
 
 ID_RE = re.compile(r"^[a-z][a-z0-9-]{1,31}$")
 # Host storage names, including legacy names and the ID-shaped forms of metadata files.
 RESERVED_IDS = frozenset({
-    "settings", "secrets", "pending", "staging", "old", "state", "catalogue",
+    "settings", "secrets", "pending", "staging", "old", "state", "catalog",
     "last-update-check", "offer-seen", "migrations-seen", "last_update_check", "offer_seen",
-    "migrations_seen.json", "state.json", "catalogue.json",
+    "migrations_seen.json", "state.json", "catalog.json",
+    "catalogue", "catalogue.json",     # american-english: allow (the old storage names)
 })
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
 # Every top-level key of plugin.toml (checked: none may end up inside a table, tex_needs.swallowed_key).
@@ -75,14 +76,14 @@ def parse_version(text: str) -> tuple[int, int, int]:
 
 
 def parse_app_version(text: str) -> tuple[int, ...]:
-    """SlideMage's own version ("v0.11.0", or "v0.10.19.0" from the history) as numbers; an old-scheme one
-    ("v10.19.0", ">=10.17" in a requirement) reads as 0.<old>, a beta ("v1.1.0-beta.2") as the release it belongs to,
-    so ">=1.1" admits the betas of 1.1. ValueError for anything else."""
+    """SlideMage's own version ("v1.1.0", or "v0.10.19.0" from the history) as numbers, padded to four parts; a beta
+    ("v1.1.0-beta.2") reads as the release it belongs to, so ">=1.1" admits the betas of 1.1. A range in the numbering
+    before v0.11.0 (">=9.0") is no longer read as 0.x: it now asks for SlideMage 9. ValueError for anything else."""
     m = re.fullmatch(r"v?(\d+(?:\.\d+){0,3})", base_version(text))
     if not m:
         raise ValueError(f"not a version: {text!r}")
     parts = tuple(int(g) for g in m.group(1).split("."))
-    parts = to_zero_x(parts + (0,) * (3 - len(parts)))
+    parts = parts + (0,) * (3 - len(parts))
     return parts + (0,) * (4 - len(parts))
 
 

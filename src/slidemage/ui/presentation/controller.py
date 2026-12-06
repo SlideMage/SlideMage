@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (QColorDialog, QHBoxLayout, QLabel, QMenu, QMessag
                                QToolButton, QWidget, QWidgetAction)
 
 from ...presentation import layout
-from ...presentation.find_index import Cancelled, FindIndex, Hit, build_index
+from ...presentation.find_index import Canceled, FindIndex, Hit, build_index
 from ...presentation.frame_map import FrameMap
 from ...presentation.keep_awake import KeepAwake
 from ...presentation.pdf_source import NOTES, SLIDE, PresentationDeck
@@ -136,7 +136,7 @@ class PresentationController(QObject):
         window.setGeometry(QRect(*info.geometry))
         window.create()
         if screen is not None and window.windowHandle() is not None:
-            window.windowHandle().setScreen(screen)    # Wayland honours this one, not a position
+            window.windowHandle().setScreen(screen)    # Wayland honors this one, not a position
         window.showFullScreen() if fullscreen else window.showMaximized()
         window.activateWindow()
 
@@ -419,7 +419,7 @@ class PresentationController(QObject):
             self.find_panel.set_progress(*progress)
 
     def _find_index_done(self, index: Optional[FindIndex], error: Optional[BaseException]) -> None:
-        if self.ended or isinstance(error, Cancelled):
+        if self.ended or isinstance(error, Canceled):
             return
         if error is not None:
             _log.warning("Find: the text of %s could not be read", self.deck.path, exc_info=error)

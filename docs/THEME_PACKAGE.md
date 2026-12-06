@@ -7,7 +7,7 @@ The code is `src/slidemage/themes.py`; `tools/make_theme_package.py` packs one.
 
 ## The word clash
 
-A catalogue "theme" is what the framework calls a **template**: the institution layer
+A catalog "theme" is what the framework calls a **template**: the institution layer
 `SlideMage_template_<key>.tex`, its `schemes/scheme_<key>/` folder and at most its own layout profile. It is **never
 the beamer theme**: `latex/beamerthemeSlideMage.sty` is part of the framework and never ships separately. A deck
 uses a theme exactly as it uses a template, by its key: `\input{SlideMage_template_<key>}`.
@@ -21,10 +21,10 @@ slidemage-theme-<key>/                    its own repository (or any folder)
   schemes/scheme_<key_>/                  logos and other pictures; <key_> is the key with "-" as "_"
                                           (key uni-graz: schemes/scheme_uni_graz/)
   SlideMage_layout_<name>.tex             optional: an own layout profile, when theme.toml's layout names one
-  preview.png                             optional: the picture the catalogue shows
+  preview.png                             optional: the picture the catalog shows
   help.toml                               optional: hover help for the theme's own commands (below)
   LICENSE, README.md, CHANGELOG.md        required
-  LICENSES/                               optional: licence texts (REUSE style)
+  LICENSES/                               optional: license texts (REUSE style)
 ```
 
 Nothing else. In particular:
@@ -153,7 +153,7 @@ footnotes, 3 blocks, 4 code, 5 highlight, 6 standout, 7 quote frame. `\SMShowcas
 ## Installing
 
 - **Add from file…** (Settings → Extensions → Themes) takes a `.smtheme`. It shows the
-  theme's name, version, key, author and licence first. A `.sha256` file next to it is checked before that; a
+  theme's name, version, key, author and license first. A `.sha256` file next to it is checked before that; a
   mismatch installs nothing. Then the archive members pass the plugin installer's zip checks, and the unpacked
   folder every rule above. Nothing is changed when a check fails.
 - **Where:** unpacked in `config_dir()/themes/<key>/` (Windows `%APPDATA%\SlideMage\themes\<key>\`). Installing a
@@ -177,7 +177,7 @@ theme repository it can read.
   `requires_slidemage` accepting the running SlideMage. A release failing one of these is passed over for the next
   older one (the message says which and why). A release its owner withdraws (deletes, or turns into a pre-release)
   is no longer eligible. The SHA-256 only guards against a damaged download; trust comes from choosing the
-  repository. Before installing, SlideMage shows the theme's name, version, key, author, licence and repository.
+  repository. Before installing, SlideMage shows the theme's name, version, key, author, license and repository.
 - **Downloads** use the API address of each asset with `Accept: application/octet-stream` (a private repository's
   files are not on the public download address); GitHub answers with a redirect to the file.
 - **Where it came from:** `config_dir()/themes/<key>/source.json` records the repository, version, release id and
@@ -246,10 +246,10 @@ beside the project's and the bundled templates, in that same order (`slide_templ
 - **Export LaTeX** brings a theme's template, scheme files and layout profile into the exported folder's root, as
   it does a project template's.
 
-## Private themes stay out of the catalogue
+## Private themes stay out of the catalog
 
 A theme carrying a university's logo and corporate design is not ours to publish: its repository is private, it is
-never listed in the catalogue (not even `hidden: true`, which would publish its URL in the test catalogue), and the
+never listed in the catalog (not even `hidden: true`, which would publish its URL in the test catalog), and the
 SlideMage repository ships no institution template (since v10.16.0). Its `LICENSE` and `README.md` say that the logo
 files are the institution's, used with its permission, and must not be passed on; the TeX file can still be
 LPPL-1.3c+. Such a theme is installed from its private repository with the user's own token (above), or from a file.
@@ -258,11 +258,11 @@ so readers get read access and the organization allows forking of private reposi
 
 ## For the website side
 
-The catalogue's `"themes"` list (beside `"plugins"`) can now use this definition: the entry's id is the template key,
+The catalog's `"themes"` list (beside `"plugins"`) can now use this definition: the entry's id is the template key,
 the asset `<key>-<version>.smtheme` with its `.sha256`, the manifest `theme.toml` with the fields above, `preview.png`
 as the icon source. The first real theme packages are private (installed from private repositories), so a theme
 repository should follow the same release rules whether or not it is listed.
 
-The catalogue copies `needs_tex` from the newest release's manifest into the entry (as for plugins and citation
+The catalog copies `needs_tex` from the newest release's manifest into the entry (as for plugins and citation
 formats, with `needs_programs` for plugins), so the app can show the needs before it downloads anything; an entry
 whose needs break the rules above is left out by the app.

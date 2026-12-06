@@ -95,19 +95,19 @@ def _keeps_group(w) -> bool:
 
 def _source_only(w) -> bool:
     """The tab on show has a file that is no slide (a deck's source, SlideMage.bib): it has the Source view alone."""
-    centre = getattr(w, "centre", None)
-    return centre is not None and centre.source_only
+    center = getattr(w, "center", None)
+    return center is not None and center.source_only
 
 
 def _slide_file_shown(w) -> bool:
     """A slide file tab is on show: its slide is not necessarily the focused one, so the selected rows are not "this slide"."""
-    centre = getattr(w, "centre", None)
-    return centre is not None and centre.slide_file_shown
+    center = getattr(w, "center", None)
+    return center is not None and center.slide_file_shown
 
 
 def _several_tabs(w) -> bool:
-    centre = getattr(w, "centre", None)
-    return centre is not None and len(centre.tabs.tabs) > 1
+    center = getattr(w, "center", None)
+    return center is not None and len(center.tabs.tabs) > 1
 
 
 def _versioned(w) -> bool:
@@ -132,7 +132,7 @@ def _review_paths(w) -> list:
     rows = _slide_targets(w)
     if not _slide_file_shown(w) and (len(rows) > 1 or (rows and rows[0].matches(w.state.focused_slide))):
         return [w.project.slides_dir / row.call.source_filename for row in rows]
-    path = w.centre.path    # a slide file tab's slide is not the focused one: the selected rows are not it
+    path = w.center.path    # a slide file tab's slide is not the focused one: the selected rows are not it
     return [path] if path is not None else []
 
 
@@ -197,7 +197,7 @@ def _find_in_source(w, replace: bool) -> None:
     """The find bar of the Source view, which the Preview and Details views first give way to Split for."""
     if w.state.mode not in ("source", "split"):
         w.state.set_mode("split")
-    w.centre.source.show_find(replace)
+    w.center.source.show_find(replace)
 
 
 def _show_shortcuts(w) -> None:
@@ -221,16 +221,16 @@ def build_registry(mac: bool = sys.platform == "darwin") -> CommandRegistry:
 
     # View & build -----------------------------------------------------------------
     add("preview:all-saved", "Render all preview views · saved file", VIEW_AND_BUILD,
-        lambda w: w.centre.preview.render_all_views(saved=True), icon="preview",
-        enabled=lambda w: w.centre.preview.can_render_all,
+        lambda w: w.center.preview.render_all_views(saved=True), icon="preview",
+        enabled=lambda w: w.center.preview.can_render_all,
         meta="Focused slide · every view")
     add("preview:all-buffer", "Render all preview views · editor buffer", VIEW_AND_BUILD,
-        lambda w: w.centre.preview.render_all_views(saved=False), icon="edit_note",
-        enabled=lambda w: w.centre.preview.can_render_all,
+        lambda w: w.center.preview.render_all_views(saved=False), icon="edit_note",
+        enabled=lambda w: w.center.preview.can_render_all,
         meta="Focused slide · every view")
     add("preview:force", "Force rerender current preview", VIEW_AND_BUILD,
-        lambda w: w.centre.preview.force_rerender(), icon="refresh",
-        enabled=lambda w: w.centre.preview.can_force_render,
+        lambda w: w.center.preview.force_rerender(), icon="refresh",
+        enabled=lambda w: w.center.preview.can_force_render,
         meta="Ignores the cache of finished renders")
     for side, label, shortcut in (("left", "slide list", "Ctrl+Alt+["), ("right", "side panel", "Ctrl+Alt+]")):
         add(f"column:{side}",
@@ -289,20 +289,20 @@ def build_registry(mac: bool = sys.platform == "darwin") -> CommandRegistry:
     add("build_options", "Build settings…", VIEW_AND_BUILD, lambda w: w.build_options.exec())
     add("log", "Log", VIEW_AND_BUILD, lambda w: w.compile_display.drawer.toggle(), icon="terminal", shortcut="Ctrl+L")
     # Keys the window and the Source view bind themselves (window.py, source_file.py): the commands only show them.
-    add("render_buffer", "Render editor buffer", VIEW_AND_BUILD, lambda w: w.centre.render_buffer(), icon="preview",
+    add("render_buffer", "Render editor buffer", VIEW_AND_BUILD, lambda w: w.center.render_buffer(), icon="preview",
         hint="Ctrl+Enter", enabled=lambda w: not _source_only(w))
-    # The centre's tabs (centre_tabs.py): a file tab is closed with its "x" too.
-    add("tab:next", "Next tab", VIEW_AND_BUILD, lambda w: w.centre.cycle_tabs(1), icon="tab", shortcut="Ctrl+Tab",
+    # The center's tabs (center_tabs.py): a file tab is closed with its "x" too.
+    add("tab:next", "Next tab", VIEW_AND_BUILD, lambda w: w.center.cycle_tabs(1), icon="tab", shortcut="Ctrl+Tab",
         meta="most recently used first", enabled=_several_tabs)
-    add("tab:previous", "Previous tab", VIEW_AND_BUILD, lambda w: w.centre.cycle_tabs(-1), icon="tab",
+    add("tab:previous", "Previous tab", VIEW_AND_BUILD, lambda w: w.center.cycle_tabs(-1), icon="tab",
         shortcut="Ctrl+Shift+Tab", meta="least recently used first", enabled=_several_tabs)
-    add("tab:next_in_order", "Next tab in order", VIEW_AND_BUILD, lambda w: w.centre.step_tab(1), icon="tab",
+    add("tab:next_in_order", "Next tab in order", VIEW_AND_BUILD, lambda w: w.center.step_tab(1), icon="tab",
         shortcut="Ctrl+PgDown", meta="strip order", enabled=_several_tabs)
-    add("tab:previous_in_order", "Previous tab in order", VIEW_AND_BUILD, lambda w: w.centre.step_tab(-1), icon="tab",
+    add("tab:previous_in_order", "Previous tab in order", VIEW_AND_BUILD, lambda w: w.center.step_tab(-1), icon="tab",
         shortcut="Ctrl+PgUp", meta="strip order", enabled=_several_tabs)
-    add("tab:close", "Close tab", VIEW_AND_BUILD, lambda w: w.centre.close_active_tab(), icon="close", shortcut="Ctrl+W",
+    add("tab:close", "Close tab", VIEW_AND_BUILD, lambda w: w.center.close_active_tab(), icon="close", shortcut="Ctrl+W",
         meta="not the slide tab", enabled=_several_tabs)
-    add("save", "Save source", VIEW_AND_BUILD, lambda w: w.centre.save(), icon="save", hint="Ctrl+S")
+    add("save", "Save source", VIEW_AND_BUILD, lambda w: w.center.save(), icon="save", hint="Ctrl+S")
     add("find", "Find in source", VIEW_AND_BUILD, lambda w: _find_in_source(w, False), icon="search", hint="Ctrl+F")
     add("replace", "Replace in source", VIEW_AND_BUILD, lambda w: _find_in_source(w, True), icon="find_replace",
         hint=REPLACE_KEY)
@@ -353,7 +353,7 @@ def build_registry(mac: bool = sys.platform == "darwin") -> CommandRegistry:
     add("slide:delete", "Delete slide…", SLIDE, _run_slide("delete"), tone="danger", visible=_one_slide,
         keywords="remove file permanently")
     add("slide:update_versions", "Update versions…", SLIDE,
-        lambda w: w.centre.update_selected_versions(), visible=lambda w: len(_slide_targets(w)) > 1)
+        lambda w: w.center.update_selected_versions(), visible=lambda w: len(_slide_targets(w)) > 1)
     add("slide:clear", "Clear selection", SLIDE, _run_slide("clear"), meta="Esc", hint="Esc",
         visible=lambda w: len(_slide_targets(w)) > 1)
     for panel in PANELS:
@@ -392,7 +392,7 @@ def build_registry(mac: bool = sys.platform == "darwin") -> CommandRegistry:
     add("rerender_deck_previews", "Rerender all previews for this deck", DECK, compile_actions.rerender_deck_previews,
         enabled=_has_deck)
     add("update_deck_versions", "Update version of all changed slides…", DECK,
-        lambda w: w.centre.update_deck_versions(), enabled=_has_deck)
+        lambda w: w.center.update_deck_versions(), enabled=_has_deck)
     add("deck:readability", "Check readability of this deck", DECK,
         lambda w: w.assistant.check_readability(DECK_SCOPE), icon="visibility", meta="no AI", enabled=_has_deck)
     add("deck:spelling", "Check spelling of this deck…", DECK, _deck_spelling, icon="spellcheck", meta="no AI",

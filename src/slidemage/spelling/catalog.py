@@ -8,13 +8,13 @@ ever moves a file, the download fails with a message, and a SlideMage release wi
 
 - **German and English** (spylls, Hunspell): from the LibreOffice dictionaries repository, one dictionary per
   variant (VARIANTS; the person picks one in Settings -> General, spelling/settings.py).
-  - German: the "frami" dictionaries de-AT, de-DE, de-CH. Licence: GPL-2.0, GPL-3.0 or OASIS
+  - German: the "frami" dictionaries de-AT, de-DE, de-CH. License: GPL-2.0, GPL-3.0 or OASIS
     (de/README_de_DE_frami.txt there).
-  - English: en-GB (licence LGPL, en/README_en_GB.txt) and en-US (SCOWL's BSD-style licence, en/README_en_US.txt).
+  - English: en-GB (license LGPL, en/README_en_GB.txt) and en-US (SCOWL's BSD-style license, en/README_en_US.txt).
     English used pyspellchecker's word list until v0.17.20; that list knew "color" but not "colour", and lacked
     everyday words such as "app", "admin" and "checkbox".
 - **Other languages** (pyspellchecker word lists): `spellchecker/resources/<code>.json.gz` of pyspellchecker at the
-  tag of the version pyproject.toml pins. Licence: MIT. The build leaves these lists out of the executable
+  tag of the version pyproject.toml pins. License: MIT. The build leaves these lists out of the executable
   (packaging/slidemage.spec), so the app does not carry a list for every language.
 
 The files are SlideMage's to download, not to ship: they are never bundled.
@@ -97,7 +97,7 @@ def file_url(name: str) -> str:
 
 
 def hunspell_files() -> list[str]:
-    """Every Hunspell file name, in catalogue order (tools/spelling_pins.py)."""
+    """Every Hunspell file name, in catalog order (tools/spelling_pins.py)."""
     return [f"{_STEMS[language].format(variant=variant)}.{ext}"
             for language, variants in VARIANTS.items() for variant in variants for ext in ("aff", "dic")]
 
@@ -107,7 +107,7 @@ def _file(name: str) -> DictFile:
     return DictFile(name, file_url(name), size, sha)
 
 
-def _catalogue() -> dict[str, Dictionary]:
+def _catalog() -> dict[str, Dictionary]:
     from .. import languages
 
     entries = {}
@@ -123,11 +123,11 @@ def _catalogue() -> dict[str, Dictionary]:
     return entries
 
 
-CATALOGUE: dict[str, Dictionary] = _catalogue()
+CATALOG: dict[str, Dictionary] = _catalog()
 
 
 def key_for(language: str, variant: str = "") -> str:
-    """The catalogue key of `language` in `variant` (ignored for a language without variants)."""
+    """The catalog key of `language` in `variant` (ignored for a language without variants)."""
     language = language.lower()
     if language in VARIANTS:
         return f"{language}_{variant if variant in VARIANTS[language] else DEFAULT_VARIANTS[language]}"
@@ -137,8 +137,8 @@ def key_for(language: str, variant: str = "") -> str:
 def dictionary_for(language: str, variant: str = "") -> Dictionary | None:
     """The dictionary that checks `language` (a code as languages.py has it), or None when there is none. An
     unknown or missing variant means the language's default."""
-    return CATALOGUE.get(key_for(language, variant))
+    return CATALOG.get(key_for(language, variant))
 
 
 def supported_languages() -> set[str]:
-    return {entry.language for entry in CATALOGUE.values()}
+    return {entry.language for entry in CATALOG.values()}

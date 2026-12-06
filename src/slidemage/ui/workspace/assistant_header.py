@@ -50,7 +50,7 @@ SWITCH_NAMED_WIDTH, SWITCH_LABELS_WIDTH = 360, 280
 
 
 class RunningPill(ClickFrame):
-    """A grey line with what the running task is doing; a click, like its Open button (the keyboard's way), asks to
+    """A gray line with what the running task is doing; a click, like its Open button (the keyboard's way), asks to
     see it."""
 
     def __init__(self) -> None:
@@ -223,7 +223,7 @@ class AssistantHeader(Surface):
     def _on_focus(self) -> None:
         """The slide, view or language changed: working out the offers (a lint of the slide, of every slide for the
         deck) waits for the selection to rest, so a held arrow key does not do it per row. The task buttons
-        belong to the slide that was left: they do nothing until then (`_choose`), without greying out per click."""
+        belong to the slide that was left: they do nothing until then (`_choose`), without graying out per click."""
         self._offers.clear()
         self._settle.start()
 
@@ -304,7 +304,7 @@ class AssistantHeader(Surface):
         """Whether the readability check has something to read: the deck open, or a slide in the Source view."""
         if scope == DECK:
             return self.state.deck is not None
-        path = self.app.centre.path
+        path = self.app.center.path
         return path is not None and path.parent == self.state.project.slides_dir and slide_language.is_current_file(path)
 
     def target_text(self) -> str:
@@ -312,8 +312,8 @@ class AssistantHeader(Surface):
         if self.scope.current() == DECK:
             deck = self.state.deck
             return "No deck is open" if deck is None else f"{deck.name} · {plural(len(deck_slides(self.app)), 'slide')}"
-        centre = self.app.centre
-        path = centre.path
+        center = self.app.center
+        path = center.path
         if path is None:
             return "No slide in view"
         text = path.name
@@ -321,19 +321,19 @@ class AssistantHeader(Surface):
             id_slug = path.name.removesuffix(slide_language.CURRENT_SUFFIX)
             title = deck_outline.slide_file_title(self.state.project, path, id_slug)
             text = f"{slide_language.bare_id(id_slug)} · {title}" if title else slide_language.bare_id(id_slug)
-        return text + (" · not saved" if centre.is_blocked(path) else "")
+        return text + (" · not saved" if center.is_blocked(path) else "")
 
     def _now(self) -> tuple:
-        centre = self.app.centre
-        path = centre.path
-        return path, path is not None and centre.is_blocked(path), selection_of(self.app) is not None
+        center = self.app.center
+        path = center.path
+        return path, path is not None and center.is_blocked(path), selection_of(self.app) is not None
 
     def _look(self) -> None:
         """The file shown and whether it could not be saved have no signal: compare them now and then. Once the
-        window's centre or Source view is deleted (the window is being torn down) the poll stops: it reached a
+        window's center or Source view is deleted (the window is being torn down) the poll stops: it reached a
         deleted SourcePane on CI, 2026-11-30."""
-        centre = getattr(self.app, "centre", None)
-        if centre is None or not shiboken6.isValid(centre) or not shiboken6.isValid(centre.source):
+        center = getattr(self.app, "center", None)
+        if center is None or not shiboken6.isValid(center) or not shiboken6.isValid(center.source):
             self._poll.stop()
             return
         if not self._settle.isActive() and self._now() != self._seen:

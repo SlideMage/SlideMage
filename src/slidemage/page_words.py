@@ -70,7 +70,7 @@ def match(raw: Sequence[RawWord], text: Optional[str]) -> tuple[PageWord, ...]:
 
 
 def word_at(words: Iterable[PageWord], x_pt: float, y_pt: float) -> Optional[PageWord]:
-    """The word whose box holds the point (PDF points from the page's top-left), the nearest centre if boxes overlap;
+    """The word whose box holds the point (PDF points from the page's top-left), the nearest center if boxes overlap;
     None when no box holds it."""
     hits = [word for word in words
             if word.box[0] <= x_pt <= word.box[2] and word.box[1] <= y_pt <= word.box[3]]

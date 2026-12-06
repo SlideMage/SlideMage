@@ -31,7 +31,7 @@ PDF_PAGES = 10                   # pages of text read_file returns unless asked 
 PAGE_IMAGES = 4                  # rendered pages per call, at PAGE_DPI
 PAGE_DPI = 110
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp")
-DRAWING_SUFFIXES = (".svg", ".eps")     # rasterised by PyMuPDF
+DRAWING_SUFFIXES = (".svg", ".eps")     # rasterized by PyMuPDF
 FIND_LIMIT = 200
 SEARCH_LIMIT = 40
 
@@ -149,13 +149,13 @@ def _read_pdf(ctx: ToolContext, path: Path, args: dict) -> ToolOutput:
 
 
 def _read_image(ctx: ToolContext, path: Path, suffix: str) -> ToolOutput:
-    """An image file for the model to look at; an SVG or EPS drawing is rasterised first (in the child)."""
+    """An image file for the model to look at; an SVG or EPS drawing is rasterized first (in the child)."""
     _binary_file(path, MAX_BINARY_BYTES)
     if suffix in DRAWING_SUFFIXES:
         try:
             data = preview_raster_client.read_document(path, "drawing", dpi=PAGE_DPI * 2)["images"][0]
         except RuntimeError as exc:
-            raise ToolError(f"{path.name} cannot be rasterised: {exc}") from None
+            raise ToolError(f"{path.name} cannot be rasterized: {exc}") from None
     else:
         data = path.read_bytes()
     if len(data) > MAX_IMAGE_BYTES:
@@ -249,7 +249,7 @@ def search(ctx: ToolContext, args: dict) -> str:
     if len(query) < 2:
         raise ToolError("Give at least 2 characters to search for.")
     hits = slide_search.search_project(
-        query, ctx.root, cancelled=ctx.cancel.is_set, allow=lambda path: may_touch(ctx.root, path))
+        query, ctx.root, canceled=ctx.cancel.is_set, allow=lambda path: may_touch(ctx.root, path))
     if not hits:
         return f"Nothing found for '{query}'."
     lines = [f"{relative(ctx.root, hit.path)}:{hit.line}: {hit.snippet}" for hit in hits[:SEARCH_LIMIT]]
