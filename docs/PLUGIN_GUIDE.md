@@ -133,7 +133,7 @@ manual_slides = ["3ba-EN-Ollama-Local-AI-Models",    # deck order; file names wi
 ```
 
 - **Ids.** An extension's slide ids are a digit 3 to 9, a letter, then one more id character; the first two are your
-  **block** (32 slides). Reserve a block in the website repository's `catalog/manual-id-blocks.toml` before the first
+  **block** (32 slides). Reserve a block in the website repository's `catalogue/manual-id-blocks.toml` before the first
   release, also for a private extension that is not in the catalog. Never reuse an id for a different slide.
 - **Rules** (checked when packing and installing; a broken one refuses the package and says which): only the three
   folders; every slide in `manual/slides/` listed in `manual_slides` and every listed one present; no frozen versions

@@ -39,3 +39,9 @@ tests/fixtures/plugin_api_1.json:Cancelled
 
 # This fragment quotes the old names (it becomes a changelog entry).
 changes/chore-american-english.md
+
+# The website repository's folder is still catalogue/ (its build commits there; renaming is a separate step).
+docs/plans/extension-manual-slides.md:catalogue
+docs/PLUGIN_GUIDE.md:catalogue
+tools/make_citation_package.py:catalogue
+tools/make_theme_package.py:catalogue

@@ -93,7 +93,7 @@ the first two characters are the extension's **block**, so one block holds 32 sl
 
 - `slide_ids.py`: `EXTENSION_FIRST_DIGITS = "3456789"`; `reserved_id_reason()` and `slide_edit` accept them;
   `mint_slide_id()` never hands them out for project slides.
-- **Allocation:** the website repository keeps `catalog/manual-id-blocks.toml` (`"3b" = "plugin:ollama"`). A
+- **Allocation:** the website repository keeps `catalogue/manual-id-blocks.toml` (`"3b" = "plugin:ollama"`). A
   block is reserved there before a release, also for a private extension (the Uni Graz theme) without listing it.
   The catalog's checks refuse an entry whose manifest block is not its own.
 - **In a project:** an extension slide whose id the project already uses for a slide of its own (an old
