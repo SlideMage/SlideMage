@@ -107,7 +107,7 @@ def test_another_deck_view_or_language_drops_everything_read_ahead(qapp):
     assert ahead.compressed and ahead.prefetched           # the same context keeps them
     ahead.switch_context(('deck', 'instructor', 'DE'))
     assert not (ahead.compressed or ahead.prefetched or ahead.prefetching or ahead.rank) and ahead.compressed_bytes == 0
-    assert future.canceled()
+    assert future.cancelled()  # american-english: allow (concurrent.futures API)
 
 
 def test_an_arrival_for_another_context_is_ignored_a_missing_page_is_remembered(qapp):
@@ -216,7 +216,7 @@ def test_one_lookup_per_slot_a_newer_replaces_it_and_the_same_is_not_started_twi
     assert lookups.begin('page', (1, 'a'))
     lookups.add('page', (1, 'a'), first)
     assert not lookups.begin('page', (1, 'a'))
-    assert lookups.begin('page', (1, 'b')) and first.canceled()
+    assert lookups.begin('page', (1, 'b')) and first.cancelled()  # american-english: allow (concurrent.futures API)
     lookups.add('page', (1, 'b'), second)
     assert 'page' in lookups and not lookups.arrive('page', (1, 'a'))      # the replaced one's answer is not wanted
     assert lookups.arrive('page', (1, 'b')) and 'page' not in lookups
@@ -229,7 +229,7 @@ def test_canceling_all_lookups_drops_the_slots_but_not_the_others_answers_elsewh
     lookups.add('page', (1, 'a'), futures[0])
     lookups.add(('steps', 'k'), (1, 'k'), futures[1])
     lookups.cancel_all()
-    assert not lookups.slots and all(f.canceled() for f in futures)
+    assert not lookups.slots and all(f.cancelled() for f in futures)  # american-english: allow (concurrent.futures API)
     assert not lookups.arrive('page', (1, 'a'))
 
 
@@ -256,7 +256,7 @@ def test_invalidating_the_selection_keeps_what_a_return_visit_needs(qapp):
     model.lookups.add('page', (1, 'a'), future)
     model.lookups.stored = ('ident',)
     model.invalidate_selection()
-    assert future.canceled() and not model.lookups.slots and model.lookups.stored is None
+    assert future.cancelled() and not model.lookups.slots and model.lookups.stored is None  # american-english: allow (concurrent.futures API)
     assert not model.steps.pages
     assert key in model.pixmaps and model.adhoc.value is not None and model.steps.choice
     model.invalidate_slide()

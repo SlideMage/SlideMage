@@ -6074,7 +6074,7 @@
 % \SMChapterLogoPath's comment for why plain macros need \global\def but
 % beamer's own set-commands don't), but the footer box's fill is read from a
 % plain macro inside a tikz key, same category as \SMChapterLogoPath.
-\makeatletter\SM@rolecolour{highlight_fill}{SMHighlightColor}{c_primary_gray}\makeatother
+\makeatletter\SM@rolecolor{highlight_fill}{SMHighlightColor}{c_primary_gray}\makeatother
 \newenvironment{highlightframe}[2][t]{%
 	\begingroup
 	% The plain title style has no bar to color: the title text takes the highlight color instead,

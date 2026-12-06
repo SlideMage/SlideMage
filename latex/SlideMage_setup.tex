@@ -410,8 +410,8 @@
 	\SM@hexcolor{c_secondary_yellow}{F0E442}\SM@hexcolor{c_secondary_violet}{CC79A7}%
 	\@for\SM@n:={blue,green,red,orange,yellow,violet}\do{%
 		\colorlet{c_tertiary_\SM@n}{c_secondary_\SM@n!50!white}}}
-% \SM@rolecolour{<role>}{<color name>}{<base source>}
-\newcommand{\SM@rolecolour}[3]{%
+% \SM@rolecolor{<role>}{<color name>}{<base source>}
+\newcommand{\SM@rolecolor}[3]{%
 	\ifcsname SM@role@#1\endcsname
 		\edef\SM@tmpa{\csname SM@role@#1\endcsname}%
 	\else\ifcsname SM@derived@#1\endcsname
@@ -436,37 +436,37 @@
 			\ifcsname SM@preset@\SM@tmpa\endcsname\csname SM@preset@\SM@tmpa\endcsname\fi
 		\fi}%
 	\SM@palettelines
-	\SM@rolecolour{text}{c_text}{c_primary_dark}%
-	\SM@rolecolour{canvas}{c_canvas}{SMCanvasColor}\colorlet{SMCanvasColor}{c_canvas}%
-	\SM@rolecolour{card}{c_card}{SMCardBackgroundColor}\colorlet{SMCardBackgroundColor}{c_card}%
-	\SM@rolecolour{line}{c_line}{SMCardBorderColor}\colorlet{SMCardBorderColor}{c_line}%
-	\SM@rolecolour{text_muted}{c_text_muted}{c_primary_gray}%
-	\SM@rolecolour{text_on_accent}{c_text_on_accent}{c_primary_dark}%
-	\SM@rolecolour{link}{c_link}{c_custom_gray}%
-	\SM@rolecolour{block_title_fill}{SMBlockTitleFill}{c_secondary_violet}%
-	\SM@rolecolour{alerted_block_title_fill}{SMAlertedBlockTitleFill}{c_secondary_red}%
-	\SM@rolecolour{example_block_title_fill}{SMExampleBlockTitleFill}{c_secondary_green}%
-	\SM@rolecolour{reference_block_title_fill}{SMReferenceBlockTitleFill}{c_secondary_orange}%
-	\SM@rolecolour{info_block_title_fill}{SMInfoBlockTitleFill}{c_secondary_blue}%
-	\SM@rolecolour{block_body_fill}{SMBlockBodyFill}{c_tertiary_gray}%
-	\SM@rolecolour{block_body_text}{SMBlockBodyText}{c_primary_dark}%
-	\SM@rolecolour{block_body_fill}{SMProcessFill}{c_tertiary_gray}%
-	\SM@rolecolour{link_underline}{SMLinkUnderline}{c_secondary_blue}%
+	\SM@rolecolor{text}{c_text}{c_primary_dark}%
+	\SM@rolecolor{canvas}{c_canvas}{SMCanvasColor}\colorlet{SMCanvasColor}{c_canvas}%
+	\SM@rolecolor{card}{c_card}{SMCardBackgroundColor}\colorlet{SMCardBackgroundColor}{c_card}%
+	\SM@rolecolor{line}{c_line}{SMCardBorderColor}\colorlet{SMCardBorderColor}{c_line}%
+	\SM@rolecolor{text_muted}{c_text_muted}{c_primary_gray}%
+	\SM@rolecolor{text_on_accent}{c_text_on_accent}{c_primary_dark}%
+	\SM@rolecolor{link}{c_link}{c_custom_gray}%
+	\SM@rolecolor{block_title_fill}{SMBlockTitleFill}{c_secondary_violet}%
+	\SM@rolecolor{alerted_block_title_fill}{SMAlertedBlockTitleFill}{c_secondary_red}%
+	\SM@rolecolor{example_block_title_fill}{SMExampleBlockTitleFill}{c_secondary_green}%
+	\SM@rolecolor{reference_block_title_fill}{SMReferenceBlockTitleFill}{c_secondary_orange}%
+	\SM@rolecolor{info_block_title_fill}{SMInfoBlockTitleFill}{c_secondary_blue}%
+	\SM@rolecolor{block_body_fill}{SMBlockBodyFill}{c_tertiary_gray}%
+	\SM@rolecolor{block_body_text}{SMBlockBodyText}{c_primary_dark}%
+	\SM@rolecolor{block_body_fill}{SMProcessFill}{c_tertiary_gray}%
+	\SM@rolecolor{link_underline}{SMLinkUnderline}{c_secondary_blue}%
 	\@ifundefinedcolor{SMCodeKeywordColor}{\colorlet{SMCodeKeywordColor}{c_primary_highlight}}{}%
 	\@ifundefinedcolor{SMCodeCommentColor}{\colorlet{SMCodeCommentColor}{c_primary_gray}}{}%
 	\@ifundefinedcolor{SMCodeBackgroundColor}{\colorlet{SMCodeBackgroundColor}{c_tertiary_gray}}{}%
 	\@ifundefinedcolor{SMCodeTextColor}{\colorlet{SMCodeTextColor}{c_primary_dark}}{}%
-	\SM@rolecolour{quote_attribution}{SMQuoteAttributionColor}{c_custom_gray}%
-	\SM@rolecolour{table_rule}{SMTableRuleColor}{c_primary_highlight}%
-	\SM@rolecolour{image_border}{SMImageBorderColor}{c_primary_highlight}%
-	\SM@rolecolour{marker}{SMMarkerColor}{c_custom_red}%
-	\SM@rolecolour{citation}{SMCitationColor}{black}%
-	\SM@rolecolour{strip_fill}{SMStripFill}{c_tertiary_yellow}%
-	\SM@rolecolour{strip_text}{SMStripText}{c_text_on_accent}%
-	\SM@rolecolour{code_keyword}{SMCodeKeywordColor}{SMCodeKeywordColor}%
-	\SM@rolecolour{code_comment}{SMCodeCommentColor}{SMCodeCommentColor}%
-	\SM@rolecolour{code_panel}{SMCodeBackgroundColor}{SMCodeBackgroundColor}%
-	\SM@rolecolour{code_text}{SMCodeTextColor}{SMCodeTextColor}%
+	\SM@rolecolor{quote_attribution}{SMQuoteAttributionColor}{c_custom_gray}%
+	\SM@rolecolor{table_rule}{SMTableRuleColor}{c_primary_highlight}%
+	\SM@rolecolor{image_border}{SMImageBorderColor}{c_primary_highlight}%
+	\SM@rolecolor{marker}{SMMarkerColor}{c_custom_red}%
+	\SM@rolecolor{citation}{SMCitationColor}{black}%
+	\SM@rolecolor{strip_fill}{SMStripFill}{c_tertiary_yellow}%
+	\SM@rolecolor{strip_text}{SMStripText}{c_text_on_accent}%
+	\SM@rolecolor{code_keyword}{SMCodeKeywordColor}{SMCodeKeywordColor}%
+	\SM@rolecolor{code_comment}{SMCodeCommentColor}{SMCodeCommentColor}%
+	\SM@rolecolor{code_panel}{SMCodeBackgroundColor}{SMCodeBackgroundColor}%
+	\SM@rolecolor{code_text}{SMCodeTextColor}{SMCodeTextColor}%
 	\SM@rolehook{title_fill}\SMTitleBoxColor
 	\SM@rolehook{title_text}\SMTitleTextColor
 	\SM@rolehook{footer_fill}\SMFooterBoxColorDefault
@@ -480,8 +480,8 @@
 	\SM@rolehook{reference_block_title_text}\SMReferenceBlockTitleTextColor
 	\SM@rolehook{info_block_title_text}\SMInfoBlockTitleTextColor
 	\SM@rolehook{standout_text}\SMStandoutTextColor
-	\SM@rolecolour{standout_fill}{SMStandoutFill}{\SMTitleBoxColor}%
-	\SM@rolecolour{button_text}{SMButtonText}{white}%
+	\SM@rolecolor{standout_fill}{SMStandoutFill}{\SMTitleBoxColor}%
+	\SM@rolecolor{button_text}{SMButtonText}{white}%
 	\SM@rolehook{process_line}\SM@processline
 	\SM@rolehook{inline_code}\SM@inlinecode}
 % process_line and inline_code: empty (off) unless the active mode sets them.

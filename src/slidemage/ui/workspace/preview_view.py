@@ -807,7 +807,7 @@ class PreviewPane(Surface):
 
         def finished(done):
             pane = owner()
-            if pane is None or pane._closed or done.canceled():
+            if pane is None or pane._closed or done.cancelled():  # american-english: allow (concurrent.futures API)
                 return
             try:
                 found = done.result()
@@ -890,7 +890,7 @@ class PreviewPane(Surface):
 
             def finished(done, ident=ident):
                 pane = owner()
-                if pane is None or pane._closed or done.canceled():
+                if pane is None or pane._closed or done.cancelled():  # american-english: allow (concurrent.futures API)
                     return
                 try:
                     found = done.result()

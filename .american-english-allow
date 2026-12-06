@@ -26,3 +26,13 @@ src/slidemage/CHANGELOG.md:"grey"
 src/slidemage/CHANGELOG.md:"greyscale"
 src/slidemage/CHANGELOG.md:"cancelled"
 src/slidemage/CHANGELOG.md:"centre"
+
+# The checker lists the British spellings it looks for.
+tools/check_american_english.py
+
+# Packed fixture (sample-theme-1.0.0.smtheme) is compared with this folder byte for byte.
+tests/fixtures/theme_package/sample-theme/LICENSE:licence
+# The plugin API contract records the old names the aliases keep.
+tests/fixtures/plugin_api_1.json:SUMMARISE
+tests/fixtures/plugin_api_1.json:summarise_request
+tests/fixtures/plugin_api_1.json:Cancelled

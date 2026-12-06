@@ -245,7 +245,7 @@ _NEWLENGTH_RE = re.compile(r"\\newlength\{\\(SM[A-Za-z]+)\}")
 _MACRO_RE = re.compile(r"\\(newcommand|providecommand)\{\\(SM[A-Za-z]+)\}(?:\[\d\])?(?=\{)")
 _COLOR_RE = re.compile(r"\\definecolor\{(c_[a-z_]+)\}\{HTML\}(?=\{)")
 _OPTIONAL_RE = re.compile(r"^%\s{2,}(SM[A-Za-z]+Color)\s+(.+?)\s*$", re.M)
-_ROLE_COLOR_RE = re.compile(r"\\SM@rolecolour\{(\w+)\}\{[^}]*\}\{([^{}]*(?:\{[^}]*\})?[^{}]*)\}")
+_ROLE_COLOR_RE = re.compile(r"\\SM@rolecolor\{(\w+)\}\{[^}]*\}\{([^{}]*(?:\{[^}]*\})?[^{}]*)\}")
 _ROLE_HOOK_RE = re.compile(r"\\SM@rolehook\{(\w+)\}\\(SM@?[A-Za-z]+)")
 _FEATURE_RE = re.compile(r"^%\s+\\(SM[A-Za-z]+)\{", re.M)
 # Macros of the setup file that are no hook: its bookkeeping, the removed and renamed names (error macros) and the

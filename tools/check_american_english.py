@@ -118,12 +118,36 @@ def american(word: str) -> str | None:
     return None if us is None else _cased(us, word)
 
 
+# Distinctive British stems inside run-together lowercase identifiers (rolecolour, frametitlecentred, greyscale).
+_INSIDE = {"colour": "color", "centred": "centered", "centre": "center", "catalogue": "catalog",
+           "neighbour": "neighbor", "behaviour": "behavior", "flavour": "flavor", "favour": "favor",
+           "honour": "honor", "humour": "humor", "licence": "license", "grey": "gray", "analyse": "analyze",
+           "normalise": "normalize", "summarise": "summarize", "initialise": "initialize"}
+_INSIDE_RE = re.compile("|".join(sorted(_INSIDE, key=len, reverse=True)), re.IGNORECASE)
+
+
+def _fix_inside(part: str) -> tuple[str, list[str]]:
+    found = []
+
+    def sub(match):
+        found.append(match.group())
+        return _cased(_INSIDE[match.group().lower()], match.group())
+    return _INSIDE_RE.sub(sub, part), found
+
+
 def _fix_run(run: str) -> tuple[str, list[str]]:
     """A run of letters (maybe camelCase: CentreColumn) with its British parts made American; the parts found."""
     found, out, pos = [], [], 0
     for part in PART_RE.finditer(run):
         us = american(part.group())
         if us is None:
+            us, inside = _fix_inside(part.group())
+            if not inside:
+                continue
+            found.extend(inside)
+            out.append(run[pos:part.start()])
+            out.append(us)
+            pos = part.end()
             continue
         found.append(part.group())
         out.append(run[pos:part.start()])
