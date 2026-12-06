@@ -73,10 +73,19 @@ jobs:
             "TEXMFLOCAL $RUNNER_TEMP/texlive/texmf-local" "TEXMFSYSVAR $RUNNER_TEMP/texlive/texmf-var" \
             "TEXMFSYSCONFIG $RUNNER_TEMP/texlive/texmf-config" "tlpdbopt_install_docfiles 0" \
             "tlpdbopt_install_srcfiles 0" "instopt_adjustpath 0" > texlive.profile
-          perl install-tl-*/install-tl --profile=texlive.profile --no-interaction > install-tl.log 2>&1 \
-            || { tail -40 install-tl.log; exit 1; }
+          # mirror.ctan.org sends each request to some mirror, and one may be broken (latex.us, 2026-12-06): retry.
+          repo=https://mirror.ctan.org/systems/texlive/tlnet
+          for try in 1 2 3 4; do
+            perl install-tl-*/install-tl --profile=texlive.profile --no-interaction -repository "$repo" \
+              > install-tl.log 2>&1 && break
+            tail -5 install-tl.log; [ "$try" = 4 ] && exit 1; rm -rf "$RUNNER_TEMP/texlive"; sleep 10
+          done
           bin=$(echo "$RUNNER_TEMP"/texlive/bin/*)
           echo "$bin" >> "$GITHUB_PATH"
-          "$bin/tlmgr" install ${{ steps.needs.outputs.packages }}
+          "$bin/tlmgr" option repository "$repo"
+          for try in 1 2 3 4; do
+            "$bin/tlmgr" install ${{ steps.needs.outputs.packages }} && break
+            [ "$try" = 4 ] && exit 1; sleep 10
+          done
       - name: Compile the package
         run: python -m slidemage.package_selftest "package/${{ inputs.package-dir }}" -v
