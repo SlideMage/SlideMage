@@ -61,12 +61,22 @@ jobs:
         run: |
           names=$(python -m slidemage.package_selftest --tlmgr-packages "package/${{ inputs.package-dir }}")
           echo "$names"
-          { echo "packages<<EOF"; echo "scheme-basic"; echo "$names" | tr ' ' '\n'; echo "EOF"; } >> "$GITHUB_OUTPUT"
-      # scheme-basic: the LaTeX kernel and what every LuaLaTeX installation has (tex-requirements.toml leaves those
-      # out); everything else only from the lists above.
-      - uses: teatimeguest/setup-texlive-action@v3
-        with:
-          packages: ${{ steps.needs.outputs.packages }}
-          cache: true
+          echo "packages=$names" >> "$GITHUB_OUTPUT"
+      # TeX Live's own installer (no third-party action: teatimeguest/setup-texlive-action is gone from GitHub,
+      # 2026-12-06). scheme-basic: the LaTeX kernel and what every LuaLaTeX installation has (tex-requirements.toml
+      # leaves those out); everything else only from the list above.
+      - name: Install a minimal TeX Live
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://mirror.ctan.org/systems/texlive/tlnet/install-tl-unx.tar.gz | tar xz
+          printf '%s\n' "selected_scheme scheme-basic" "TEXDIR $RUNNER_TEMP/texlive" \
+            "TEXMFLOCAL $RUNNER_TEMP/texlive/texmf-local" "TEXMFSYSVAR $RUNNER_TEMP/texlive/texmf-var" \
+            "TEXMFSYSCONFIG $RUNNER_TEMP/texlive/texmf-config" "tlpdbopt_install_docfiles 0" \
+            "tlpdbopt_install_srcfiles 0" "instopt_adjustpath 0" > texlive.profile
+          perl install-tl-*/install-tl --profile=texlive.profile --no-interaction > install-tl.log 2>&1 \
+            || { tail -40 install-tl.log; exit 1; }
+          bin=$(echo "$RUNNER_TEMP"/texlive/bin/*)
+          echo "$bin" >> "$GITHUB_PATH"
+          "$bin/tlmgr" install ${{ steps.needs.outputs.packages }}
       - name: Compile the package
         run: python -m slidemage.package_selftest "package/${{ inputs.package-dir }}" -v
