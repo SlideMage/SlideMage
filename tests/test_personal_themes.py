@@ -84,7 +84,7 @@ def test_extensions_lists_personal_themes_and_defers_editing(qapp, project_dir, 
     tab = PluginsTab(app, later.append)
     assert list(tab.personal_rows) == ["my-look"]
     row = tab.personal_rows["my-look"]
-    assert isinstance(row, PersonalThemeRow) and row.location_label.text() == str(path)
+    assert isinstance(row, PersonalThemeRow) and row.location_label.text().replace(chr(0x200B), "") == str(path)
     assert list(tab.theme_rows) == ["sample-theme"]
     tab.theme_rows["sample-theme"].copy_button.click()
     assert not app.copied and len(later) == 1

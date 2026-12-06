@@ -12,6 +12,9 @@ A plugin runs in-process with the user's rights, so nothing here is trusted. Wha
 - The unpacked plugin.toml (manifest rules), the package folder named after the id, the api_version this
   SlideMage supports and requires_slidemage against the running version.
 
+A plugin installed from a GitHub repository (sources.py) keeps source.json in its folder. Only install() writes
+it: a source.json that comes with an archive is deleted, so an archive cannot say where its updates come from.
+
 The archive is unpacked into plugins/.staging/ and checked before publication. Updates and removals are staged
 in plugins/.pending/<id>/ until cleanup() at the next start, before loading any plugin. The running plugin
 keeps its original import and resource paths. Failed publication restores the previous pending operation.
@@ -31,7 +34,7 @@ import zipfile
 from http.client import HTTPException
 from pathlib import Path, PurePosixPath
 
-from .. import fileio, tls_trust
+from .. import fileio, manual_slides, tls_trust
 from ..fileio import replace_with_retry, swap_into_place     # swap_into_place lived here: re-exported
 from ..plugin_api import SUPPORTED_API_VERSIONS
 from ..version import VERSION_NUMBER
@@ -47,6 +50,7 @@ MAX_MEMBER_BYTES = 20 * 1024 * 1024
 
 MAX_DOWNLOAD_BYTES = 50 * 1024 * 1024
 MAX_MANIFEST_BYTES = 64 * 1024
+SOURCE_FILE = "source.json"   # where an installed package came from (package_sources.py)
 USER_AGENT = "SlideMage-updater"
 
 _SHA_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -130,6 +134,11 @@ def mark_changed(plugin_id: str) -> None:
     _changed.add(plugin_id)
 
 
+def mark_started(plugin_id: str) -> None:
+    """Record that a plugin installed in this session was loaded at once: it needs no restart."""
+    _changed.discard(plugin_id)
+
+
 def changed_ids() -> frozenset[str]:
     return frozenset(_changed)
 
@@ -197,6 +206,16 @@ def _check_plugin(folder: Path, app_version: str) -> Manifest:
         raise InstallError(f"The plugin's {MANIFEST_NAME} is not valid: {e}") from None
     if not (folder / package_name(manifest.id) / "__init__.py").is_file():
         raise InstallError(f"The plugin has no package folder {package_name(manifest.id)}/ with an __init__.py.")
+    try:
+        manual_slides.check_names(manual_slides.folder_names(folder), manifest.manual)
+    except manual_slides.ManualError as e:
+        raise InstallError(f"The plugin's manual slides: {e}") from None
+    check_compatible(manifest, app_version)
+    return manifest
+
+
+def check_compatible(manifest: Manifest, app_version: str = VERSION_NUMBER) -> None:
+    """Whether this SlideMage can run the plugin `manifest` describes. Raises InstallError."""
     if manifest.api_version not in SUPPORTED_API_VERSIONS:
         raise InstallError(
             f"The plugin uses plugin interface {manifest.api_version}, which this SlideMage does not support."
@@ -207,15 +226,27 @@ def _check_plugin(folder: Path, app_version: str) -> Manifest:
         raise InstallError(f"Cannot compare SlideMage versions: {e}") from None
     if not ok:
         raise InstallError(f"The plugin needs SlideMage {manifest.requires_slidemage}; this is {app_version}.")
-    return manifest
 
 
 def _old_target(plugin_id: str) -> Path:
     return plugins_dir() / ".old" / f"{plugin_id}-{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
 
 
-def install(archive: Path, *, expected_sha256: str | None = None, app_version: str = VERSION_NUMBER) -> Manifest:
-    """Check and install a new plugin, or stage an update for the next start. Raises InstallError."""
+def _write_source(folder: Path, source: dict | None) -> None:
+    """Replace whatever the archive brought as source.json by `source` (None: the plugin has none)."""
+    path = folder / SOURCE_FILE
+    if path.is_dir():
+        shutil.rmtree(path)
+    else:
+        path.unlink(missing_ok=True)
+    if source is not None:
+        fileio.write_json(path, source, sort_keys=False)
+
+
+def install(archive: Path, *, expected_sha256: str | None = None, app_version: str = VERSION_NUMBER,
+            source: dict | None = None) -> Manifest:
+    """Check and install a new plugin, or stage an update for the next start. `source` is written as the plugin's
+    source.json (the GitHub repository its updates come from). Raises InstallError."""
     archive = Path(archive)
     if expected_sha256 is not None:
         try:
@@ -235,6 +266,10 @@ def install(archive: Path, *, expected_sha256: str | None = None, app_version: s
         except OSError as e:
             raise InstallError(f"The archive could not be unpacked: {e}") from None
         manifest = _check_plugin(staging, app_version)
+        try:
+            _write_source(staging, source)
+        except OSError as e:
+            raise InstallError(f"Where the plugin came from could not be saved; nothing was installed: {e}") from None
         installed = plugins_dir() / manifest.id
         final = plugins_dir() / ".pending" / manifest.id if installed.exists() else installed
         try:
@@ -254,6 +289,26 @@ def install(archive: Path, *, expected_sha256: str | None = None, app_version: s
 
 def _pending(plugin_id: str) -> Path:
     return plugins_dir() / ".pending" / plugin_id
+
+
+def current_folder(plugin_id: str) -> Path:
+    """The folder the next start will have: the waiting install when there is one, else the installed folder."""
+    pending = _pending(plugin_id)
+    return pending if (pending / MANIFEST_NAME).is_file() else plugins_dir() / plugin_id
+
+
+def staged_version(plugin_id: str) -> str:
+    """The version of the install of `plugin_id` waiting for the next start, "" when none is."""
+    try:
+        if removal_queued(plugin_id):
+            return ""
+        return read_manifest(_pending(plugin_id)).version
+    except (ManifestError, OSError):
+        return ""
+
+
+def removal_queued(plugin_id: str) -> bool:
+    return (_pending(plugin_id) / ".remove").is_file()
 
 
 def row_state(plugin_id: str, current: tuple[str, str, str]) -> tuple[str, str, str]:

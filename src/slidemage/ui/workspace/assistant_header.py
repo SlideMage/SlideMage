@@ -23,6 +23,7 @@ from __future__ import annotations
 
 from functools import partial
 
+import shiboken6
 from PySide6.QtCore import QTimer, Signal
 from PySide6.QtGui import QHideEvent, QShowEvent
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
@@ -328,7 +329,13 @@ class AssistantHeader(Surface):
         return path, path is not None and centre.is_blocked(path), selection_of(self.app) is not None
 
     def _look(self) -> None:
-        """The file shown and whether it could not be saved have no signal: compare them now and then."""
+        """The file shown and whether it could not be saved have no signal: compare them now and then. Once the
+        window's centre or Source view is deleted (the window is being torn down) the poll stops: it reached a
+        deleted SourcePane on CI, 2026-11-30."""
+        centre = getattr(self.app, "centre", None)
+        if centre is None or not shiboken6.isValid(centre) or not shiboken6.isValid(centre.source):
+            self._poll.stop()
+            return
         if not self._settle.isActive() and self._now() != self._seen:
             self.schedule()
 

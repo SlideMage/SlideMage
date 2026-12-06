@@ -747,7 +747,7 @@ class TaskRunner(QObject):
         """Show the route's conversation and let it type `text` into its input box. Nothing is sent: the user reads
         the prompt and sends it; when the surface cannot take it, the task row says so and nothing is queued."""
         window = self._window
-        window.stack.setCurrentWidget(window.centre)        # the Images page hides the right column
+        window.centre.leave_page()                          # a page tab hides the right column
         self.hide_card()
         surface = window.assistant.surface_for(route.route)
         if surface is None or not surface.fill_prompt(text):

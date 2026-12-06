@@ -18,12 +18,13 @@ from pathlib import Path
 from typing import Any, Literal, Protocol, TypeVar
 from urllib.parse import urlparse
 
-from .. import (app_settings, deck_editor, deck_scan, diagnostics, languages, open_path, plugin_api, project, slide_ids,
-               slide_language, transcript)
+from .. import (alt_images, app_settings, deck_editor, deck_scan, diagnostics, languages, open_path, plugin_api, project,
+               slide_ids, slide_language, slide_source, slide_versioning, transcript)
 from ..deck_scan import Deck as CoreDeck
 from ..fileio import StaleFileError as CoreStaleFileError
-from ..fileio import Edits, JsonStore, PartialWriteError, write_texts
+from ..fileio import Edits, JsonStore, PartialWriteError, read_text_exact, write_texts
 from ..project import ProjectContext
+from ..slide_protection import manual_reason, protected_problem, slide_kind
 from .credentials import PluginCredentials
 from .manifest import Manifest
 from . import slide_reader
@@ -57,10 +58,12 @@ class HostUi(Protocol):
     def add_theme_listener(self, listener: Callable[[bool], None]) -> Callable[[], None]:
         """Call listener(dark) after a theme switch; returns the function that removes it."""
 
-    # Optional (the host asks with getattr): the terminal's colors, what the user is looking at, and the theme.
+    # Optional (the host asks with getattr): the terminal's colors, what the user is looking at, the theme, and the
+    # editor buffers a slide edit goes through (an ai.workspace.Workspace, None without a window of the project).
     # def terminal_tokens(self) -> Tokens
     # def focus(self) -> plugin_api.Focus
     # def dark(self) -> bool | None
+    # def edit_workspace(self, ctx: ProjectContext) -> Workspace | None
 
 
 # -- deck snapshot ---------------------------------------------------------------------------------------------
@@ -235,6 +238,48 @@ class PluginHost(Registrar):
     def open_slide(self, ref: plugin_api.SlideRef) -> None:
         self._window().open_slide(slide_reader.check_slide_path(self.ctx, ref))
 
+    def slide_text(self, path: Path) -> str:
+        path = self._slide_file(path)
+        workspace = self._edit_workspace()
+        if workspace.is_open(path):
+            return workspace.buffer_snapshot(path)[0]
+        return read_text_exact(path).replace("\r\n", "\n")
+
+    def edit_slide_text(self, path: Path, change: Callable[[str], str]) -> str:
+        path = self._slide_file(path)
+        if slide_kind(self.ctx, path) != "current":
+            raise plugin_api.EditRefusedError(
+                f"{path.name} is a frozen version of a slide, a record that is not edited: edit its -current.tex file.")
+        if reason := manual_reason(self.ctx, path):
+            raise plugin_api.EditRefusedError(reason)
+        workspace = self._edit_workspace()
+        via_buffer = workspace.is_open(path)
+        raw = workspace.buffer_snapshot(path)[0] if via_buffer else read_text_exact(path)
+        before = raw.replace("\r\n", "\n")
+        after = change(before)
+        if not isinstance(after, str):
+            raise TypeError(f"change must return the new text (str), not {type(after).__name__}")
+        after = after.replace("\r\n", "\n")
+        if after == before:
+            return before
+        if problem := protected_problem(before, after):
+            raise plugin_api.EditRefusedError(problem)
+        if via_buffer:
+            if problem := workspace.apply_to_buffer(path, before, after):
+                raise plugin_api.EditRefusedError(f"{path.name} was not changed: {problem}")
+            return workspace.buffer_snapshot(path)[0]
+        _, eol = slide_source.editor_text(raw)
+        try:
+            written = slide_versioning.save_slide(self.ctx, path, after, eol, raw)[0]
+        except slide_source.StaleFileError as exc:
+            raise plugin_api.StaleFileError(f"{path.name} changed on disk while it was written; nothing was written.") from exc
+        alt_images.flag_edited_sources(self.ctx, path, before)     # a changed picture citation is to be reviewed
+        try:
+            workspace.file_changed(path, before)
+        except Exception:
+            self._logger.exception("the window's refresh after a slide edit raised")
+        return written
+
     def open_url(self, url: str) -> None:
         if urlparse(url).scheme.lower() not in ("http", "https"):
             raise ValueError(f"only http and https links can be opened, not {url!r}")
@@ -311,7 +356,7 @@ class PluginHost(Registrar):
             raise ValueError(f"mode must be 'ask' or 'auto', not {mode!r}")
         from ..ai.agent_toolbox import agent_toolbox
         from ..ai.workspace import Workspace
-
+        
         if workspace is not None:
             from ..ui.workspace.chat.plugin_surface import ToolWorkspace
             if isinstance(workspace, ToolWorkspace):
@@ -440,6 +485,22 @@ class PluginHost(Registrar):
         return self._window().add_theme_listener(changed)
 
     # -- helpers
+
+    def _slide_file(self, path: Path) -> Path:
+        """path, resolved, if it is a .tex file straight inside the project's slides folder."""
+        path = Path(path).resolve()
+        if path.suffix != ".tex" or path.parent != self.ctx.slides_dir.resolve():
+            raise ValueError(f"{path} is not a slide file of this project")
+        return path
+
+    def _edit_workspace(self) -> Any:
+        """The window's editor buffers when there is a window of this project, else the files on disk."""
+        make = getattr(self.ui, "edit_workspace", None)
+        workspace = make(self.ctx) if make is not None else None
+        if workspace is None:
+            from ..ai.workspace import Workspace
+            workspace = Workspace(self.ctx)
+        return workspace
 
     def _check_editable(self, deck: plugin_api.Deck) -> None:
         """Refuse a plugin edit while the deck has unsaved changes."""

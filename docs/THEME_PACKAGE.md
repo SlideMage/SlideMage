@@ -51,11 +51,14 @@ homepage = "https://github.com/jdoe/slidemage-theme-sample"             # http(s
 license = "LPPL-1.3c-or-later"            # what LICENSE says; see "Private themes" for logos
 layout = "fira"                           # the layout profile the template sets with \SMLayoutProfile:
                                           # fira, lmsans or lmroman (SlideMage's), or <name> with SlideMage_layout_<name>.tex
+needs_tex = [                             # optional: TeX packages beyond what SlideMage needs itself
+    {file = "biblatex-chicago.sty", package = "biblatex-chicago"},
+]
 ```
 
 Rules (the app and the packing tool apply the same ones; a broken rule is refused with a sentence saying which):
 
-- Every field is required and text. `api_version`, `needs` and `network` are refused: they belong to `plugin.toml`,
+- Every field but `needs_tex` is required and text. `api_version`, `needs` and `network` are refused: they belong to `plugin.toml`,
   and a theme runs no Python.
 - The `id` is the template key, hyphens and all (`uni-graz`), unlike a plugin's package folder.
 - The `id` may not be the key of a template SlideMage ships (today `slidemage` and, since v10.18.0, `grayscale`): a
@@ -66,6 +69,15 @@ Rules (the app and the packing tool apply the same ones; a broken rule is refuse
 - A `layout` other than `fira`, `lmsans` or `lmroman` needs the package's own `SlideMage_layout_<layout>.tex`; a
   package with one of those three names must **not** ship that file (it would replace SlideMage's profile for every
   deck, since installed themes are on TEXINPUTS ahead of the framework), and is refused.
+- `needs_tex` (optional) lists TeX packages the theme needs beyond SlideMage's own
+  (`src/slidemage/assets/tex-requirements.toml`). Each entry names one `file` of the package, which kpsewhich finds on
+  every distribution, and its CTAN name `package`; add `miktex`, `texlive`, `debian` or `fedora` only where that
+  distribution's name differs (Debian's packages are rarely the CTAN name: `texlive-bibtex-extra`, say). SlideMage
+  checks the files when the theme is installed or updated, at every start and in Settings → Extensions, and offers to
+  install what is missing (MiKTeX, or a TeX Live the user can write to; otherwise it shows the command). It checks that a
+  file exists, not its version. Use the inline form shown: a `[[needs_tex]]` table would swallow every key written below
+  it, and a manifest with a top-level key inside a table is refused. `needs_programs` is refused here: TeX code cannot
+  start a program.
 - Optional in the template: a `% SlideMage template name: <label>` line in its first 30 lines names it in the
   dialogs (as for any template).
 
@@ -110,7 +122,26 @@ python tools/make_theme_package.py path/to/slidemage-theme-sample --out dist
 
 checks the folder with the installer's rules and writes both files; the same folder always gives the same bytes
 (files in name order, a fixed date), so the checksum is reproducible. `--app-version` checks `requires_slidemage`
-against another SlideMage than the checkout's.
+against another SlideMage than the checkout's. It refuses a theme without manual slides (below); SlideMage's own
+**Export** of a personal theme does not need them.
+
+## Manual slides
+
+A theme release brings its own slides for the SlideMage manual (Part C, "Your themes"): the files, manifest keys, id
+blocks and what SlideMage does with them are in [PLUGIN_GUIDE.md](PLUGIN_GUIDE.md#manual-slides). A theme shows itself
+rather than describing its look:
+
+```bash
+python tools/make_theme_package.py path/to/slidemage-theme-sample --scaffold-manual 4c
+```
+
+writes three slides to fill in (`Theme: <name>` with `\SMThemeFrames{<key>}[1,2,3]`, `<name>: more frames` with
+`[4,5,6,7]`, `<name>: colors` with `\SMThemeColors{<key>}`) and prints the `manual_block` / `manual_slides` lines for
+`theme.toml`. The pictures are rendered by SlideMage on each computer from the installed theme: the theme sample deck
+once per color mode (`\SMThemeFrames{<key>}[<pages>][<mode>]`, mode `base` by default, else a mode the theme declares)
+and its role colors and palette (`\SMThemeColors{<key>}[<mode>]`). Pages: 1 title frame, 2 title bar, lists and
+footnotes, 3 blocks, 4 code, 5 highlight, 6 standout, 7 quote frame. `\SMShowcaseTileWidth` (`0.31\linewidth`) and
+`\SMSwatchWidth` (`0.24\linewidth`) can be redefined on a slide.
 
 ## Installing
 
@@ -224,3 +255,7 @@ The catalogue's `"themes"` list (beside `"plugins"`) can now use this definition
 the asset `<key>-<version>.smtheme` with its `.sha256`, the manifest `theme.toml` with the fields above, `preview.png`
 as the icon source. The first real theme packages are private (installed from private repositories), so a theme
 repository should follow the same release rules whether or not it is listed.
+
+The catalogue copies `needs_tex` from the newest release's manifest into the entry (as for plugins and citation
+formats, with `needs_programs` for plugins), so the app can show the needs before it downloads anything; an entry
+whose needs break the rules above is left out by the app.

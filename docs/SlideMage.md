@@ -59,7 +59,7 @@ deck switcher offers the rest). From top to bottom and left to right:
   the update check under Settings → About.
 - **Compile PDF** compiles the deck for the view chosen in the top bar; its arrow lists
   every version the old deck table's checkboxes made (Instructor, During course, After
-  course, *All views*, *After course, one PDF per chapter*, *Presenter*), the pages of the
+  course, *Multiple views…*, *After course, one PDF per chapter*, *Presenter*), the pages of the
   selected slides, *Pages by number…*, *Several decks…*, *All decks except archive*, the
   accessible transcripts, *Stop compilation* and *Build settings…* (appendix TOC, pages replace theirs, auto-open). Runs show as a floating **card** (one
   line per job with its state, a progress bar, Stop, *Retry failed*, *Open PDFs*); the
@@ -188,8 +188,7 @@ deck switcher offers the rest). From top to bottom and left to right:
   and "stopping…", the task card's phase text, the end of an image batch, AI setup's confirmations); the dialogs
   that run or configure AI show the route as a `ModeBadge` under their title (`ai_models.add_route_badge`).
 - **Top bar Tab order** (v8.15.1): Tab (Shift+Tab) follows the bar from left to right -- ⇤ slide list, deck switcher,
-  the AI switch, View as, EN | DE, Preview | Split | Source | Details, Compile PDF and its ▾, Close images (when the
-  Images page is open), ⇥ -- and goes on into the slide list, the centre and the assistant (`TopBar._set_tab_order`).
+  the AI switch, View as, EN | DE, Preview | Split | Source | Details, Compile PDF and its ▾, Library, ⇥ -- and goes on into the slide list, the centre and the assistant (`TopBar._set_tab_order`).
   A segmented control is one stop (**←/→** change it); the deck switcher opens on the current deck with **Enter**,
   **Space** or **↓**, and **Esc** returns to it.
 - **Background previews** (`ui/workspace/background_previews.py`): the dial and the status text beside it both open the
@@ -204,7 +203,8 @@ deck switcher offers the rest). From top to bottom and left to right:
   once the template is found (v0.14.1).
 - **Plugins** (v8.71, `plugins/`, `ui/dialogs/settings_plugins.py`, `plugin_offer.py`): Settings → Extensions and Help →
   Extensions… list installed plugins and those on https://slidemage.org/plugins/ (install, update, disable, remove,
-  **Install from file…**); the first-start sheet offers them once, preselecting a plugin for a feature the user
+  **Install from file…**, and **Add from GitHub…** for a plugin in a private repository, `plugins/sources.py`,
+  which reads releases as `package_sources.py` does for themes); the first-start sheet offers them once, preselecting a plugin for a feature the user
   used before. Claude and Ollama (the AI, v9.1) and CampusOnline (v9.0) are plugins; with no AI route registered
   the assistant, the AI menu, the AI commands and the AI tab of Settings are hidden. Since v0.13.21 `plugin_api` also
   offers the kit (`Host.Window`, `Card`, `SegmentedControl`, `Badge`, `ElidedLabel`, `RowButton`, `PlainList`, `Label`, `ModalSheet`,
@@ -263,8 +263,8 @@ marker convention and the project format guard
 
 ### Access token for a private repository
 
-`SlideMage/SlideMage` has been public since v8.67.1, so the check needs no token. The token's main use is themes
-from private repositories (Settings → Extensions → Add theme from GitHub); a token GitHub refuses never blocks
+`SlideMage/SlideMage` has been public since v8.67.1, so the check needs no token. The token's main use is themes, citation
+formats and plugins from private repositories (Settings → Extensions → Add from GitHub…); a token GitHub refuses never blocks
 SlideMage's own update, which then asks again without it. A private copy (a fork,
 say) only shows its releases to a logged-in account, so the check needs a GitHub token there. Without one, the
 check reports that no release was found.
@@ -312,10 +312,11 @@ this repository public -- then no token is needed.
 
 ## Images page
 
-Since 6.0 a full-window page (`ui/pages/images.py`; opened by View → *Image descriptions*, `Ctrl+K`, or a slide
-row's *Images* entry, and closed by the top bar's **Close images** button) that
-replaces the workspace's columns -- before, the third permanent tab (added 2026-08-14,
-labelled "Image descriptions" until 2026-08-15). It is where every image in the
+Since 6.0 a full-width page (`ui/pages/images.py`; opened by *Image descriptions* in the menu, `Ctrl+K`, or a slide
+row's *Images* entry). Since 2026-11-30 it is a tab of the centre column, as the Library is (`docs/plans/page-tabs.md`):
+its tab's x closes it, and while it is shown its list of slides takes the slide list's place in the left column and
+the side panels make room for it. Before 6.0 it was the
+third permanent tab (added 2026-08-14, labelled "Image descriptions" until 2026-08-15). It is where every image in the
 project gets described for screen-reader users. The design, the decisions and the
 measured findings are in `ALT_TEXT_NOTES.md` (not part of this copy); the
 user-facing workflow is in the main README's "Describing images" section.

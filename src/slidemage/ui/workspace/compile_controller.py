@@ -91,7 +91,8 @@ class CompileController(QObject):
             for name, spec in specs.items()))
         self.jobs = {job.jobname: job for job in jobs or []}
         self.run = RunStatus(labels, root=self.context.root, verb=verb, pdfs=pdfs,
-                             decks={name: job.deck.path for name, job in self.jobs.items()})
+                             decks={name: job.deck.path for name, job in self.jobs.items()},
+                             page_jobs=[name for name, job in self.jobs.items() if job.pages])
         self._opens_pdfs, self._on_done, self._result = opens_pdfs, on_done, None
         self.over = self.is_settled = self._stop_requested = False
         self.cancel = cancel = CancelToken()

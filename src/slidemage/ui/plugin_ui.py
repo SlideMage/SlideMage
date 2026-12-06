@@ -144,6 +144,14 @@ class WindowHostUi:
         return Focus(deck.path if deck is not None and not deck.is_test_deck else None,
                      slide if slide is not None and slide.parent.name == "slides" else None, scope)
 
+    def edit_workspace(self, ctx: Any) -> Any:
+        """The window's editor buffers (the assistant's GuiWorkspace) for a plugin's slide edit in the project
+        `ctx`, or None when there is no window of that project: the host then reads and writes the files."""
+        window = self.window
+        if window is None or window.project.root.resolve() != ctx.root.resolve():
+            return None
+        return window.assistant.workspace
+
     # -- plugin deck edits and the Deck settings sheet: while the sheet has unsaved core changes a plugin may not
     # write the deck (plugin_api.EditRefusedError); an edit made while it is clean is taken over by the sheet.
 
@@ -230,9 +238,17 @@ def _command(plugin, entry) -> Command:
     return Command(entry.id, entry.title, plugin.manifest.name, run, icon="extension", enabled=enabled)
 
 
+_COMMANDS_OF: "weakref.WeakKeyDictionary[CommandRegistry, set[str]]" = weakref.WeakKeyDictionary()
+
+
 def add_commands(registry: CommandRegistry) -> None:
-    """Every loaded plugin's commands, in the palette under the plugin's name."""
+    """Every loaded plugin's commands, in the palette under the plugin's name. Called again when a plugin is loaded
+    while SlideMage runs (session.on_change): a plugin whose commands `registry` has already got is skipped."""
+    done = _COMMANDS_OF.setdefault(registry, set())
     for plugin in session.active():
+        if plugin.id in done:
+            continue
+        done.add(plugin.id)
         for entry in plugin.contributions.commands:
             try:
                 registry.add(_command(plugin, entry))

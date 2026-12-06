@@ -36,14 +36,14 @@ class BuildOptionsDialog(QDialog):
             lambda checked: app_settings.set(state.project, "appendix_toc", checked))
         layout.addWidget(self.appendix_toc_checkbox)
 
-        # Page compiles (Compile -> Selected pages…, partial_compile.py,
+        # Pages by number (Compile -> Selected pages…, partial_compile.py,
         # v5.35.0): swap the new pages into the version's whole-deck PDF, or
         # write them to a separate "<pdf>-pages-....pdf". Remembered.
         self.replace_pages_checkbox = QCheckBox("Pages replace theirs in the full PDF")
         self.replace_pages_checkbox.setToolTip(
-            "With selected pages: put the newly compiled pages into that "
+            "With pages by number: put the newly compiled pages into that "
             "version's whole-deck PDF in place of the old ones. Off: write them to a "
-            "separate PDF next to it.")
+            "separate PDF next to it. A PDF of selected slides is always separate.")
         self.replace_pages_checkbox.setChecked(bool(app_settings.get(state.project, "replace_pages", True)))
         self.replace_pages_checkbox.toggled.connect(
             lambda checked: app_settings.set(state.project, "replace_pages", checked))

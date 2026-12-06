@@ -8,6 +8,8 @@ import json
 import os
 import subprocess
 import sys
+import threading
+import time
 from types import SimpleNamespace
 
 import pymupdf
@@ -15,6 +17,7 @@ import pytest
 from PIL import Image
 
 from slidemage import cli, preview_raster, preview_raster_client
+from slidemage.ui import app as _app, background  # noqa: F401 -- the app registers the quit hook
 
 
 def pdf_bytes(text="one"):
@@ -140,6 +143,84 @@ def test_unresponsive_helper_is_killed_reaped_and_next_request_recovers(client, 
     assert client.render(pdf_bytes(), ((160, 90),), (160, 90))
 
 
+def test_close_ends_a_pending_request_instead_of_waiting_for_its_timeout(client, monkeypatch):
+    process = subprocess.Popen(
+        [sys.executable, "-c", "import sys,time; sys.stdin.readline(); time.sleep(60)"],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8",
+    )
+    client._process = process
+    monkeypatch.setattr(preview_raster_client, "CLOSE_GRACE", .15)
+    errors = []
+
+    def ask():
+        try:
+            client.ask(dict(op="layout", path="unused"), "Cannot read the PDF", timeout=60)
+        except RuntimeError as exc:
+            errors.append(str(exc))
+
+    worker = threading.Thread(target=ask, daemon=True)
+    try:
+        worker.start()
+        deadline = time.monotonic() + 5
+        while client._lock.acquire(blocking=False):      # until the request holds the lock
+            client._lock.release()
+            assert time.monotonic() < deadline
+            time.sleep(.01)
+        started = time.monotonic()
+        client.close()
+        assert time.monotonic() - started < 10
+        worker.join(5)
+        assert not worker.is_alive() and "exited unexpectedly" in errors[0]
+        assert process.poll() is not None and client._process is None
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait(timeout=2)
+
+
+def stuck_process():
+    return subprocess.Popen(
+        [sys.executable, "-c", "import sys,time; sys.stdin.readline(); time.sleep(60)"],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8",
+    )
+
+
+@pytest.mark.parametrize('when', ['pending', 'new'])
+def test_quitting_does_not_wait_for_the_timeout_of_a_stuck_request(qapp, client, monkeypatch, when):
+    monkeypatch.setattr(preview_raster_client, "_quitting", threading.Event())
+    monkeypatch.setattr(preview_raster_client, "CLOSE_GRACE", .15)
+    process = client._process = stuck_process()
+    errors, go = [], threading.Event()
+
+    def ask():
+        if when == 'new':
+            go.wait(5)                       # asks only once the application is quitting
+        try:
+            client.ask(dict(op="layout", path="unused"), "Cannot read the PDF", timeout=60)
+        except RuntimeError as exc:
+            errors.append(str(exc))
+
+    try:
+        background.run_in_background(ask, lambda result, error: None)
+        if when == 'pending':
+            deadline = time.monotonic() + 5
+            while client._expire is None:
+                assert time.monotonic() < deadline
+                time.sleep(.01)
+        else:
+            threading.Timer(.3, go.set).start()
+        started = time.monotonic()
+        background._wait_for_threads()       # what aboutToQuit runs
+        assert time.monotonic() - started < 10
+        assert errors and "timed out" in errors[0]
+        assert process.poll() is not None and client._process is None
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait(timeout=2)
+        qapp.processEvents()
+
+
 @pytest.mark.parametrize("response", [
     [], {"ok": "yes", "images": []}, {"ok": True, "images": []},
     {"ok": True, "images": ["not base64"]},
@@ -179,3 +260,15 @@ def test_a_range_of_pages_is_written_as_a_pdf_of_its_own(tmp_path):
         client.close()
     assert answer["count"] == 5 and texts["count"] == 3
     assert [t.split()[1] for t in texts["texts"]] == ["2", "3", "4"]
+
+
+def test_page_sizes_are_read_in_points_in_the_child(tmp_path):
+    path = tmp_path / "sizes.pdf"
+    with pymupdf.open() as doc:
+        doc.new_page(width=455.24, height=256.07)
+        doc.new_page(width=320, height=180)
+        doc.save(path)
+    sizes = preview_raster_client.page_sizes(path)
+    assert [(round(w, 2), round(h, 2)) for w, h in sizes] == [(455.24, 256.07), (320.0, 180.0)]
+    with pytest.raises(RuntimeError):
+        preview_raster_client.page_sizes(tmp_path / "missing.pdf")

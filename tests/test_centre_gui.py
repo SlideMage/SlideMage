@@ -295,6 +295,26 @@ def test_a_failed_render_is_reported_and_can_be_repeated(centre, renders, monkey
     assert not centre.preview._error and page(centre).pixmap is not None
 
 
+FONT_ERROR = ('! Package fontspec Error:\n(fontspec)                The font "TeX Gyre Termes" cannot be found; this\n'
+              '(fontspec)                may be but usually is not a fontspec bug.')
+
+
+def test_a_render_that_lacks_a_font_offers_to_fix_it(centre, renders, monkeypatch):
+    from slidemage.ui import font_fix_ui
+    centre.state.set_focused_slide("aaa")
+    monkeypatch.setattr(preview_target, "render_text", lambda *a, **k: (_ for _ in ()).throw(RuntimeError(FONT_ERROR)))
+    centre.preview.render_now()
+    wait_idle(centre)
+    assert centre.preview._status_chip.text() == "Font missing"
+    assert centre.preview._fix_fonts.isVisibleTo(centre)
+    asked = []
+    monkeypatch.setattr(font_fix_ui, "fix", lambda parent, names, say, then=None: asked.append((names, then)))
+    centre.preview._fix_fonts.click()
+    assert asked and asked[0][0] == ["TeX Gyre Termes"] and asked[0][1] == centre.preview.render_now
+    centre.state.set_view("during-course")                  # no error in this view: no button
+    assert not centre.preview._fix_fonts.isVisibleTo(centre)
+
+
 @pytest.mark.parametrize("button", ["page", "status", "footer"])
 def test_the_syntax_check_can_stop_a_render_whichever_button_starts_it(centre, renders, monkeypatch, button):
     centre.state.set_focused_slide("aaa")
@@ -1078,6 +1098,16 @@ def test_unsaved_edits_of_a_tab_out_of_view_are_counted_and_its_tab_is_shown_for
     assert centre.path == files.bib
     centre.source.current.write_now(explicit=True)
     assert not centre.state.dirty
+
+
+def test_releasing_ctrl_ends_the_tab_series(centre, files):
+    centre.open_file(files.deck)
+    centre.show()
+    centre.cycle_tabs(1)
+    assert centre.tabs.cycling
+    QTest.keyRelease(centre.windowHandle(), Qt.Key.Key_Control)       # as the keyboard does: to the native window
+    assert not centre.tabs.cycling
+    centre.hide()
 
 
 def test_ctrl_tab_cycles_in_most_recently_used_order_and_ctrl_pgdown_in_strip_order(centre, files):

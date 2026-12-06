@@ -30,15 +30,17 @@ from pathlib import Path
 from typing import Optional
 
 from PySide6.QtCore import QObject, QTimer
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
 
-from ... import alt_images, app_settings, bundled_copies, compat, housekeeping, open_path, project, project_access
+from ... import alt_images, app_settings, bundled_copies, compat, extension_sync, housekeeping, open_path, project
+from ... import busy, manual_renders, project_access
 from ... import slide_preview, slide_rename, timing, updater
 from ... import citation_sources, diagnostics, theme_sources, view_themes
 from ... import version as version_mod
 from ...progress import Progress
 from ...plugins import catalogue as plugin_catalogue
 from ...plugins import session as plugin_session
+from ...plugins import sources as plugin_sources
 from ...plugins import updates as plugin_updates
 from ...plugins import upgrade as plugin_upgrade
 from ..background import run_in_background
@@ -48,7 +50,8 @@ from ..dialogs.housekeeping import ARCHIVE_PAGE, LIST_PAGE, HousekeepingJobs, Ho
 from ..dialogs.open_project import NewerProjectSheet
 from ..dialogs.plugin_offer import PluginOfferSheet
 from ..dialogs.project_compat import DONT_ASK, MARK_READ, UPDATE, CompatSheet, ProjectUpdatedSheet
-from ..dialogs.settings_plugins import (ask_citation_update, ask_plugin_update, ask_theme_update, download_release,
+from ..dialogs.settings_plugins import (ask_citation_update, ask_plugin_update, ask_restart, ask_theme_update,
+                                        download_release,
                                         install_downloaded)
 from ..kit.widgets import BusySheet
 from . import compile_actions
@@ -58,8 +61,17 @@ STARTUP_UPDATE_CHECK_DELAY_MS = 3000
 # the window is up -- a local comparison, no network.
 BUNDLED_COPIES_CHECK_DELAY_MS = 1500
 RENDER_SWEEP_DELAY_MS = 8000
+# The pictures of the themes' and citation formats' manual slides (manual_renders.py): first look a little after the
+# start, so the window is up and the start-up checks are done; while a compile, an export, an AI job or a presentation
+# runs, look again after MANUAL_RENDER_RETRY_MS.
+MANUAL_RENDER_DELAY_MS = 12000
+MANUAL_RENDER_RETRY_MS = 30000
+# After the update offers and the project checks, so its question does not come first on a fresh computer.
+TEX_NEEDS_CHECK_DELAY_MS = 7000
 # The first-start plugin sheet opens once the window has settled, after the checks that may ask something.
 PLUGIN_OFFER_DELAY_MS = 4000
+RESTART_NOW = "restart-now"        # the toast action after plugins were updated without asking
+RESTART_NOTICE_RETRY_MS = 2000     # the restart question waits while another dialog is open
 OPEN_PLUGINS = "open-plugins"      # the key of the toast action that opens Settings → Extensions at its plugins
 # The project hint for decks with a course link while the CampusOnline plugin is not loaded (v9.0.0 moved the feature
 # into the plugin). Dismissed per project: app_settings key (a project one), set by "Don't show again" or by opening Plugins.
@@ -311,6 +323,25 @@ def on_check_for_updates(window) -> None:
     BusySheet.run(window, "Checking for updates…", lambda _report: updater.fetch_releases(), done)
 
 
+def say_to_window(window, text: str, error: bool = False) -> None:
+    """A `say(text, error)` for the window: the log and a notice."""
+    if text:
+        window.log(text)
+        window.toast.show_message(text, error=error, timeout_ms=10000 if error else 6000)
+
+
+def schedule_tex_needs_check(window) -> None:
+    """SlideMage's own TeX needs and those of everything installed, checked at every start (tex_needs_ui.py)."""
+    QTimer.singleShot(TEX_NEEDS_CHECK_DELAY_MS, partial(tex_needs_check, window))
+
+
+@_logged
+def tex_needs_check(window) -> None:
+    from .. import tex_needs_ui
+
+    tex_needs_ui.check_and_offer(window, tex_needs_ui.owners(), partial(say_to_window, window), startup=True)
+
+
 def schedule_bundled_copies_check(window) -> None:
     QTimer.singleShot(BUNDLED_COPIES_CHECK_DELAY_MS, partial(check_bundled_copies, window))
     # Single-slide renders older than the cleanup setting (Settings -> General,
@@ -318,6 +349,64 @@ def schedule_bundled_copies_check(window) -> None:
     # (slide_preview.sweep_renders), off the GUI thread; the preview's render
     # worker sweeps again after every render.
     QTimer.singleShot(RENDER_SWEEP_DELAY_MS, partial(sweep_old_renders, window))
+    schedule_manual_renders(window, MANUAL_RENDER_DELAY_MS, prune=True)
+
+
+def schedule_manual_renders(window, delay_ms: int = 0, prune: bool = False) -> None:
+    """Render the pictures of installed themes' and citation formats' manual slides that this computer has not made
+    yet (manual_renders.py; decision 9.3 of docs/plans/extension-manual-slides.md: in the background, so the manual
+    is normally ready when it is opened). One at a time; each finished one is copied into the open project at once.
+    `prune` also removes cache folders of versions no longer installed (once, at start)."""
+    if prune:
+        window._manual_render_prune = True
+    if getattr(window, "_manual_render_queued", False):
+        return
+    window._manual_render_queued = True
+    QTimer.singleShot(delay_ms, partial(_next_manual_render, window))
+
+
+def _next_manual_render(window) -> None:
+    window._manual_render_queued = False
+    if getattr(window, "_manual_render_running", False):
+        return
+    if busy.is_busy() or getattr(window, "presentation", None) is not None:
+        schedule_manual_renders(window, MANUAL_RENDER_RETRY_MS)
+        return
+    window._manual_render_running = True
+    prune = getattr(window, "_manual_render_prune", False)
+    window._manual_render_prune = False
+
+    def work() -> tuple:
+        extensions = extension_sync.installed_extensions()
+        if prune:
+            manual_renders.prune(extensions)
+        todo = manual_renders.needed(extensions)
+        rendered = None
+        if todo:
+            rendered = todo[0]
+            manual_renders.render(rendered)
+        project_ctx = getattr(window, "project", None)
+        changed = manual_renders.sync_project(project_ctx.root, extensions) if project_ctx is not None else []
+        return rendered, len(todo) > 1, changed
+
+    def done(result, error) -> None:
+        window._manual_render_running = False
+        if error is not None:
+            window.log(f"*** Manual samples: {error} ***")
+            return
+        rendered, more, changed = result
+        if rendered is not None:
+            if manual_renders.state(rendered) == "failed":
+                window.log(f"Manual: the sample of {rendered.label} could not be made: "
+                           f"{manual_renders.failure_reason(rendered)}")
+            else:
+                window.log(f"Manual: made the sample pictures of {rendered.label}.")
+        if changed:
+            window.reload_decks()
+        if more:
+            schedule_manual_renders(window, 0)
+
+    run_in_background(work, done, parent=window)
 
 
 @_logged
@@ -338,16 +427,109 @@ def check_bundled_copies(window) -> None:
     """Compares the copies on a worker (it hashes every file; nobody waits, so no indicator), then asks."""
     app_version = version_mod.VERSION_NUMBER
 
-    def work() -> list:
-        return [] if bundled_copies.is_dismissed(window.project.root, app_version) else bundled_parts(window)
+    def work() -> tuple:
+        root = window.project.root
+        parts = [] if bundled_copies.is_dismissed(root, app_version) else bundled_parts(window)
+        # The manual slides of installed extensions follow them (extension_sync.py); never dismissed. Planned after
+        # the manual, so the manual's own update is applied first.
+        extensions = extension_sync.installed_extensions()
+        parts += extension_sync.plan(root, extensions)
+        stale = extension_sync.region_stale(root)
+        return parts, stale, extension_sync.block_clashes(root, extensions) if extension_sync.has_manual(root) else []
 
-    def done(parts, error) -> None:
+    def done(result, error) -> None:
         if error is not None:
             window.log(f"Couldn't compare the project's framework/manual copies: {error}")
-        elif parts:
-            offer_bundled_parts(window, parts, app_version)
+            return
+        parts, stale, clashes = result
+        for line in clashes:
+            window.log(f"Manual: {line}")
+        quiet = bundled_copies.silent_parts(parts or [])
+        if quiet or stale:
+            apply_bundled_parts_quietly(window, quiet)
+        # Only a framework adopted without a baseline is still asked about; adding the manual to a project without
+        # it is Help -> Add the manual (no offer at start since the manual became read-only, user 2026-12-06).
+        asked = [p for p in parts or [] if p not in quiet and not p.new_install]
+        if asked:
+            offer_bundled_parts(window, asked, app_version)
 
     run_in_background(work, done, parent=window)
+
+
+def sync_extension_slides(window) -> None:
+    """After a plugin, theme or citation format was installed, updated or removed: its manual slides follow at once
+    in the open project (other projects when they are next opened). Asks nothing; does nothing without a manual."""
+    if getattr(window, "project", None) is None:
+        return
+
+    def work() -> tuple:
+        root = window.project.root
+        return extension_sync.plan(root), extension_sync.region_stale(root)
+
+    def done(result, error) -> None:
+        if error is not None:
+            window.log(f"Couldn't bring the manual's extension slides up to date: {error}")
+            return
+        parts, stale = result
+        if parts or stale:
+            apply_bundled_parts_quietly(window, parts)
+
+    run_in_background(work, done, parent=window)
+
+
+def apply_bundled_parts_quietly(window, parts: list) -> None:
+    """Update the manual and the framework copies without asking (the manual is read-only, user 2026-12-06):
+    manual slides changed outside SlideMage are first copied to slides of the user's own, every replaced file is
+    backed up, and the log gets what happened. Only a failure is shown."""
+    def work() -> tuple:
+        outcomes = []
+        for part in parts:
+            try:
+                rescued = bundled_copies.rescue_changed_manual(window.project, part)
+                backup = bundled_copies.apply_update(window.project, part, version_mod.VERSION_NUMBER)
+                outcomes.append((part, backup, rescued, None))
+            except (OSError, ValueError, alt_images.NewerStoreError) as exc:
+                outcomes.append((part, None, [], exc))
+        try:        # Part C of the manual deck, also when no part changed (a deck without its markers yet)
+            region = extension_sync.write_region(window.project)
+            # the pictures this computer already rendered (another project, an earlier start) come along at once
+            manual_renders.sync_project(window.project.root, extension_sync.installed_extensions())
+        except (OSError, ValueError) as exc:
+            region = [f"*** Manual: Part C (your extensions) could not be written: {exc} ***"]
+        return outcomes, region
+
+    def done(result, error) -> None:
+        if error is not None:
+            window.log(f"*** framework/manual update failed: {error} ***")
+            return
+        outcomes, region = result
+        for line in region:
+            window.log(line)
+        rescued_any = []
+        for part, backup, rescued, exc in outcomes or []:
+            if isinstance(exc, alt_images.NewerStoreError):
+                QMessageBox.warning(window, "Manual not updated", f"{part.label}: {exc}")
+                continue
+            if exc is not None:
+                window.log(f"*** {part.label} update failed: {exc} ***")
+                QMessageBox.warning(window, "Update failed", f"{part.label}: {exc}")
+                continue
+            lines = bundled_copies.summary_lines(part)
+            for line in lines + rescued:
+                window.log(f"Updated -- {line}")
+            if part.update or part.remove:
+                window.log(f"  backup: {backup}")
+            rescued_any += rescued
+            if extension_sync.is_extension_part(part.name) and lines and (part.add or part.remove):
+                # "Manual: added 3 slides of the Ollama plugin 1.1.0": one line, no dialog (plan 5.3)
+                window.toast.show_message(lines[0], error=False, timeout_ms=6000)
+        if rescued_any:
+            # The one case worth telling: an edit of a manual slide now lives in a slide of the user's own.
+            QMessageBox.information(window, "Your changes to manual slides", "\n\n".join(
+                ["The SlideMage manual can no longer be changed; SlideMage keeps it up to date."] + rescued_any))
+        window.reload_decks()
+
+    run_in_background(work, done, parent=window, busy_reason="updating the manual")
 
 
 def offer_bundled_parts(window, parts: list, app_version: str) -> None:
@@ -849,42 +1031,73 @@ def plugin_update_check(window) -> None:
 
 
 class PluginUpdates:
-    """What one plugin update check found: (id, installed version, release) for each update to offer (not skipped,
-    not installed automatically), the "name version" texts installed automatically, and what failed."""
+    """What one plugin update check or install found: (id, installed version, release) for each update to offer (not
+    skipped, not installed automatically; a catalogue Release or a plugin_sources.GitHubUpdate), the "name version"
+    texts just installed, what failed, those still waiting for a restart (`waiting`), whether the user chose this
+    install (`asked`), and the checks that could not be made (`unchecked`: the plugin list's or a repository's)."""
 
-    def __init__(self, names: dict[str, str], updates: list, installed: list[str], failed: list[str]) -> None:
+    def __init__(self, names: dict[str, str], updates: list, installed: list[str], failed: list[str],
+                 waiting: list[str] | None = None, asked: bool = False, unchecked: list[str] | None = None) -> None:
         self.names, self.updates, self.installed, self.failed = names, updates, installed, failed
+        self.waiting, self.asked, self.unchecked = waiting or [], asked, unchecked or []
 
 
 def plugin_update_work(mode: str) -> PluginUpdates | Exception:
-    """Fetch the catalogue and compare (a worker thread's job). A plugin that updates automatically (its own choice,
-    else the app's update mode) is downloaded and installed here, hash checked; the others are returned to be
-    offered, without the versions the user skipped. Failures are returned, not raised: they are only logged."""
-    try:
-        fresh = plugin_catalogue.fetch()
-    except plugin_catalogue.CatalogueError as exc:
-        return exc
+    """Fetch the catalogue and compare, and ask the repository of each plugin installed from GitHub (a worker
+    thread's job). A plugin that updates automatically (its own choice, else the app's update mode) is downloaded and
+    installed here, hash checked; the others are returned to be offered, without the versions the user skipped.
+    Failures are returned, not raised: they are only logged."""
     loaded = plugin_session.loaded()
-    names = {p.id: p.manifest.name for p in plugin_updates.installed_plugins(loaded)}
-    found = plugin_updates.offered_updates(plugin_updates.available_updates(loaded, fresh))
-    offered, installed, failed = [], [], []
-    for plugin_id, have, release in found:
-        if not plugin_updates.wants_auto_update(plugin_id, mode):
-            offered.append((plugin_id, have, release))
-            continue
+    fresh, unchecked = None, []
+    if plugin_updates.needs_catalogue(loaded):
         try:
-            manifest = install_downloaded(download_release(release), release)
+            fresh = plugin_catalogue.fetch()
+        except plugin_catalogue.CatalogueError as exc:
+            if not plugin_updates.from_github(loaded):
+                return exc
+            unchecked.append(f"the plugin list: {exc}")
+    names = {p.id: p.manifest.name for p in plugin_updates.installed_plugins(loaded)}
+    found = [] if fresh is None else plugin_updates.offered_updates(plugin_updates.available_updates(loaded, fresh))
+    offered, installed, failed = [], [], []
+
+    def automatic(plugin_id: str, have: str, release, install) -> None:
+        try:
+            manifest = install()
         except Exception as exc:        # one plugin failing must not stop the others
             failed.append(f"{names[plugin_id]}: {exc}")
             offered.append((plugin_id, have, release))       # offered by hand instead
         else:
             installed.append(f"{manifest.name} {manifest.version}")
-    return PluginUpdates(names, offered, installed, failed)
+
+    for plugin_id, have, release in found:
+        if plugin_updates.wants_auto_update(plugin_id, mode):
+            automatic(plugin_id, have, release, partial(install_plugin_release, release))
+        else:
+            offered.append((plugin_id, have, release))
+    offers, errors = plugin_updates.check_github(loaded)
+    unchecked.extend(f"{names[plugin_id]}: {error}" for plugin_id, error in errors.items())
+    for offer in offers:
+        update = plugin_sources.GitHubUpdate(offer.fetched.release)
+        if plugin_updates.wants_auto_update(offer.key, mode):       # install what the check downloaded
+            automatic(offer.key, offer.installed_version, update, partial(plugin_sources.install, offer.fetched))
+        else:
+            offer.fetched.discard()
+            offered.append((offer.key, offer.installed_version, update))
+    return PluginUpdates(names, offered, installed, failed, plugin_updates.awaiting_restart(loaded),
+                         unchecked=unchecked)
+
+
+def install_plugin_release(release):
+    """Download and install the offered `release` of a plugin (catalogue or GitHub): a worker thread's job."""
+    if isinstance(release, plugin_sources.GitHubUpdate):
+        return release.install()
+    return install_downloaded(download_release(release), release)
 
 
 def on_plugin_updates_done(window, result, manual: bool = False) -> None:
-    """A failed check is only logged and tried again at the next start. Updates installed automatically are said in a
-    notice; each other update is offered in a dialog that stays until answered (Install now / Not now / Skip this
+    """A failed check is only logged and tried again at the next start. Updates start only with a restart: after an
+    install the user chose, or on Help → Check for updates, a dialog says so and offers it; updates installed
+    automatically at a start are said in a notice with "Restart now". Each other update is offered in a dialog that stays until answered (Install now / Not now / Skip this
     version), and is kept in `window.plugin_updates_pending` for the assistant's note until it is installed or
     skipped. The check runs at most once a day, so a "Not now" is asked again the next day. `manual`: Help → Check
     for updates asked, so an app update mode of off does not hide what is found, and "nothing new" is said."""
@@ -893,15 +1106,27 @@ def on_plugin_updates_done(window, result, manual: bool = False) -> None:
         if manual:
             window.toast.show_message(f"The plugin update check failed: {result}", error=True, timeout_ms=8000)
         return
-    plugin_updates.mark_checked()
+    if result.asked:
+        window.plugin_installs_running = max(getattr(window, "plugin_installs_running", 1) - 1, 0)
+    elif not result.unchecked:      # a check that failed is tried again at the next start
+        plugin_updates.mark_checked()
+    for line in result.unchecked:
+        window.log(f"Plugin update check failed for {line}")
     for line in result.failed:
         window.log(f"Plugin update failed: {line}")
+    if result.asked and result.failed:
+        QMessageBox.warning(_dialog_parent(window), "Plugin update failed", "\n".join(result.failed))
     if result.installed:
         window.log("Plugin updates installed: " + ", ".join(result.installed))
+    if result.asked or manual:
+        restart_notice(window, result.installed + [t for t in result.waiting if t not in result.installed])
+    elif result.installed:
         window.toast.show_message("Plugin updates installed: " + ", ".join(result.installed)
-                                  + ". They take effect after a restart.", timeout_ms=10000)
-    if manual and not (result.updates or result.installed or result.failed):
-        window.toast.show_message("Your plugins are up to date.", timeout_ms=6000)
+                                  + ". Restart SlideMage to use them.", [(RESTART_NOW, "Restart now")],
+                                  timeout_ms=20000)
+    if manual and not (result.updates or result.installed or result.failed or result.waiting):
+        window.toast.show_message("A plugin update check failed; the log says why." if result.unchecked
+                                  else "Your plugins are up to date.", timeout_ms=6000)
     if updater.get_update_mode() == updater.UPDATE_MODE_OFF and not manual:
         return
     pending = getattr(window, "plugin_updates_pending", None)
@@ -912,6 +1137,32 @@ def on_plugin_updates_done(window, result, manual: bool = False) -> None:
     plugin_updates_changed(window)
     for plugin_id, have, release in result.updates:
         offer_plugin_update(window, plugin_id, result.names.get(plugin_id, plugin_id), have, release)
+
+
+def _dialog_parent(window):
+    return window if isinstance(window, QWidget) else None
+
+
+def restart_notice(window, installed: list[str] = ()) -> None:
+    """Ask to restart for the plugins in `installed`, once for all of them: it waits while another install is still
+    running or another dialog is open."""
+    waiting = getattr(window, "plugin_restart_waiting", None)
+    if waiting is None:
+        waiting = window.plugin_restart_waiting = []
+    waiting.extend(text for text in installed if text not in waiting)
+    if not waiting or getattr(window, "plugin_installs_running", 0):
+        return
+    if QApplication.activeModalWidget() is not None:
+        QTimer.singleShot(RESTART_NOTICE_RETRY_MS, partial(restart_notice, window))
+        return
+    texts = list(waiting)
+    waiting.clear()
+    if ask_restart(_dialog_parent(window), texts):
+        restart_for_plugins(window)
+
+
+def restart_for_plugins(window) -> None:
+    window.relaunch_with_project(window.project.root)
 
 
 def plugin_updates_changed(window) -> None:
@@ -940,18 +1191,19 @@ def offer_plugin_update(window, plugin_id: str, name: str, have: str, release) -
 
 def install_plugin_update(window, plugin_id: str, release) -> None:
     """Download and install `release` on a thread (the window stays usable); the outcome comes back through
-    `plugin_updates_done` as a PluginUpdates of what was installed or failed."""
+    `plugin_updates_done` as a PluginUpdates of what was installed or failed, and ends in the restart question."""
     name = getattr(window, "plugin_updates_pending", {}).get(plugin_id, (plugin_id,))[0]
     window.toast.show_message(f"Downloading {name} {release.version}…", timeout_ms=4000)
 
     def work() -> PluginUpdates:
-        manifest = install_downloaded(download_release(release), release)
-        return PluginUpdates({plugin_id: name}, [], [f"{manifest.name} {manifest.version}"], [])
+        manifest = install_plugin_release(release)
+        return PluginUpdates({plugin_id: name}, [], [f"{manifest.name} {manifest.version}"], [], asked=True)
 
     window.plugin_updates_pending.pop(plugin_id, None)
     plugin_updates_changed(window)
+    window.plugin_installs_running = getattr(window, "plugin_installs_running", 0) + 1
     _deliver(window, window.plugin_updates_done, work, "Plugin update install",
-             failed=lambda exc: PluginUpdates({plugin_id: name}, [], [], [f"{name}: {exc}"]))
+             failed=lambda exc: PluginUpdates({plugin_id: name}, [], [], [f"{name}: {exc}"], asked=True))
 
 
 def schedule_theme_update_check(window) -> None:
@@ -1017,6 +1269,9 @@ def _install_update(window, install, offer: theme_sources.Offer, noun: str, inst
         if auto:
             window.toast.show_message(f"The {noun} {manifest.name} was updated to {manifest.version}.", timeout_ms=8000)
         installed(manifest.id)
+        from .. import tex_needs_ui
+
+        tex_needs_ui.after_install(window, manifest, partial(say_to_window, window), noun)
 
     run_in_background(partial(install, offer.fetched), done)
 
@@ -1132,7 +1387,9 @@ def on_theme_installed(window, key: str) -> None:
 
 
 def on_plugin_toast_action(window, key: str) -> None:
-    if key == OPEN_PLUGINS:
+    if key == RESTART_NOW:
+        restart_for_plugins(window)
+    elif key == OPEN_PLUGINS:
         window.open_plugins()
     elif key == COURSE_HINT_DISMISS:
         app_settings.set(window.project, COURSE_HINT_DISMISSED_KEY, True)

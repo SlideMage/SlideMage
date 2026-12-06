@@ -86,9 +86,9 @@ def test_the_menus_in_order_with_their_separators_and_only_items_under_a_heading
     assert names(filled_menu(ctx, "Project")) == [
         "images", "library", "log", "|", "edit_bib", "edit_test_slides", "|", "housekeeping"]
     assert names(filled_menu(ctx, "Present")) == ["present", "present_here"]
-    assert names(filled_menu(ctx, "Help")) == [
-        "open_manual", "shortcuts", "|", "version_history", "check_updates", "plugins", "project_compat", "|",
-        "submenu:debug"]
+    assert names(filled_menu(ctx, "Help")) == [     # add_manual: the project has no manual
+        "open_manual", "add_manual", "shortcuts", "|", "version_history", "check_updates", "plugins", "project_compat",
+        "|", "submenu:debug"]
     assert [a.objectName() for a in menu_actions(filled_menu(ctx, "Help"))["submenu:debug"].menu().actions()] == [
         "debug_log", "debug_report", "open_logs"]
     deck = menu_actions(filled_menu(ctx, "Deck"))
@@ -204,9 +204,17 @@ def test_autosave_is_an_on_off_switch_right_after_help(window):
     help_right = bar.actionGeometry(bar.actions()[-1]).right()
     assert switch.parent() is bar and switch.isVisible()
     assert help_right < switch.geometry().left() <= help_right + 40
-    assert [b.text() for b in switch.control.buttons()] == ["On", "Off"] and switch.is_on()
-    switch.control.buttons()[1].click()
+    on, off = switch.control.buttons()
+    assert [on.text(), off.text()] == ["On", "Off"] and switch.is_on()
+
+    def fill(button):
+        return button.grab().toImage().pixelColor(5, button.height() // 2).name()
+
+    tokens = window.theme.tokens
+    assert fill(on) == tokens.ok_solid and fill(off) != tokens.warning_solid      # green while on
+    off.click()
     assert not source_file.autosave_on() and not switch.is_on()
+    assert fill(off) == tokens.warning_solid and fill(on) != tokens.ok_solid      # amber while off
     window.set_autosave(True)
     assert switch.is_on()
 

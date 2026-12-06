@@ -12,6 +12,66 @@ readable line per reference found, or `[]`. Raise `plugin_api.ReferenceCheckUnav
 user when you cannot tell (an offline folder); any other exception counts the same. SlideMage then refuses the
 action. `host.settings().get()` and `host.project_root()` may be called from the check.
 
+## Reading and editing a slide
+
+`host.slide_text(path)` gives a slide file's text as the user sees it: the Source view's buffer, unsaved edits
+included, when the slide is open there, else the file. `host.edit_slide_text(path, change)` replaces that text by
+`change(text)` in one edit and returns the new text (SlideMage 1.2 and later: `requires_slidemage = ">=1.2"`). Both use
+`"\n"` line endings. The edit is the user's own, like typing, for something the user did in your plugin's UI; it is not
+marked as an AI change. An open slide is changed in its buffer as one undo step (Ctrl+Z there takes it back) and saved
+as typing is; a slide that is not open is saved at once, as the Source view saves (its line endings, a backup, the `+`
+on its version line).
+
+Only a slide's `-current.tex` file can be edited. A frozen version and a change to the protected parts (the header's
+`%%` lines, `\setSlideVersion`) raise `plugin_api.EditRefusedError`, a file another program changed meanwhile raises
+`plugin_api.StaleFileError`; nothing is written then. Keep `change` pure, and call it once per finished user action (a
+mouse release, a button), not for every mouse move.
+
+## Drawing on the preview
+
+`host.add_preview_tool(key, title, icon, build)` (SlideMage 1.2 and later) puts a toggle button above the Preview's
+page; `icon` is a Material Icons ligature and `title` its tooltip. While the tool is on, the widget `build(context)`
+returns lies over the whole page area, on top of the slide, and gets the mouse and the keyboard. A wheel event it
+ignores still steps through the reveals. Esc, the button again or `context.close()` turn the tool off and destroy the
+widget; one tool is on at a time, and it stays on when the user picks another slide.
+
+After your tool changed the slide (`host.edit_slide_text`), `context.render()` (SlideMage 1.2.2 and later) renders the
+slide on show again from the Source view's text, as a pause in typing does, also when the user turned rendering after
+each save off. Renders asked for in quick succession run once; a text with syntax errors is not rendered. Check for it
+with `getattr(context, "render", None)` if your plugin also runs on SlideMage 1.2.
+
+`context.page()` is a `plugin_api.PreviewPage`, or None while no rendered page is on show:
+
+- `slide`: the file the page was typeset from; `editable` and `reason` say whether you may change it (not for a
+  pinned version, the translation partner the language chip shows, or a slide typeset from the deck's contents) and
+  why not, ready to show.
+- `size_pt`: the page in PDF points. `context.page_rect()` is the page's `(x, y, width, height)` in your widget's
+  pixels, so a point maps as `x_pt = (px - x) / width * size_pt[0]`, `y_pt = (py - y) / height * size_pt[1]`, from the
+  top left. While a tool is on, the Preview measures each render's page; until then `size_pt` is SlideMage's page,
+  160 x 90 mm.
+- `rendered_text`: the source text the page was rendered from, so you can tell what the picture already shows.
+- `step`: the reveal step on show, from 1, or None for a one-page render; `steps` (SlideMage 1.2.2): how many steps the
+  render has, or None when that is not known.
+- `colors` (SlideMage 1.2.2): `{name: "#rrggbb"}` of the LaTeX colors the page is typeset with, in the Source view's
+  Color menu order (role colors such as `c_text` first, then the palette such as `c_primary_highlight`), as the deck's
+  theme and color mode in the view on show give them. Paint `c_primary_highlight` in this color, not in SlideMage's
+  default, so what you draw looks like what LaTeX will make of it. Read it with `getattr(page, "colors", {})` if your
+  plugin still runs on 1.2.
+- `words` (SlideMage 1.2.2): the words on the page in the order they were typeset, each a `plugin_api.PageWord` with
+  its `text` as the PDF has it, its `box` `(x0, y0, x1, y1)` in points from the page's top left, and `source`, the
+  `[start, end)` of the word in `rendered_text` without the punctuation around it. `source` is None where the word
+  could not be found there for certain: the footer, a word from a macro, a word hyphenated over two lines. `words` is
+  None until the page was read, a moment after it is shown; your `on_page_changed` callback is called again then.
+  `context.word_at(x_pt, y_pt)` gives the word under a point. With these a tool can pin something to a word: wrap
+  `rendered_text[start:end]` (in the slide's current text, `host.slide_text`) in a macro of your own.
+
+A plugin installed while SlideMage runs (one that was not there at start) is loaded at once since SlideMage 1.2.2: its
+preview tool's button, its commands, settings and deck settings are there without a restart; its menu entries and
+side panel boxes appear after the next start. An update still waits for the restart.
+
+`context.on_page_changed(callback)` calls `callback(page)` when any of that changes or the page moves (another slide,
+a render arrived, a resize) and returns a function that stops it. To change the slide, use `host.edit_slide_text`.
+
 ## Looking like SlideMage
 
 The [design handbook deck](design-handbook/decks/design-handbook.tex) shows the
@@ -44,6 +104,94 @@ the callback's new tokens. Call the returned unsubscribe function when your widg
 Target only your own object names in QSS; the kit's internal object names and selectors are not
 public API. `host.theme_color("info")` is deprecated: use `host.theme().info` instead. The old call
 continues to work quietly.
+
+## Manual slides
+
+Every plugin, theme and citation format explains itself in the SlideMage manual: a few slides of its own that
+SlideMage adds to the user's manual when the extension is installed, updates with it and removes with it. They appear in
+Part C, "Your extensions", one chapter per kind ("Your plugins", "Your themes", "Your citation formats"), extensions
+in name order. **A release needs them** (from SlideMage 1.3): the packing tools and the catalogue refuse a new release
+without manual slides; releases already published stay installable as they are.
+
+**Files.** Next to `plugin.toml` (or `theme.toml`, `citation.toml`):
+
+```
+manual/
+  slides/<id>-EN-<Title>-current.tex    one file per slide; a German partner <id>-DE-<Title>-current.tex may join it
+  snippets/<id>-<n>.tex                 code panels (\SMCodeFile), if a slide shows code
+  media/<picture>                       .pdf .png .jpg .jpeg .svg; copied to media/extensions/<kind>-<key>/
+  media/alt-text.json                   optional image descriptions, keyed by the project path
+                                        ("media/extensions/plugin-ollama/models.png")
+```
+
+and in the manifest, above any `[table]` header:
+
+```toml
+manual_block = "3b"                                  # your id block
+manual_slides = ["3ba-EN-Ollama-Local-AI-Models",    # deck order; file names without -current.tex
+                 "3bb-EN-Ollama-Setup"]
+```
+
+- **Ids.** An extension's slide ids are a digit 3 to 9, a letter, then one more id character; the first two are your
+  **block** (32 slides). Reserve a block in the website repository's `catalogue/manual-id-blocks.toml` before the first
+  release, also for a private extension that is not in the catalogue. Never reuse an id for a different slide.
+- **Rules** (checked when packing and installing; a broken one refuses the package and says which): only the three
+  folders; every slide in `manual/slides/` listed in `manual_slides` and every listed one present; no frozen versions
+  (`-v1-0-0.tex`); a slide uses only the framework's commands (it is typeset in the manual's template, not in yours) and
+  no `\input` of files outside `manual/`; it starts with `%% Included in decks: slidemage-manual` / `%%` and
+  `\setSlideVersion{1-0-0}`. Pictures are written from the project root: `\includegraphics{media/extensions/plugin-ollama/models.png}`.
+  `frames-*.pdf`, `colors-*.tex`, `sample.pdf` and `failed.tex` at the top of `media/` are SlideMage's own names.
+- **Starting.** `python tools/make_theme_package.py <folder> --scaffold-manual 4c` (and `make_citation_package.py`, and
+  the plugin template's `build.py`) writes first slides to fill in and prints the two manifest lines.
+- **Themes and citation formats** do not describe their look in words: the framework's `\SMThemeFrames{<key>}[1,2,3]`,
+  `\SMThemeColors{<key>}` and `\SMCitationSample{<key>}[1]` show pictures that SlideMage renders on each computer, in the
+  background, from the installed package (the theme sample deck in each color mode, the theme's colors, and a citation
+  sample deck: what you type and what you get for `\cite`, `\parencite`, `\textcite`, `\footcite` and the rest, page 2
+  the reference list). Until a picture is there, a grey box says it is being prepared; the slide fills in by itself.
+  See [THEME_PACKAGE.md](THEME_PACKAGE.md#manual-slides) and [CITATION_PACKAGE.md](CITATION_PACKAGE.md#manual-slides).
+
+**What SlideMage does with them.** Each project whose manual is there (`decks/slidemage-manual.tex`) gets the slides of
+the version that is installed: at project start, and at once after an install, update or removal in Settings →
+Extensions. The files go to the project's `slides/`, `snippets/` and `media/extensions/<kind>-<key>/`; the ids go into
+`slide_ids.csv`; the manual deck lists them between the lines `% >>> SlideMage extensions` and
+`% <<< SlideMage extensions`, which SlideMage rewrites. Replaced and removed files are backed up to
+`.slidemage/backups/`. A slide whose id the project already uses for a slide of its own is left out, and of two
+extensions with the same block only the one the project already has (else the first by kind and key) gets its slides
+in. No dialog: one status line says what happened.
+
+**They are read-only for the user**, like every manual slide: the Source view, your plugin's edits
+(`host.edit_slide_text` raises `EditRefusedError`), the AI chat and rename all refuse; **Duplicate slide** makes the
+user's own copy. A plugin with its own edit path asks `HookContext.read_only_reason(path)` (SlideMage 1.3 and later),
+which gives the sentence to show, or `None`.
+
+**Writing them.** Work in a project of your own with the slides in its `slides/` and a deck that lists them; to edit
+manual slides there, start SlideMage with the environment variable `SLIDEMAGE_EDIT_MANUAL=1` (in the SlideMage
+repository's `example/` folder the manual is editable anyway). Copy the finished files into your package's `manual/`.
+
+## TeX packages and programs your plugin needs
+
+A plugin's Python can import only the standard library, PySide6 and `slidemage.plugin_api`, all inside the app, so
+there are no Python packages to install. What can be missing on a user's computer are TeX packages (a plugin that
+writes TeX code using one) and external programs. Declare them in `plugin.toml` with two optional top-level keys:
+
+```toml
+needs_tex = [{file = "biblatex-chicago.sty", package = "biblatex-chicago"}]
+needs_programs = ["pandoc"]
+```
+
+- `needs_tex`: each entry names one `file` of the TeX package, which kpsewhich finds on every distribution, and its
+  CTAN name `package`. Add `miktex`, `texlive`, `debian` or `fedora` only where that distribution's name differs.
+  List only what SlideMage does not need itself (`src/slidemage/assets/tex-requirements.toml`).
+- `needs_programs`: programs your plugin starts, found on PATH. SlideMage never installs a program; it tells the user
+  which one is missing.
+- SlideMage checks both when the plugin is installed or updated, at every start and in Settings → Extensions, shows
+  them in the install confirmation and on the plugin's catalogue entry, and offers to install missing TeX packages
+  after one confirmation: through MiKTeX, or tlmgr when the user can write to their TeX Live; otherwise it shows the
+  `tlmgr`, `apt` or `dnf` command to run. It checks that a file exists, not its version.
+- Write the keys above any `[table]` header, or inline as shown: TOML puts every key below a header into that table,
+  and a `plugin.toml` with a top-level key inside a table is refused. `needs` stays the free text for people.
+- Package names must be lowercase letters, digits and `. + _ -`; they reach the package manager as arguments, never
+  through a shell.
 
 ## Versioning
 

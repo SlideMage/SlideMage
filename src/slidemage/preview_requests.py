@@ -129,6 +129,8 @@ class RenderRequest:
         self.metrics = None
         self.spec = None
         self.preview_result = None
+        self.page_size = None               # the last page's (width, height) in PDF points, when measured
+        self.page_words = None              # and its words (page_words.RawWord), when measured
         self._store_record = None
         self._published_record = None
         self._artifact_owner = None
@@ -237,6 +239,25 @@ class RenderRequest:
                         self._work = self._finished = None
 
 
+def _last_page_size(pdf: Path) -> tuple[float, float] | None:
+    """The last page's (width, height) of pdf in PDF points; None when it cannot be read."""
+    try:
+        sizes = preview_raster_client.page_sizes(pdf)
+    except RuntimeError:
+        return None
+    return sizes[-1] if sizes else None
+
+
+def _last_page_layout(pdf: Path) -> tuple[tuple[float, float] | None, tuple | None]:
+    """The last page's (width, height) in PDF points and its words (page_words.RawWord, in typesetting order) of
+    pdf; (None, None) when it cannot be read."""
+    try:
+        pages = preview_raster_client.page_words(pdf)
+    except RuntimeError:
+        return None, None
+    return pages[-1] if pages else (None, None)
+
+
 class RenderService:
     def __init__(self):
         self._requests = {}
@@ -245,6 +266,7 @@ class RenderService:
         self._closed = False
         self._background = None
         self._owns_background = False
+        self.measure_pages = False     # requests measure their last page (RenderRequest.page_size, page_words): a tool over the Preview
 
     def close(self):
         with self._lock:
@@ -319,6 +341,8 @@ class RenderService:
                             self._completed.add(owner)
                         png = renderer.store.page(stored, stored['pages'])
                         if pdf is not None and png is not None:
+                            if self.measure_pages and not presenter:
+                                request.page_size, request.page_words = _last_page_layout(pdf)
                             return pdf, png, (), png
                         owner.__exit__(None, None, None)
                         request._store_record = None
@@ -358,6 +382,8 @@ class RenderService:
                 else:
                     displays, images = slide_snapshot.prepare_preview_images(
                         pdf, False, (slide_snapshot.FULL_SIZE[0], 1280))
+                if self.measure_pages and not presenter:
+                    request.page_size, request.page_words = _last_page_layout(pdf)
                 artifact = pdf, displays[0], images, None if raw else displays[1]
                 request.preview_result = request._result_of(artifact)
                 request.metrics = request._metrics_of(request._collector)
@@ -372,7 +398,7 @@ class RenderService:
                                     else deck_context.read_inputs(pdf) or ())
                     source = unit.source_path.resolve()
                     manifest = renderer.resolver.build_manifest([path for path in dependencies if Path(path).resolve() != source])
-                    manifest.entries.append([render_key.KIND_PROJECT, source.relative_to(target.context.root).as_posix(),
+                    manifest.entries.append([render_key.KIND_PROJECT, source.relative_to(target.context.root.resolve()).as_posix(),
                                              spec.revision.content_hash])
                     manifest.entries.sort()
                     try:

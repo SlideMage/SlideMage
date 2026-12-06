@@ -54,7 +54,7 @@ def add(run, **arguments):
 
 def create(run, **arguments):
     body = slide_ids.slide_body(run.root / "slides" / "abc-EN-Hello-current.tex").replace("\r\n", "\n").replace("Hello", "Hallo")
-    return run("create_slide", slug="Hallo", title="Hallo", language="DE", translation_of="abc", deck="test",
+    return run("create_slide", slug="Hallo", language="DE", translation_of="abc", deck="test",
                body=body, **arguments)
 
 

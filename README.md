@@ -47,7 +47,7 @@ repo.
 
 The installers set up SlideMage for the current user (no administrator rights for SlideMage itself) together with
 what it needs to compile: LuaLaTeX, latexmk, biber and the TeX packages of
-[packaging/tex-requirements.toml](packaging/tex-requirements.toml). They list everything first and ask, leave a TeX
+[src/slidemage/assets/tex-requirements.toml](src/slidemage/assets/tex-requirements.toml). They list everything first and ask, leave a TeX
 installation that already has what is needed alone, never touch projects or settings, and end with
 `SlideMage --self-test --compile`, which compiles a deck per bundled layout with a citation. Running one again repairs
 or updates the installation.
@@ -300,7 +300,7 @@ the dialog shows the `BREAKING:` paragraphs and offers *Install anyway*,
 *Stay on vN.x* (installs the newest non-breaking release instead, if there
 is one) or *Not now*. **Check for updates…** (Settings → About) works in every mode.
 The repository (`github.com/SlideMage/SlideMage`) is public, so none of this needs a token. The GitHub token of
-Settings → General (or `$SLIDEMAGE_GITHUB_TOKEN`) is for themes from private repositories; when GitHub refuses it
+Settings → General (or `$SLIDEMAGE_GITHUB_TOKEN`) is for themes, citation formats and plugins from private repositories; when GitHub refuses it
 (expired, revoked), SlideMage's own update check repeats the request without it and logs that. Closing SlideMage asks about Update version too, when that setting is on (see below). A source checkout is updated with `git pull`
 instead and never checks on start.
 
@@ -433,7 +433,7 @@ only when the list has something in it and once per computer. The recommended pl
 marked and come first. Nothing is ticked, except a plugin for a feature you used before (an API key, a model,
 a project with course links), which is ticked with the reason; a copy that had those features before offers
 them once as *These features are now plugins*. **Install selected** installs the ticked ones (then **Restart
-now**), **Install from file…** a plugin file, **See all plugins and what they do** opens
+now**), **Install from file…** a plugin file, **Explore plugins on SlideMage.org** opens
 https://slidemage.org/plugins/, **Not now** closes the sheet. A project with course links opened without the
 CampusOnline plugin shows a hint once, with **Open Extensions** and **Don't show again**.
 
@@ -458,9 +458,18 @@ first and the plugins below:
   turns it on or off; **Update automatically**, **Update to …** and **Remove** are on the
   same row. **Install** (and **Install from file…**) asks whether the plugin should update
   automatically.
+- **Add from GitHub…** (Plugins): takes `owner/name` and installs the newest release of a
+  (private) plugin repository, read with the GitHub token of Settings → General, after a
+  sheet that shows its name, version and network lines. The release carries
+  `<id>-<version>.smplugin` and its `.sha256`, tagged `v<version>`. Such a plugin is updated
+  from its repository only (with the same daily check, **Update automatically** and *Install
+  now*, *Not now*, *Skip this version*, and **Check for updates**); its row names the
+  repository and says why the last check failed.
 - **Plugins**, available: the plugins of the list at https://slidemage.org/plugins/, each
   with its summary, what it needs and what it contacts on the network. **Install**
-  installs it; **Check for plugins** fetches the list again.
+  installs it. **Check for updates** on the Plugins heading fetches the list again and asks
+  the repositories of plugins from GitHub; a plugin with a newer release gets **Update to …**.
+  It says what it found under the heading, without scrolling the tab.
 - **Install from file…**: a `.smplugin` file that is not from the list. A sheet
   warns that it is not from the SlideMage plugin list and runs with your rights,
   and shows its name, version and network lines. Nothing is installed until you
@@ -474,7 +483,7 @@ tabs; AI services add sections to the AI tab.
 
 A plugin runs inside SlideMage with your rights. Plugins from the SlideMage list
 are reviewed, and each download is checked against its SHA-256 from the list before
-anything is installed. A plugin installed with **Install from file…** is not
+anything is installed. A plugin installed with **Install from file…** or **Add from GitHub…** is not
 reviewed by SlideMage, so install only what you trust. Every archive is refused if
 it has paths outside the plugin's folder, symbolic links or compiled files
 (`.pyc`, `.so`, `.dll` and similar).
@@ -3019,7 +3028,7 @@ its actual notes page rather than assuming it fits.
 
 **Present it from SlideMage.** Press **F5** (or Ctrl+K, "Present deck") and SlideMage shows the presenter PDF itself: the projector (the second screen) gets only the current slide, full-screen; your own screen gets the current slide, the next slide and your notes, plus an optional clock and timer. With one screen, or with duplicated screens, only the full-screen slide appears. If the deck has no Presenter PDF yet, or an older one than the deck, SlideMage asks whether to compile it first; it can also present a normal PDF, without notes. The computer stays awake and the screensaver off while you present.
 
-Controls: the mouse wheel, the arrow keys and a clicker's Page Up/Page Down move through the pages (each reveal step is a page); digits and Enter jump to the slide with that number (the one printed in the footer; the PDF page when SlideMage has no frame data for the PDF); `B` or `.` blacks out the projector, `F` freezes it on the slide it shows while you move ahead on your own screen (press again to catch up); hold **Ctrl** and the left mouse button on the small current slide for a laser pointer; `D` draws, `E` erases, `Delete` clears the page's drawings (Shift: all pages); links in the slide work (`Alt+Left` goes back from a jump); `T` starts or pauses the timer, `P` switches the presenter layout, `Esc` ends the presentation. The timer is optional: click it to set an end time of day or a duration; it flashes red when the time is up.
+Controls: the mouse wheel, the arrow keys and a clicker's Page Up/Page Down move through the pages (each reveal step is a page); digits and Enter jump to the slide with that number (the one printed in the footer; the PDF page when SlideMage has no frame data for the PDF); `B` or `.` blacks out the projector, `F` freezes it on the slide it shows while you move ahead on your own screen (press again to catch up); hold **Ctrl** and the left mouse button on the small current slide for a laser pointer; `D` draws, `E` erases, `Delete` clears the page's drawings (Shift: all pages); links in the slide work (`Alt+Left` goes back from a jump); `T` starts or pauses the timer, `P` switches the presenter layout, `Esc` ends the presentation. `Ctrl+F` (or the **Find** button) finds text in the whole PDF, ignoring case and accents: the matching slides show as thumbnails with the match highlighted, grouped by section and labelled with their number and title, on your screen only (with one screen everyone sees it). Up/Down choose one, `Enter` or a double-click shows it (on the projector too; `Alt+Left` goes back), `Esc` closes. A switch in the panel (and in the presentation settings) decides whether the notes are searched too. The timer is optional: click it to set an end time of day or a duration; it flashes red when the time is up.
 
 Other presenter software works with the same PDF, too: **[pympress](https://github.com/Cimbali/pympress)** and **pdfpc** understand this wide layout (a plain PDF viewer would show the combined page on both screens).
 

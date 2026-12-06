@@ -20,3 +20,13 @@ def test_the_windows_build_bundles_pywinpty_s_helpers():
     assert {"OpenConsole.exe", "winpty-agent.exe"} <= names
     spec = SPEC.read_text(encoding="utf-8")
     assert 'collect_data_files("winpty", includes=["*.exe"])' in spec and "*WINPTY_HELPERS," in spec
+
+
+def test_the_build_bundles_latex2mathml_s_symbol_table():
+    """latex2mathml reads unimathsymbols.txt when it is imported (the transcript's maths); without it the v1.2.0
+    builds ended at start with FileNotFoundError."""
+    hooks = pytest.importorskip("PyInstaller.utils.hooks")
+    names = {Path(source).name for source, _dest in hooks.collect_data_files("latex2mathml")}
+    assert "unimathsymbols.txt" in names
+    spec = SPEC.read_text(encoding="utf-8")
+    assert 'collect_data_files("latex2mathml")' in spec and "*LATEX2MATHML_DATA," in spec

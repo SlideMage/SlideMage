@@ -1,6 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""TeX packages installed from (private) GitHub repositories and their updates.
+"""TeX packages and plugins installed from (private) GitHub repositories and their updates.
+
+Themes and citation formats use this module as it is; plugins pass their own kind and keep source.json and the
+user's update choices their own way (plugins/sources.py).
 
 Use the GitHub token updater.py keeps (Settings → General, $SLIDEMAGE_GITHUB_TOKEN wins).
 * Read /repos/{owner}/{name}/releases, never /releases/latest: GitHub can mark a broken or withdrawn release
@@ -24,8 +27,10 @@ import shutil
 import tempfile
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime, timezone
+from functools import partial
 from http.client import HTTPException
 from pathlib import Path
 
@@ -39,7 +44,7 @@ from .version import VERSION_NUMBER
 log = logging.getLogger("slidemage.theme_sources")
 
 API = "https://api.github.com"
-SOURCE_FILE = "source.json"
+SOURCE_FILE = installer.SOURCE_FILE
 REPOSITORY_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9._-]{1,100}$")
 MAX_SHA_BYTES = 4096
 TOKEN_PERMISSION = ("a fine-grained token needs the repository's owner ({owner}) as its resource owner, {repo} among "
@@ -115,6 +120,16 @@ class Offer:
             return False
 
 
+@dataclass(frozen=True)
+class Checked:
+    """An installed GitHub package, as an update check needs to know it."""
+    key: str
+    name: str
+    version: str
+    repository: str
+    skipped_version: str = ""
+
+
 def asset_pattern(kind: packages.PackageKind) -> re.Pattern:
     return re.compile(r"^(?P<key>[a-z][a-z0-9-]{1,31})-(?P<version>\d+\.\d+\.\d+)" + re.escape(kind.suffix) + "$")
 
@@ -146,8 +161,13 @@ def source_path(kind: packages.PackageKind, key: str) -> Path:
 
 def read_source(kind: packages.PackageKind, key: str) -> Source | None:
     """Where the installed package came from, or None (installed from a file, or source.json unreadable)."""
+    return load_source(source_path(kind, key))
+
+
+def load_source(path: Path) -> Source | None:
+    """The checked source.json at `path`, or None."""
     try:
-        data = json.loads(source_path(kind, key).read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"))
         known = {f.name for f in fields(Source)}
         source = Source(**{k: v for k, v in data.items() if k in known})
         parse_repository(source.repository)
@@ -157,20 +177,32 @@ def read_source(kind: packages.PackageKind, key: str) -> Source | None:
 
 
 def write_source(kind: packages.PackageKind, key: str, source: Source) -> None:
-    path = source_path(kind, key)
+    save_source(source_path(kind, key), source)
+
+
+def save_source(path: Path, source: Source) -> None:
     write_json(path, asdict(source), sort_keys=False)
+
+
+def new_source(release: ThemeRelease, version: str, auto_update: bool = False) -> Source:
+    """The source.json of `release`, installed now."""
+    return Source(release.repository, version, release.release_id, _now(), auto_update=auto_update)
 
 
 def record_check(kind: packages.PackageKind, key: str, error: str = "") -> None:
     """Note the check's time and, if it failed, why (Settings shows it). Never raises."""
-    source = read_source(kind, key)
+    record_check_at(kind, source_path(kind, key), error)
+
+
+def record_check_at(kind: packages.PackageKind, path: Path, error: str = "") -> None:
+    source = load_source(path)
     if source is None:
         return
     source.checked_at, source.check_error = _now(), error
     try:
-        write_source(kind, key, source)
+        save_source(path, source)
     except OSError:
-        _logger(kind).exception("could not write %s", source_path(kind, key))
+        _logger(kind).exception("could not write %s", path)
 
 
 def skip_version(kind: packages.PackageKind, key: str, version: str) -> None:
@@ -253,8 +285,9 @@ def _download(url: str, dest: Path, repo: str, max_bytes: int, timeout: float) -
 
 def _candidate(kind: packages.PackageKind, item: dict, repo: str, key: str | None,
                asset_re: re.Pattern | None = None) -> ThemeRelease | None:
-    """A published release carrying this kind's package (or `asset_re`) and its .sha256."""
-    if not isinstance(item, dict) or item.get("draft") or item.get("prerelease"):
+    """A published release carrying this kind's package (or `asset_re`) and its .sha256; a pre-release only for a kind
+    that takes them (PackageKind.prereleases)."""
+    if not isinstance(item, dict) or item.get("draft") or (item.get("prerelease") and not kind.prereleases):
         return None
     tag = str(item.get("tag_name") or "")
     version = tag.removeprefix("v")
@@ -338,8 +371,8 @@ def install(kind: packages.PackageKind, fetched: Fetched) -> packages.PackageMan
         manifest = packages.install_file(kind, fetched.archive, expected_sha256=fetched.sha256)
         release = fetched.release
         try:
-            write_source(kind, manifest.id, Source(release.repository, manifest.version, release.release_id, _now(),
-                                                   auto_update=bool(before and before.auto_update)))
+            write_source(kind, manifest.id,
+                         new_source(release, manifest.version, bool(before and before.auto_update)))
         except OSError as e:
             raise kind.error(f"The {kind.name} is installed, but where it came from could not be saved, so it will "
                              f"not be updated: {e}") from None
@@ -351,27 +384,34 @@ def install(kind: packages.PackageKind, fetched: Fetched) -> packages.PackageMan
 def check_updates(kind: packages.PackageKind, app_version: str = VERSION_NUMBER) -> tuple[list[Offer], dict[str, str]]:
     """Check each GitHub package for updates on a worker thread. Return checked downloads (excluding skipped
     versions) and errors per key; record each check's outcome in source.json."""
+    found = [Checked(item.key, item.manifest.name, item.manifest.version, source.repository, source.skipped_version)
+             for item, source in github_packages(kind)]
+    return check_each(kind, found, partial(record_check, kind), app_version)
+
+
+def check_each(kind: packages.PackageKind, items: list[Checked], record: Callable[[str, str], None],
+               app_version: str = VERSION_NUMBER) -> tuple[list[Offer], dict[str, str]]:
+    """check_updates() for the packages `items`; `record(key, error)` notes each check's outcome ("" = it worked)."""
     offers: list[Offer] = []
     errors: dict[str, str] = {}
-    for item, source in github_packages(kind):
-        have = item.manifest.version
+    for item in items:
         try:
-            fetched, passed = newest_eligible(kind, source.repository, key=item.key, newer_than=have,
+            fetched, passed = newest_eligible(kind, item.repository, key=item.key, newer_than=item.version,
                                               app_version=app_version)
         except SourceError as e:
             errors[item.key] = str(e)
-            record_check(kind, item.key, str(e))
+            record(item.key, str(e))
             continue
         except Exception as e:          # one package failing must not stop the others
             _logger(kind).exception("%s update check of %s failed", kind.manifest_name.removesuffix(".toml"), item.key)
             errors[item.key] = str(e)
-            record_check(kind, item.key, str(e))
+            record(item.key, str(e))
             continue
-        record_check(kind, item.key, "")
+        record(item.key, "")
         if fetched is None:
             continue
-        if source.skipped_version and source.skipped_version == fetched.release.version:
+        if item.skipped_version and item.skipped_version == fetched.release.version:
             fetched.discard()
             continue
-        offers.append(Offer(item.key, item.manifest.name, have, fetched, passed))
+        offers.append(Offer(item.key, item.name, item.version, fetched, passed))
     return offers, errors

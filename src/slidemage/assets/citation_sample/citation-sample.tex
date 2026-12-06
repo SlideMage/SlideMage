@@ -1,0 +1,44 @@
+% !TeX program = lualatex
+% The citation sample deck (docs/plans/extension-manual-slides.md, 6.2): SlideMage compiles it once per installed
+% citation format (manual_renders.py) and the format's manual slide shows its pages (\SMCitationSample). Page 1 is
+% "what you type / what you get" for the usual commands, page 2 the reference list of the same sources
+% (citation-sample.bib, invented works). SlideMage writes the two lines marked below (the format and its name);
+% nothing else changes, so a page's number says what it shows.
+\documentclass[aspectratio=169]{beamer}
+\input{SlideMage_template_slidemage}
+%FORMAT%
+\newcommand{\FooterText}{Citation format sample}
+\deckversion[instructor]
+\decklanguage[en]
+\SMUseBibliography[citation-sample.bib]
+% One row: the command as typed (left) and what it gives (right). #1 the command's name, #2 its optional argument
+% (may be empty), #3 the keys. A row is a paragraph, not a table cell, so \footcite's footnote reaches the page foot.
+\newcommand{\SMCiteRow}[3]{%
+	\par\noindent\makebox[0.42\linewidth][l]{\scriptsize\ttfamily\textbackslash #1#2\{#3\}}%
+	\csname #1\endcsname#2{#3}\par\vspace{0.15em}}
+
+\begin{document}
+
+% 1: what you type, what you get
+\begin{standardframe}{Citation format: %NAME%}
+	\footnotesize
+	\noindent\makebox[0.42\linewidth][l]{\textcolor{c_text_muted}{\footnotesize What you type}}%
+	\textcolor{c_text_muted}{\footnotesize What you get}\par\medskip
+	\SMCiteRow{cite}{}{lee2021}
+	\SMCiteRow{parencite}{}{garcia2019}
+	\SMCiteRow{textcite}{}{okafor2020}
+	\SMCiteRow{parencite}{[12--15]}{garcia2019}
+	\SMCiteRow{parencite}{}{lee2021,garcia2019}
+	\SMCiteRow{textcite}{}{schmidt2018}
+	\SMCiteRow{citeauthor}{}{lee2021}
+	\SMCiteRow{citeyear}{}{lee2021}
+	\SMCiteRow{footcite}{}{survey2023}
+\end{standardframe}
+
+% 2: the reference list
+\begin{standardframe}{References}
+	\small
+	\printbibliography[heading=none]
+\end{standardframe}
+
+\end{document}

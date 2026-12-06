@@ -22,6 +22,7 @@ language stays), and back from there: it is typeset in its own language.
 from __future__ import annotations
 
 import threading
+from functools import partial
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 import hashlib
@@ -38,6 +39,8 @@ from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal, QTimer
 from PySide6.QtGui import QColor, QImage, QKeySequence, QPainter, QPixmap, QShortcut
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
+from ... import font_fix
+from ... import preview_requests
 from ... import (deck_context, deck_editor, deck_language, languages, latex_lint, render_key, render_lookup, reveal_steps, slide_preview, slide_snapshot, slide_source,
                  slide_versioning, timing)
 from ...ai.workspace import WorkspaceContext
@@ -58,7 +61,9 @@ from ..polling import PollTimer
 from .version_bar import VersionBar
 from ..kit.widgets import Button, Chip, ElidedLabel, PopoverMenu, SplitButton, Surface, clear_layout
 from . import render_check
+from .. import font_fix_ui
 from .menus import VIEW_LABELS
+from .preview_tools import PreviewTools
 from .preview_model import (DISPLAY_BYTES, DISPLAY_ENTRIES, DISPLAY_WIDTH, PREFETCHED, PRELOAD_BYTES, PRELOAD_PAUSE,  # noqa: F401
                             PRELOAD_RETRY, STEP_CACHE, DisplayCache, PreviewModel, display_pixmap)
 from .reveal_bar import RevealBar, RowSpec
@@ -179,6 +184,8 @@ class _PageResult:
     record: dict | None = None
     pages: tuple[bytes, ...] = ()
     decoded: tuple[int, str, QImage | QPixmap | None] | None = None
+    size: tuple[float, float] | None = None      # the last page's (width, height) in PDF points, when measured
+    words: tuple | None = None                   # and its words (page_words.RawWord), when measured
 
     @property
     def key(self) -> tuple:
@@ -207,6 +214,35 @@ def _read_pages(renderer, ticket, spec, choice, cached=(), *, prefetch=False, de
     return _PageResult(ticket, spec, status, record, pages, (i, digest, image))
 
 
+@dataclass(frozen=True)
+class ShownPage:
+    """What the page on show in the preview was typeset from, for a tool that draws over it (a plugin's preview
+    tool). PreviewPane.shown_page() gives it; PreviewPane.page_shown says when it changes."""
+
+    source: Path
+    """The file the page was typeset from (the slide's file, or a frozen version's)."""
+    view: str
+    """The view it was rendered as ("instructor", ...); "" when its record does not say."""
+    language: str
+    """The language it was rendered in; "" when its record does not say."""
+    index: int
+    """Which page of that render is on show, from 0 (a reveal step)."""
+    count: int
+    """How many pages the render has."""
+    text: str | None
+    """The source text the page was rendered from ("\\n" line ends), None when the render's record does not prove
+    which text it was (an older render of the slide)."""
+    pdf: Path | None
+    """The render's PDF in the render store, None when there is none: page sizes are read from it
+    (preview_raster_client.page_sizes, on a worker). It can disappear when the store replaces or prunes the render."""
+    size: tuple[float, float] | None = None
+    """The page's (width, height) in PDF points (1/72 in), when the pane measured it: its own render of the slide,
+    made while PreviewPane.set_measure_pages(True), keeps no PDF in the store. None otherwise: read it from pdf."""
+    words: tuple | None = None
+    """The page's words as page_words.RawWord, in typesetting order, measured with size; None otherwise: read them
+    from pdf (preview_raster_client.page_words)."""
+
+
 @dataclass
 class _Job:
     """A finished render, handed from the worker thread to the GUI thread."""
@@ -231,6 +267,8 @@ class _Job:
     revision_text: Optional[str] = None
     remote: bool = False
     steps_ok: bool = True           # a whole-slide render: count its reveal steps
+    size: tuple[float, float] | None = None     # the last page's size in PDF points (set_measure_pages)
+    words: tuple | None = None                  # and its words (page_words.RawWord)
     cancel: threading.Event = field(default_factory=threading.Event, repr=False, compare=False)
 
 
@@ -309,8 +347,13 @@ class PageView(QWidget):
         self._place_button()
         self.update()
 
+    def page_rect(self) -> QRectF:
+        """Where the page lies in this widget, in its logical pixels: the slide's image fills exactly this rectangle
+        (a tool maps a point to the page with it)."""
+        return self._page_rect()
+
     def _page_rect(self) -> QRectF:
-        aspect = self.pixmap.width() / self.pixmap.height() if self.pixmap else PAGE_ASPECT
+        aspect =self.pixmap.width() / self.pixmap.height() if self.pixmap else PAGE_ASPECT
         if abs(aspect / PAGE_ASPECT - 1) < 0.01:
             aspect = PAGE_ASPECT      # a page rounded to whole pixels is still the 16:9 page: no change of size between slides
         # 8 px at the sides is room for the shadow (6 px): in a narrow Split view the width sets the page's size.
@@ -388,6 +431,7 @@ class PreviewPane(Surface):
     version_overwrite_requested = Signal(str)
     version_level_requested = Signal(str, str)   # id_slug, level
     version_new_slide_requested = Signal(str)
+    page_shown = Signal()                # shown_page() changed: another page, render, step, or none
     _finished = Signal(object)    # a _Job, from the worker thread
     _batch_progressed = Signal(object)
     _batch_finished = Signal(object, str)
@@ -439,6 +483,8 @@ class PreviewPane(Surface):
         self._debounce.timeout.connect(self._launch_pending)
         # What the page on show was rendered from: ((target key, view, language), content hash of its text).
         self._shown_page: tuple | None = None
+        self._shown: ShownPage | None = None     # the same for tools over the page (shown_page())
+        self._measure_pages = False              # renders measure their last page (set_measure_pages)
         self._buffer_notice = QTimer(self)
         self._buffer_notice.setSingleShot(True)
         self._buffer_notice.setInterval(150)
@@ -511,6 +557,8 @@ class PreviewPane(Surface):
         self._page.render_button.clicked.connect(self.render_now)
         self._page.wheeled.connect(self._on_wheel)
         layout.addWidget(self._page, 1)
+        self.tools = PreviewTools(self)     # the plugins' preview tools (Host.add_preview_tool)
+        top.insertWidget(1, self.tools)
         self._reveal = RevealBar(lambda: self.app.theme.tokens)
         self._reveal.step_selected.connect(self._on_step_selected)
         self._reveal.view_requested.connect(self.state.set_view)
@@ -535,6 +583,12 @@ class PreviewPane(Surface):
         self._status_button.clicked.connect(self._status_clicked)
         self._status_draft = False   # the button renders the unsaved buffer, not the saved file
         status.addWidget(self._status_button)
+        # A render that stopped because a font is not found: refresh LuaLaTeX's font list, install the font's TeX
+        # package (font_fix_ui.py).
+        self._fix_fonts = Button("Fix fonts…", "primary", compact=True)
+        self._fix_fonts.clicked.connect(self.fix_fonts)
+        self._fix_fonts.hide()
+        status.addWidget(self._fix_fonts)
         self._stop_batch = Button("Stop", "secondary", compact=True)
         self._stop_batch.clicked.connect(self.cancel_batch)
         self._stop_batch.hide()
@@ -706,8 +760,10 @@ class PreviewPane(Surface):
             choice = self.model.steps.choice.get(target.source_path)
             hints = self._decode_hints(spec)
             missing = _PageResult(ticket, spec, 'missing')
+            # fresh: a lookup of the same revision may be out from before a render was stored; its answer would be
+            # the old state, and with `asked` set nothing would ask again (2026-11-30, CI). The new one replaces it.
             self._look_up('page', ident, lambda: _read_pages(renderer, ticket, spec, choice, hints),
-                          lambda result: self._page_found(result if result is not None else missing))
+                          lambda result: self._page_found(result if result is not None else missing), fresh=True)
         result = self.model.lookups.stored
         return result if result is not None and self._matches(result, revision) else None
 
@@ -738,11 +794,12 @@ class PreviewPane(Surface):
         deck = self.state.deck
         return deck.name if deck is not None else ""
 
-    def _look_up(self, slot, identity: tuple, work: Callable, arrive: Callable) -> None:
+    def _look_up(self, slot, identity: tuple, work: Callable, arrive: Callable, *, fresh: bool = False) -> None:
         """Run `work()` (a store lookup with its reads and decodes) on the display worker; `arrive(its result)` runs
-        on the GUI thread, if the selection is still the one asked for (the generation is part of the identity)."""
+        on the GUI thread, if the selection is still the one asked for (the generation is part of the identity).
+        `fresh`: start it even when a lookup of the same identity is out; that one's answer is then dropped."""
         identity = (self._generation, identity)
-        if self._closed or not self.model.lookups.begin(slot, identity):
+        if self._closed or not self.model.lookups.begin(slot, identity, fresh=fresh):
             return
         future = self._display_executor.submit(work)
         self.model.lookups.add(slot, identity, future)
@@ -923,7 +980,8 @@ class PreviewPane(Surface):
             status = f"{status} · {progress}" if self._page.pixmap is not None else progress
             tone, can_render = "info", False
         elif self._error:
-            status = f"{status} · Render failed" if self._page.pixmap is not None else "Render failed"
+            failed = "Font missing" if font_fix.missing_fonts(self._error) else "Render failed"
+            status = f"{status} · {failed}" if self._page.pixmap is not None else failed
             tone, can_render = "error", target is not None
         self._status_draft = bool(revision is not None and saved is not None and not busy_here
                                   and revision.text != saved.text and local is None)
@@ -950,6 +1008,7 @@ class PreviewPane(Surface):
         self._status_button.setVisible(can_render)
         self._error_label.setText(self._error)
         self._error_label.setVisible(bool(self._error))
+        self._fix_fonts.setVisible(bool(self._error and not busy_here and font_fix.missing_fonts(self._error)))
         self._rebuild_menu()
 
     def _page_pixmap(self, result: _PageResult, index: int) -> QPixmap | None:
@@ -982,20 +1041,76 @@ class PreviewPane(Surface):
         self.model.steps.pixmap = (digest, pixmap)
         return pixmap
 
+    def preview_target(self) -> Optional[PreviewTarget]:
+        """The slide on show (None: a message)."""
+        return self._target
+
+    def shows_partner(self) -> bool:
+        """The page is the translation partner the language chip showed, not the slide in the language being edited."""
+        return self._language is not None and self._language != self.state.language
+
+    def set_measure_pages(self, on: bool) -> None:
+        """While on, the pane's renders measure the size of the page they show (ShownPage.size): a tool drawing over
+        the page turns it on for as long as it is active. Measuring reads the PDF once more, in the raster child."""
+        self._measure_pages = bool(on)
+        self._renders.measure_pages = bool(on)
+
+    def shown_page(self) -> ShownPage | None:
+        """What the page on show was typeset from; None while no rendered page is on show (a message, Loading, an
+        older render whose source is not known)."""
+        return self._shown
+
+    @property
+    def page_view(self) -> PageView:
+        """The widget the page is drawn in (PageView.page_rect() says where)."""
+        return self._page
+
+    def _set_shown(self, shown: ShownPage | None) -> None:
+        if shown != self._shown:
+            self._shown = shown
+            self.page_shown.emit()
+
+    def _shown_of(self, target: PreviewTarget, result: _PageResult, index: int,
+                  whole: _PageResult | None = None) -> ShownPage:
+        view, language, known = self._origin(result)
+        record, count = result.record, result.count
+        if (record is None and whole is not None and whole.status == 'current' and whole.record is not None
+                and whole.request.revision == result.request.revision and result.count == 1
+                and (result.decoded is None or result.decoded[0] == 0)):
+            # The pane's own render shows only its last page and keeps no record; the store's record of the same
+            # revision holds that render's PDF, whose last page this is.
+            record, count = whole.record, max(whole.count, int(whole.record.get('pages') or 0), 1)
+            index = count - 1
+        pdf = (Path(record['dir']) / 'slide.pdf' if record is not None and 'dir' in record
+               and 'slide.pdf' in record.get('files', ()) else None)
+        text = result.request.revision.text.replace("\r\n", "\n") if known else None
+        last = index == count - 1
+        size = result.size if result.size is not None and last else None
+        words = result.words if result.words is not None and last else None
+        return ShownPage(target.source_path, view, language, index, count, text, pdf, size, words)
+
     @staticmethod
-    def _page_label(result: _PageResult, index: int) -> str:
+    def _origin(result: _PageResult) -> tuple[str, str, bool]:
+        """(view, language, known revision) of the pixels of `result`: what its store record says it was rendered
+        as ("", "" when it does not say), and whether the record proves that the requested revision's text is the
+        one rendered. A result without a record is a render of exactly the requested text."""
         spec, record = result.request, result.record
-        view, language = spec.view, spec.language
-        known_revision = record is None
-        if record is not None:
-            unit = record.get('unit', '').rsplit(':', 3)
-            view, language = unit[-2:] if len(unit) == 4 else ("", "")
-            root = spec.target.context.root.absolute()
-            source = spec.revision.path
-            known_revision = (len(unit) == 4 and unit[1] == spec.target.id_slug and source.is_relative_to(root)
-                              and [render_key.KIND_PROJECT, source.relative_to(root).as_posix(),
-                                   spec.revision.content_hash] in record.get('manifest', ()))
-        version = (slide_versioning.version_text(spec.revision.text) or spec.target.version) if known_revision else None
+        if record is None:
+            return spec.view, spec.language, True
+        unit = record.get('unit', '').rsplit(':', 3)
+        view, language = unit[-2:] if len(unit) == 4 else ("", "")
+        root = spec.target.context.root.absolute()
+        source = spec.revision.path
+        known_revision = (len(unit) == 4 and unit[1] == spec.target.id_slug and source.is_relative_to(root)
+                          and [render_key.KIND_PROJECT, source.relative_to(root).as_posix(),
+                               spec.revision.content_hash] in record.get('manifest', ()))
+        return view, language, known_revision
+
+    @classmethod
+    def _page_label(cls, result: _PageResult, index: int) -> str:
+        spec = result.request
+        view, language, known_revision = cls._origin(result)
+        version =(slide_versioning.version_text(spec.revision.text) or spec.target.version) if known_revision else None
         origin = f"{short_view(view)} · {language}" if view in VIEW_LABELS and language else "Unknown origin"
         revision = (slide_versioning.version_label(version) if version else "Unversioned") if known_revision else "Unknown revision"
         label = f"{origin} · {revision}"
@@ -1010,15 +1125,20 @@ class PreviewPane(Surface):
         self._record = None
         empty = "", "muted", False
         if target is None:
+            self._set_shown(None)
             self._page.show_message(self._message or "Select a slide in the list.", False)
             return empty
         if hidden:
+            self._set_shown(None)
             self._page.show_message(f"This slide is not typeset in the {VIEW_LABELS[self.state.view]} view.", False)
             return empty
         choice = self.model.steps.choice.get(target.source_path)
         result = whole if whole is not None and whole.count else None
-        if local is not None and (result is None or (local.request.target.needs_context and result.status != 'current')
-                                  or not local.request.complete):
+        # The render the user just made (local: of exactly this text, in this pane's generation) beats any store
+        # answer that is not current. A render the store refused to keep (an input changed while it ran) left the
+        # store's older record as its answer, which replaced the new picture with "Previous render · Unknown
+        # revision" until a second click found the result in the cache (2026-12-03).
+        if local is not None and (result is None or result.status != 'current' or not local.request.complete):
             result = local
         if step_state is not None:
             key, step_revision, _draft, scan = step_state
@@ -1033,6 +1153,7 @@ class PreviewPane(Surface):
                 result = steps
             elif (same_source and not matching_steps and choice is not None and needs_steps and scan.may_reveal
                   and key not in self.model.steps.failed):
+                self._set_shown(None)
                 self._page.show_message(LOADING, False)
                 return LOADING, "info", False
         if result is not None:
@@ -1042,6 +1163,7 @@ class PreviewPane(Surface):
                 self._record = result.record
                 self._page.show_image(pixmap)
                 self._shown_page = ((target.key, self.state.view, self.language), result.request.revision.content_hash)
+                self._set_shown(self._shown_of(target, result, index, whole))
                 label = self._page_label(result, index)
                 if result is local and self.model.adhoc.note:
                     label = f"{label} · {self.model.adhoc.note}"
@@ -1055,7 +1177,8 @@ class PreviewPane(Surface):
                     and shown[0] == (target.key, self.state.view, self.language)
                     and shown[1] != revision.content_hash):
                 self._page.show_image(self._page.pixmap, SOURCE_CHANGED)
-                return SOURCE_CHANGED, "warning", True
+                return SOURCE_CHANGED, "warning", True     # the page on show stays, and so does what it shows
+            self._set_shown(None)
             self._page.show_message(LOADING, False)
             return LOADING, "info", False
         if whole is not None:
@@ -1069,9 +1192,11 @@ class PreviewPane(Surface):
             else:
                 held = self.model.pixmaps.get(whole.key)
                 older = held.pixmap if held is not None and held.content_hash != revision.content_hash else None
+            self._set_shown(None)       # an older render: what it was typeset from is not known here
             if older is not None:
                 self._page.show_image(older, SOURCE_CHANGED)
                 return f"{SOURCE_CHANGED} · {label}", "warning", True
+        self._set_shown(None)
         self._page.show_message("Rendering…" if busy else f"No preview for the {VIEW_LABELS[self.state.view]} view yet.",
                                 not busy)
         if not busy:
@@ -1629,6 +1754,10 @@ class PreviewPane(Surface):
                 if job.request is None and not job.external and not self._closed and job.generation == self._generation:
                     displays, _ = slide_snapshot.prepare_preview_images(job.pdf, False, (slide_snapshot.FULL_SIZE[0],))
                     job.png = displays[0]
+                if job.request is not None:
+                    job.size, job.words = job.request.page_size, job.request.page_words
+                elif self._measure_pages and job.pdf is not None and not job.external:
+                    job.size, job.words = preview_requests._last_page_layout(job.pdf)
             except Exception as exc:  # noqa: BLE001 -- shown as the error; the render must always end
                 job.error = str(exc) or type(exc).__name__
         job.metrics = dict(job.request.metrics or {}) if job.request is not None else metrics.to_dict()
@@ -1704,7 +1833,8 @@ class PreviewPane(Surface):
                 shutil.copyfile(job.pdf, pdf)
                 slide_preview.open_pdf(pdf)
             elif job.spec is not None:
-                result = self._rendered_page(job.spec, job.generation, job.png, job.record, job.image)
+                result = self._rendered_page(job.spec, job.generation, job.png, job.record, job.image, job.size,
+                                             job.words)
                 if result is not None:
                     full = job.steps_ok and (job.note or job.spec.target.needs_context or not job.spec.complete)
                     text = job.spec.revision.text if job.revision_text is None else job.revision_text
@@ -1735,6 +1865,12 @@ class PreviewPane(Surface):
     def render_now(self) -> None:
         """Compile the saved slide in the view and language being edited."""
         self._render_saved(precheck=True)
+
+    def fix_fonts(self) -> None:
+        """Fix fonts…: the fonts the last render did not find (font_fix_ui.fix), then render again."""
+        from .maintenance import say_to_window
+        font_fix_ui.fix(self, font_fix.missing_fonts(self._error or ''), partial(say_to_window, self.app),
+                        then=self.render_now)
 
     def _status_clicked(self) -> None:
         if self._status_draft:
@@ -1916,6 +2052,8 @@ class PreviewPane(Surface):
         for result in results:
             if result.status in ('hidden', 'failed', 'cancelled'):
                 details.append(f"{VIEW_LABELS[result.request.view]}: {result.status}")
+            elif result.publication_status == 'failed':
+                details.append(f"{VIEW_LABELS[result.request.view]}: rendered, not shown")
         self._batch_status = error or ('; '.join(details) if details else 'All views ready')
         for result in results:
             if result.error:
@@ -1950,6 +2088,8 @@ class PreviewPane(Surface):
     def finish_render(self, request: RenderRequest) -> None:
         """Publish a tool's settled request on the GUI thread before returning its image."""
         job = self._remote.pop(request, None)
+        if not request.done.is_set() or request.cancelled():
+            return      # the tool gave up: a job of the pane that shares the request stays queued and renders it again
         if self._active is not None and self._active.request is request and self._active.generation == self._generation:
             job = self._active
         elif (self._pending is not None and self._pending[1].request is request
@@ -1958,7 +2098,7 @@ class PreviewPane(Surface):
             self._pending = None
             self._debounce.stop()
             job.remote = True
-        if job is None or not request.done.is_set():
+        if job is None:
             return
         if request.error is not None:
             job.error = str(request.error)
@@ -1970,7 +2110,7 @@ class PreviewPane(Surface):
         job.remote = False
 
     @staticmethod
-    def _rendered_page(spec, ticket, png, record=None, image=None) -> _PageResult | None:
+    def _rendered_page(spec, ticket, png, record=None, image=None, size=None, words=None) -> _PageResult | None:
         if isinstance(png, Path):
             png = png.read_bytes()
         pixmap = QPixmap.fromImage(image) if image is not None else QPixmap()
@@ -1978,7 +2118,7 @@ class PreviewPane(Surface):
             return None
         digest = hashlib.sha256(png).hexdigest() if png is not None else str(pixmap.cacheKey())
         return _PageResult(ticket, spec, 'current' if record is not None else 'rendered', record,
-                           decoded=(0, digest, pixmap))
+                           decoded=(0, digest, pixmap), size=size, words=words)
 
     def publish_batch_result(self, result, generation) -> str:
         """Publish a batch result with its captured pane ticket."""

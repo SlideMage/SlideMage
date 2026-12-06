@@ -156,22 +156,48 @@ def test_framework_adoption_and_git_checkouts(tmp_path, bundle, monkeypatch):
     assert FRAMEWORK not in plan(root, bundle)
 
 
-def test_manual_dialog_adds_the_manual_without_overwriting_project_files(tmp_path, bundle, monkeypatch, qapp):
+def test_adding_the_manual_never_overwrites_project_files(tmp_path, bundle, monkeypatch, qapp):
     root = tmp_path / "mine" / "project"
     write(root / "slide_ids.csv", '"id"\r\n"abc"\r\n')
     write(root / "media" / "shot.png", "my own png")            # same name, own content
     manual = plan(root, bundle)[MANUAL]
     assert manual.new_install and manual.adopted
     assert "media/shot.png" in manual.kept and "media/shot.png" not in manual.add
-    window = _run_dialog(monkeypatch, root, bundle, "Add the manual")
-    wait_until(lambda: window.reloaded)
-    assert window.reloaded == 1
+    # The start-up check no longer offers the manual (Help -> Add the SlideMage manual does): no dialog, nothing added.
+    window = _run_check(monkeypatch, root, bundle)
+    assert window.asked == [] and not (root / "decks" / "slidemage-manual.tex").exists()
+    bundled_copies.apply_update(ProjectContext.at(root), manual, "v5.20.0", now=NOW)
     assert (root / "decks" / "slidemage-manual.tex").is_file()
     assert (root / "media" / "shot.png").read_text() == "my own png"   # never overwritten
     ids = (root / "slide_ids.csv").read_text().split()
     assert ids == ['"id"', '"abc"', '"1aa"', '"1bb"']
     store = json.loads((root / "media" / "alt-text.json").read_text(encoding="utf-8"))
     assert store["images"]["media/shot.png"]["text"]["en"]["short"] == "shot v1"
+
+
+def test_manual_updates_apply_without_asking_and_rescue_changed_slides(tmp_path, bundle, monkeypatch, qapp):
+    from slidemage import version
+
+    monkeypatch.setattr(version, "VERSION_NUMBER", "v5.20.0")
+    root = make_project(tmp_path, bundle)
+    write(root / "decks" / "mine.tex", "\\documentclass{beamer}\n\\begin{document}\n\t\\slide{1bb-EN-Two}\n"
+          "\\end{document}\n")
+    write(bundle[1] / "slides" / "1aa-EN-One-current.tex", "slide one v2\n")
+    write(root / "slides" / "1bb-EN-Two-current.tex", "slide two, my words\n")       # changed outside SlideMage
+    write(bundle[0] / "SlideMage_base.tex", "base v2\n")
+    window = _run_check(monkeypatch, root, bundle)
+    wait_until(lambda: window.reloaded)
+    assert window.asked == ["Your changes to manual slides"]          # the only box: what became of the edit
+    assert (root / "slides" / "1aa-EN-One-current.tex").read_text() == "slide one v2\n"
+    assert (root / "slides" / "1bb-EN-Two-current.tex").read_text() == "slide two v1\n"   # the manual's again
+    assert (root.parent / "latex" / "SlideMage_base.tex").read_text() == "base v2\n"
+    copy, = [p for p in (root / "slides").glob("*-EN-Two-current.tex") if not p.name.startswith("1bb")]
+    assert "slide two, my words" in copy.read_text(encoding="utf-8")
+    new_id_slug = copy.name.removesuffix("-current.tex")
+    assert f"\\slide{{{new_id_slug}}}" in (root / "decks" / "mine.tex").read_text()
+    backups = list((root / ".slidemage" / "backups").glob("*/manual/slides/1bb-EN-Two-current.tex"))
+    assert backups and backups[0].read_text() == "slide two, my words\n"
+    assert plan(root, bundle) == {}
 
 
 def test_image_descriptions_follow_unless_reviewed(tmp_path, bundle):
@@ -225,14 +251,16 @@ def test_init_project_seeds_example_and_records_baseline(tmp_path, existing_late
         example_source=project.template_dir("example")) == []
 
 
-def _run_dialog(monkeypatch, root, bundle, choose: str):
+def _run_check(monkeypatch, root, bundle, choose: str | None = None):
+    """Run the start-up check of `root` against `bundle`; every box is recorded in window.asked (its title) and, when
+    it has a button `choose`, answered with it."""
     from PySide6.QtWidgets import QMessageBox, QWidget
 
     from slidemage.ui.workspace import maintenance
 
     latex, example = bundle
     monkeypatch.setattr(project, "template_dir", lambda name: {"latex": latex, "example": example}[name])
-    seen, threads = [], []
+    threads, clicked, finished = [], [], []
     compare = maintenance.bundled_parts
 
     def compare_on_worker(window):
@@ -242,37 +270,46 @@ def _run_dialog(monkeypatch, root, bundle, choose: str):
     monkeypatch.setattr(maintenance, "bundled_parts", compare_on_worker)
 
     def fake_exec(box):
-        seen.append(next(b for b in box.buttons() if b.text() == choose))
+        window.asked.append(box.windowTitle())
+        clicked[:] = [next((b for b in box.buttons() if b.text() == choose), None)]
         return 0
     monkeypatch.setattr(QMessageBox, "exec", fake_exec)
-    monkeypatch.setattr(QMessageBox, "clickedButton", lambda box: seen[0])
+    monkeypatch.setattr(QMessageBox, "information", lambda parent, title, text, *a: window.asked.append(title))
+    monkeypatch.setattr(QMessageBox, "clickedButton", lambda box: clicked[0] if clicked else None)
 
     class Window(QWidget):
         project = ProjectContext.at(root)
         reloaded = 0
 
         def log(self, line):
-            pass
+            if "compare" in line or "failed" in line:
+                finished.append(line)
 
         def reload_decks(self):
             self.reloaded += 1
 
     window = Window()
+    window.asked = []
     maintenance.check_bundled_copies(window)
-    wait_until(lambda: seen)
-    assert len(threads) == 1 and threads[0] is not threading.main_thread()
+    wait_until(lambda: threads)
+    if choose is not None:
+        wait_until(lambda: window.asked)
+    assert threads[0] is not threading.main_thread() and not finished
     return window
 
 
 def test_dialog_dont_ask_again(tmp_path, bundle, monkeypatch, qapp):
+    """A framework without a baseline (an old project) would have every differing file replaced: still asked."""
     from slidemage import version
 
     monkeypatch.setattr(version, "VERSION_NUMBER", "v0.5.20.0")
-    root = make_project(tmp_path, bundle)
-    write(bundle[1] / "slides" / "1aa-EN-One-current.tex", "slide one v2\n")
-    window = _run_dialog(monkeypatch, root, bundle, "Don't ask again for this version")
-    assert window.reloaded == 0
-    assert (root / "slides" / "1aa-EN-One-current.tex").read_text() == "slide one v1\n"
+    monkeypatch.setattr(bundled_copies, "_in_git_checkout", lambda folder: False)
+    root = tmp_path / "old" / "project"
+    write(root / "slide_ids.csv", '"id"\r\n')
+    write(root.parent / "latex" / "SlideMage_base.tex", "base v0\n")
+    window = _run_check(monkeypatch, root, bundle, "Don't ask again for this version")
+    assert window.asked == ["Newer framework / manual"] and window.reloaded == 0
+    assert (root.parent / "latex" / "SlideMage_base.tex").read_text() == "base v0\n"
     assert bundled_copies.is_dismissed(root, "v0.5.20.0")
     assert not bundled_copies.is_dismissed(root, "v0.5.21.0")
 

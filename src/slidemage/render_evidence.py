@@ -29,8 +29,11 @@ _SKIP_DIRS = {'.git', '.build', '.previews', '.backups', '.slidemage', '.pytest_
 # the failure records (preview_build). tests/test_framework_probes.py audits this list.
 # fonts/fira/*: the framework's copy of Fira, which SlideMage_layout_fira.tex looks for (kpse.find_file) only when the
 # TeX distribution has no Fira, so the recorder may never see it.
+# media/extensions/*: the manual's showcase macros (\SMThemeFrames, \SMThemeColors, \SMCitationSample) look for the
+# rendered samples there (manual_renders.py); a slide must render again when one lands.
 PROBES = ('SlideMage_project_macros.tex', '*.bib',
-          '.latexmkrc', 'latexmkrc', 'hyphenation/hyph-*', 'hyph-*', 'media/alt-text.*', 'fonts/fira/*')
+          '.latexmkrc', 'latexmkrc', 'hyphenation/hyph-*', 'hyph-*', 'media/alt-text.*', 'fonts/fira/*',
+          'media/extensions/*')
 
 
 def digest(value) -> str:

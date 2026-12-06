@@ -401,6 +401,12 @@ class HookContext(Protocol):
         """Classify a slide path as current or frozen, or return None for other files."""
         ...
 
+    def read_only_reason(self, path: Path) -> str | None:
+        """Why `path` must not be changed at all, ready to show (a slide or the deck of the SlideMage manual, which
+        SlideMage keeps up to date), or None. Refuse every write to such a file.
+        Since SlideMage 1.3."""
+        ...
+
     def read_text(self, path: Path) -> str:
         """Read UTF-8 text preserving line endings; raises on unreadable files."""
         ...
@@ -618,6 +624,88 @@ class RouteTaskLease(Protocol):
     def __exit__(self, exc_type: Any, exc: Any, traceback: Any) -> None: ...
 
 
+@dataclass(frozen=True)
+class PageWord:
+    """A word on the page on show (PreviewPage.words), for a tool that pins things to words. Since SlideMage 1.2.2."""
+
+    text: str
+    """The word as the PDF has it, punctuation included ("flat.")."""
+    box: tuple[float, float, float, float]
+    """(x0, y0, x1, y1): the word's box in PDF points from the page's top-left corner, as PreviewPage.size_pt."""
+    source: tuple[int, int] | None
+    """[start, end): the word in PreviewPage.rendered_text, without the punctuation around it; None when it could not
+    be found there for certain (a word from the footer or a macro, a word hyphenated over two lines, a word typeset
+    differently from how it is written)."""
+
+
+@dataclass(frozen=True)
+class PreviewPage:
+    """The page the Preview shows, as a preview tool sees it (PreviewToolContext.page). Since SlideMage 1.2."""
+
+    slide: Path
+    """The slide file the page was typeset from (a live slide, or a frozen version's file)."""
+    editable: bool
+    """Whether a tool may change that file: a live slide in the language being edited. False for a pinned (frozen)
+    version, the translation partner the language chip shows, and a slide typeset from the deck's contents."""
+    reason: str
+    """Why the page is not editable, ready to show ("" when it is)."""
+    size_pt: tuple[float, float]
+    """The page's (width, height) in PDF points (1/72 in, TeX's bp). Until the render on show was measured it is
+    SlideMage's page size, 160 x 90 mm (453.54 x 255.12)."""
+    rendered_text: str | None
+    """The source text the page on show was rendered from ("\\n" line ends); None when that is not known (a render
+    from the store whose record does not prove it)."""
+    step: int | None
+    """The reveal step on show, from 1; None when the render has one page."""
+    colors: dict[str, str] = _field(default_factory=dict, hash=False)
+    """The LaTeX colors the page is typeset with, {name: "#rrggbb"} in the order of the Source view's Color menu: the
+    role colors (c_text, c_canvas, ...) first, then the palette (c_primary_highlight, c_secondary_blue, ...), as the
+    deck's theme and color mode in the view on show give them (no deck: the project's template). Since SlideMage
+    1.2.2."""
+    steps: int | None = None
+    """How many reveal steps the render on show has (its pages); None when that is not known. Since SlideMage 1.2.2."""
+    words: tuple[PageWord, ...] | None = None
+    """The words on the page in the order they were typeset, each with its box and, where it is certain, its place in
+    rendered_text; None until they were read (a moment after the page is shown, on a worker; on_page_changed calls
+    again then). Read only while a preview tool is on. Since SlideMage 1.2.2."""
+
+
+class PreviewToolContext(Protocol):
+    """What the widget of a preview tool gets (Host.add_preview_tool). UI thread only. Since SlideMage 1.2."""
+
+    def page(self) -> PreviewPage | None:
+        """The page on show; None while there is none (a message, Loading, an older render of another text)."""
+        ...
+
+    def page_rect(self) -> tuple[float, float, float, float]:
+        """(x, y, width, height) of the page in the tool widget's pixels. A point maps to the page as
+        x_pt = (px - x) / width * size_pt[0], y_pt = (py - y) / height * size_pt[1] (from the top)."""
+        ...
+
+    def on_page_changed(self, callback: Callable[[PreviewPage | None], None]) -> Callable[[], None]:
+        """Call callback(page()) when the page on show, its size or where it lies changes (another slide, a render
+        arrived, a reveal step, view or language, the pane resized). Returns a function that stops it. Callbacks
+        end when the tool closes."""
+        ...
+
+    def close(self) -> None:
+        """Leave the tool: its widget is destroyed, as when the user turns the button off or presses Esc."""
+        ...
+
+    def render(self) -> None:
+        """Render the slide on show again from the Source view's text, as a pause in typing does, also when the user
+        has turned rendering after each save off: for a tool that has just changed the slide (Host.edit_slide_text)
+        and wants the page to show it. A text with syntax errors is not rendered; renders asked for in quick
+        succession run once. Nothing happens while the slide is hidden or a batch render runs. Since SlideMage
+        1.2.2."""
+        ...
+
+    def word_at(self, x_pt: float, y_pt: float) -> PageWord | None:
+        """The word of page().words whose box holds the point (PDF points from the page's top-left; the nearest box
+        centre where boxes overlap); None when there is none, or the words are not read yet. Since SlideMage 1.2.2."""
+        ...
+
+
 class Host(Protocol):
     """The calls SlideMage offers a plugin. activate(host) gets one object of this type."""
 
@@ -697,6 +785,16 @@ class Host(Protocol):
         """Say that the box key of this plugin shows data that has changed (a cache it reads was filled, say). The
         box is built again at once if it is shown, and otherwise the next time it is shown. Call it from the UI
         thread only: from done of run_in_background, or from a timer. An unknown key raises ValueError."""
+        ...
+
+    def add_preview_tool(self, key: str, title: str, icon: str,
+                         build: Callable[[PreviewToolContext], Widget]) -> None:
+        """Add a toggle button above the Preview's page (icon: a Material Icons ligature, title: its tooltip). While
+        it is on, build(context)'s widget lies over the whole page area, on top of the slide, and gets mouse and
+        keyboard input (a wheel event it ignores still steps through the reveals); Esc, the button or
+        context.close() turn it off and destroy the widget. One tool is on at a time. While a tool is on, the
+        Preview's renders measure their page (PreviewPage.size_pt). key is unique within the plugin; a duplicate
+        raises ValueError. A build that raises is logged and the tool stays off. Since SlideMage 1.2."""
         ...
 
     def add_render_priority(self, soon: Callable[[Deck], bool]) -> None:
@@ -869,6 +967,29 @@ class Host(Protocol):
         """Show the file `ref` names in SlideMage's editor (the Source view), as it is: a pinned version too.
         Raises RuntimeError("no window") when there is no window, and ValueError when ref.path is not a slide file
         of this project."""
+        ...
+
+    def slide_text(self, path: Path) -> str:
+        """The text of the slide file at `path` as the user sees it now: the Source view's buffer, unsaved edits
+        included, when the file is open there, else the file on disk. Line endings are always "\\n". A frozen
+        version can be read too. Raises ValueError when path is not a slide file of this project and OSError when
+        it cannot be read. UI thread. Since SlideMage 1.2."""
+        ...
+
+    def edit_slide_text(self, path: Path, change: Callable[[str], str]) -> str:
+        """Replace the text of the slide file at `path` by change(text) as one edit, and return the text after it
+        (as slide_text reads it). change gets and returns text with "\\n" line endings; it must be pure (no I/O),
+        and what it raises passes through with nothing written. The edit counts as the user's own, like typing
+        (for an edit the user asked for in the plugin's UI): it is not marked as an AI change for review. When the
+        file is open in the Source view the change goes into its buffer as one undo step (Ctrl+Z there takes it
+        back) and is saved as typing is; otherwise the file is saved at once as the Source view saves it: its own
+        line endings, a backup in slides/.backups/, the "+" on its version line. A change that leaves the text as
+        it was writes nothing.
+
+        Only a slide's current file (slides/*-current.tex) can be edited. Raises ValueError when path is not a slide
+        file of this project; EditRefusedError for a frozen version and for a change to the slide's protected parts
+        (its header comment's %% lines, the \\setSlideVersion line); StaleFileError when the file changed on disk
+        while it was written; OSError when it cannot be read or written. UI thread. Since SlideMage 1.2."""
         ...
 
     def open_url(self, url: str) -> None:

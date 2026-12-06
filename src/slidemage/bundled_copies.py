@@ -104,8 +104,17 @@ def _hash_with_header_of(path: Path, source: Path) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _file_hash(path: Path, rel: str) -> str:
+    """The file's SHA-256; for the manual deck without what SlideMage writes between its extension markers
+    (extension_sync.py), which differs from computer to computer and is not the user's edit."""
+    if rel != MANUAL_DECK.as_posix():
+        return sha256_file(path)
+    from .extension_sync import normalised_deck
+    return hashlib.sha256(normalised_deck(path.read_bytes())).hexdigest()
+
+
 def _hashes(root: Path, relpaths: list[str]) -> dict[str, str]:
-    return {rel: sha256_file(root / rel) for rel in relpaths}
+    return {rel: _file_hash(root / rel, rel) for rel in relpaths}
 
 
 def framework_files(latex_dir: Path) -> list[str]:
@@ -183,14 +192,26 @@ class Part:
     remove: list[str] = field(default_factory=list)
     kept: list[str] = field(default_factory=list)
     bundle_hashes: dict[str, str] = field(default_factory=dict)
+    # An extension's manual slides (extension_sync.py): where each project file comes from (its media lie elsewhere
+    # in the package than in the project), the label, what the manifest entry records besides the files, whether
+    # that differs from the entry (a new version with the same files), and whether the extension is gone.
+    sources: Optional[dict[str, Path]] = None
+    title: str = ""
+    info: dict = field(default_factory=dict)
+    info_changed: bool = False
+    gone: bool = False
+    notes: list[str] = field(default_factory=list)
 
     @property
     def label(self) -> str:
-        return PART_LABELS[self.name]
+        return self.title or PART_LABELS[self.name]
+
+    def source_of(self, rel: str) -> Path:
+        return self.sources[rel] if self.sources is not None else self.source / rel
 
     @property
     def pending(self) -> bool:
-        return bool(self.add or self.update or self.remove)
+        return bool(self.add or self.update or self.remove or self.info_changed or self.gone)
 
     @property
     def new_install(self) -> bool:
@@ -211,9 +232,14 @@ def _same_folder(a: Path, b: Path) -> bool:
 
 
 def _plan_part(name: str, source: Path, target: Path, files: list[str],
-               baseline: Optional[dict[str, str]]) -> Part:
+               baseline: Optional[dict[str, str]], sources: Optional[dict[str, Path]] = None) -> Part:
+    """`sources` (project path -> file) in place of `files` when the bundle's layout differs from the project's."""
     adopted = baseline is None
-    part = Part(name, source, target, adopted, bundle_hashes=_hashes(source, files))
+    if sources is not None:
+        hashes = {rel: _file_hash(path, rel) for rel, path in sources.items()}
+    else:
+        hashes = _hashes(source, files)
+    part = Part(name, source, target, adopted, bundle_hashes=hashes, sources=sources)
     if adopted and name == FRAMEWORK:
         # the files as they are count as the baseline: whatever differs is replaced
         baseline = {rel: sha256_file(target / rel) for rel in files if (target / rel).is_file()}
@@ -224,10 +250,10 @@ def _plan_part(name: str, source: Path, target: Path, files: list[str],
             if known is None:
                 part.add.append(rel)            # new upstream (or a new install)
             continue                            # else deleted by the user: stays deleted
-        current = sha256_file(on_disk)
+        current = _file_hash(on_disk, rel)
         if current == bundled:
             continue
-        as_bundled = _hash_with_header_of(on_disk, source / rel) if _is_slide_file(rel) else None
+        as_bundled = _hash_with_header_of(on_disk, part.source_of(rel)) if _is_slide_file(rel) else None
         if as_bundled == bundled:
             continue                            # only SlideMage's own header line differs
         if known is not None and (current == known or as_bundled == known):
@@ -237,7 +263,7 @@ def _plan_part(name: str, source: Path, target: Path, files: list[str],
     if baseline:
         for rel, known in baseline.items():
             if rel not in part.bundle_hashes and (target / rel).is_file():
-                if sha256_file(target / rel) == known:
+                if _file_hash(target / rel, rel) == known:
                     part.remove.append(rel)     # dropped upstream, unchanged here
                 else:
                     part.kept.append(rel)       # dropped upstream, changed here: left in place (v10.1.0)
@@ -299,11 +325,13 @@ def apply_update(ctx: ProjectContext, part: Part, app_version: str,
     """Carry out `part`; returns the backup folder (created only if anything
     was replaced or removed). `on_progress` gets one step per file backed up, copied and removed. Raises alt_images.NewerStoreError, before anything is changed, if the manual's
     image descriptions cannot be merged into the project's store."""
-    if part.name == MANUAL:
+    from . import extension_sync
+    is_extension = extension_sync.is_extension_part(part.name)
+    if part.name == MANUAL or (is_extension and not part.gone):
         from . import alt_images
         alt_images.check_writable(ctx)
     stamp = (now or datetime.now()).strftime("%Y-%m-%d_%H%M%S")
-    backup = ctx.root / BACKUP_DIR / stamp / part.name
+    backup = ctx.root / BACKUP_DIR / stamp / part.name.replace(":", "-")     # ext:plugin:x -> ext-plugin-x
     total, done = 2 * (len(part.update) + len(part.remove)) + len(part.add), 0
 
     def step(text: str) -> None:
@@ -324,7 +352,7 @@ def apply_update(ctx: ProjectContext, part: Part, app_version: str,
         own_header = None
         if rel in part.update and _is_slide_file(rel):
             own_header = _HEADER_RE.search(dest.read_bytes())
-        shutil.copy2(part.source / rel, dest)
+        shutil.copy2(part.source_of(rel), dest)
         if own_header:
             # keep the project's own "Included in decks" line; SlideMage keeps it
             dest.write_bytes(_HEADER_RE.sub(
@@ -334,16 +362,26 @@ def apply_update(ctx: ProjectContext, part: Part, app_version: str,
         (part.target / rel).unlink()
 
     data = read_manifest(ctx.root)
-    entry = {"app_version": app_version, "files": dict(part.bundle_hashes)}
+    entry = {"app_version": app_version, "files": dict(part.bundle_hashes), **part.info}
     if part.name == FRAMEWORK:
         entry["dir"] = _relative_dir(ctx.root, part.target)
-    data[part.name] = entry
-    data.pop("dismissed_app_version", None)
+    if part.gone:
+        # the extension is gone: its files that were changed outside SlideMage (kept) are the user's from now on
+        data.pop(part.name, None)
+    else:
+        data[part.name] = entry
+    if not is_extension:
+        data.pop("dismissed_app_version", None)
     write_manifest(ctx.root, data)
 
     if part.name == MANUAL:
         _merge_slide_ids(ctx.root, part)
         _merge_image_descriptions(ctx, part)
+    elif is_extension:
+        extension_sync.after_apply(ctx, part)
+    if part.name == MANUAL or is_extension:
+        # copying the bundled deck empties Part C; a removed or new extension changes it
+        extension_sync.write_region(ctx)
     return backup
 
 
@@ -361,19 +399,24 @@ def _merge_slide_ids(project_root: Path, part: Part) -> None:
         write_texts({path: (before, slide_ids.append_ids(before, missing))})
 
 
-def _merge_image_descriptions(ctx: ProjectContext, part: Part) -> None:
+def _merge_image_descriptions(ctx: ProjectContext, part: Part, store: Optional[Path] = None,
+                              prefix: str = "") -> None:
     """Add the manual's image descriptions the project lacks; replace the
     unreviewed descriptions of images this update replaced. Goes through
     alt_images (the running app's project store, which regenerates the CSV). A new image keeps the
-    citation it ships with; replacing an image's description with a different citation puts it to review."""
+    citation it ships with; replacing an image's description with a different citation puts it to review.
+    `store` and `prefix`: an extension's alt-text.json, of which only the images under `prefix` count."""
     from . import alt_images
 
     try:
-        raw = json.loads((part.source / "media" / "alt-text.json").read_text(encoding="utf-8"))
+        raw = json.loads((store or part.source / "media" / "alt-text.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return
+    images = raw.get("images", raw) if isinstance(raw, dict) else {}
     bundled = {image: alt_images.entry_from_dict(image, d)
-               for image, d in raw.get("images", raw).items()}
+               for image, d in images.items() if isinstance(d, dict) and image.startswith(prefix)}
+    if not bundled:
+        return
     replaced = set(part.update) | set(part.add)
 
     def mutate(entries) -> bool:
@@ -393,6 +436,9 @@ def _merge_image_descriptions(ctx: ProjectContext, part: Part) -> None:
 
 def summary_lines(part: Part) -> list[str]:
     """Human-readable lines for the dialog and the log."""
+    from . import extension_sync
+    if extension_sync.is_extension_part(part.name):
+        return extension_sync.summary_lines(part)
     if part.new_install:
         lines = [f"{part.label}: not in this project yet -- adds "
                  f"{len(part.add)} files (the deck decks/slidemage-manual.tex, its "
@@ -414,3 +460,63 @@ def summary_lines(part: Part) -> list[str]:
         shown = ", ".join(part.kept[:4]) + (" ..." if len(part.kept) > 4 else "")
         lines.append(f"  Kept as they are ({len(part.kept)}, changed in this project): {shown}")
     return lines
+
+
+# -- the read-only manual: no offer, no "kept" (docs/plans/extension-manual-slides.md, 5.4; user 2026-12-06) -------
+
+def rescue_changed_manual(ctx: ProjectContext, part: Part) -> list[str]:
+    """Since the manual is read-only, a manual file that differs from its baseline was changed outside SlideMage or
+    before the rule. Each such slide is copied first to a slide of the user's own (a new regular id, same language
+    and slug, the changed content), and the user's decks other than the manual are pointed at the copy; then every
+    changed file that the bundle still carries moves from `kept` to `update`, so apply_update() restores the
+    manual's own version (after backing up the changed one). Returns one log line per copy. Runs before
+    apply_update(); a part without a baseline (a new install) has nothing to rescue."""
+    from . import deck_editor, deck_language, deck_scan, slide_add, slide_language
+    from .slide_protection import is_manual_deck_text
+
+    if part.name == FRAMEWORK or part.adopted:
+        return []
+    lines: list[str] = []
+    for rel in [r for r in part.kept if r in part.bundle_hashes]:
+        if _is_slide_file(rel) and rel.endswith(slide_language.CURRENT_SUFFIX):
+            old = Path(rel).name.removesuffix(slide_language.CURRENT_SUFFIX)
+            created = slide_add.create_copy(ctx, old, slide_add.slug_of(ctx, old))
+            moved = _retarget_calls(ctx, old.split("-", 1)[0], created.id_slug, deck_editor, deck_language,
+                                    deck_scan, is_manual_deck_text)
+            lines.append(f"Your changed {old} is now your own slide {created.id_slug}"
+                         + (f", used in {', '.join(moved)}" if moved else "")
+                         + "; the manual has its own version again.")
+        part.kept.remove(rel)
+        part.update.append(rel)
+    return lines
+
+
+def _retarget_calls(ctx, old_id, new_id_slug, deck_editor, deck_language, deck_scan, is_manual_deck_text) -> list[str]:
+    """Point every unpinned call of `old_id` in the user's decks and blocks (not the manual's) at `new_id_slug`."""
+    edits, names = {}, []
+    for path in deck_language.call_files(ctx):
+        deck = deck_scan.read_deck(path)
+        if is_manual_deck_text(deck.text):
+            continue
+        mask = deck_language.masked(deck.text)
+        calls = [c for c in deck_editor.parse_slide_calls(deck)
+                 if c.id == old_id and c.version is None and mask[c.call_start] == "\\" and c.editable]
+        if not calls:
+            continue
+        text = deck.text
+        for call in reversed(calls):
+            token = deck_editor.format_call(call.macro, new_id_slug, call.version, call.conditions, call.steps)
+            text = text[:call.call_start] + token + text[call.call_end:]
+        edits[path] = (deck.text, text)
+        names.append(path.name)
+    if edits:
+        write_texts(edits)
+    return names
+
+
+def silent_parts(parts: list[Part]) -> list[Part]:
+    """The parts SlideMage applies without asking: every update of the manual (read-only, so nothing of the user's
+    is replaced; changed copies are rescued first) and of a framework with a baseline (files the user changed stay
+    `kept`). Not: adding the manual to a project without it (Help -> Add the manual), and a framework adopted without
+    a baseline, whose every differing file would be replaced (still asked)."""
+    return [p for p in parts if not p.new_install and not (p.name == FRAMEWORK and p.adopted)]

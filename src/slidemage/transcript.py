@@ -29,6 +29,8 @@ import tempfile
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+from latex2mathml.converter import convert
+
 from . import alt_blocks, alt_images, bibliography, deck_language, deck_scan, languages, slide_language
 from .project import ProjectContext
 from .deck_editor import VIEW_AFTER, VIEW_DURING, VIEW_INSTRUCTOR, VIEWS
@@ -2024,7 +2026,45 @@ _CODE_RE = re.compile(r"`([^`]+)`")
 _LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)]+)\)")
 
 
+# Maths in the Markdown is LaTeX between dollars, \( \) or \[ \]. Code spans are
+# matched so that a dollar inside them is left alone. A single-dollar span
+# follows TeX's rule (no space just inside the dollars, no digit just after the
+# closing one), so "costs $5 and $10" is not taken for maths.
+_MATH_SPAN_RE = re.compile(
+    r"`[^`\n]*`"
+    r"|\$\$(?P<display>[^\n]+?)\$\$"
+    r"|\\\[(?P<bracket>[^\n]+?)\\\]"
+    r"|\\\((?P<paren>[^\n]+?)\\\)"
+    r"|(?<![\\\w$])\$(?P<dollar>[^\s$](?:[^$\n]*[^\s$\\])?)\$(?!\d)")
+
+
+def _mathml(tex: str, display: bool) -> str:
+    """MathML for one LaTeX formula, so a screen reader reads it as maths.
+
+    A formula the converter cannot read is kept as its own text (the LaTeX
+    without its delimiters) rather than dropped."""
+    tex = tex.strip()
+    try:
+        return convert(tex, display="block" if display else "inline")
+    except Exception:
+        return f"<span>{_html.escape(tex, quote=False)}</span>"
+
+
 def _inline_html(text: str) -> str:
+    out: list[str] = []
+    position = 0
+    for match in _MATH_SPAN_RE.finditer(text):
+        if match.group(0).startswith("`"):
+            continue
+        tex = next(group for group in match.groups() if group is not None)
+        out.append(_inline_html_text(text[position:match.start()]))
+        out.append(_mathml(tex, display=match.group(0).startswith(("$$", "\\["))))
+        position = match.end()
+    out.append(_inline_html_text(text[position:]))
+    return "".join(out)
+
+
+def _inline_html_text(text: str) -> str:
     out = _html.escape(text, quote=False)
     out = _CODE_RE.sub(lambda m: f"<code>{m.group(1)}</code>", out)
     out = _LINK_RE.sub(

@@ -7,6 +7,7 @@ built with.
 | Package | Version | Licence | Home page |
 |---|---|---|---|
 | defusedxml | 0.7.1 | PSFL | https://github.com/tiran/defusedxml |
+| latex2mathml | 3.81.1 | MIT | https://github.com/roniemartinez/latex2mathml |
 | lxml | 6.1.3 | BSD-3-Clause | https://lxml.de/ |
 | odfpy | 1.4.1 | Apache Software License, GNU General Public License (GPL), GNU Library or Lesser General Public License (LGPL) | https://github.com/eea/odfpy |
 | opentelemetry-api | 1.45.1 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-python/tree/main/opentelemetry-api |

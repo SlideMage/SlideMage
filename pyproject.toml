@@ -7,7 +7,7 @@ name = "slidemage"
 dynamic = ["version"]
 description = "Desktop app for building, compiling and managing SlideMage (LaTeX beamer) slide decks"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE", "LICENSES/*", "THIRD_PARTY_NOTICES.md"]
 dependencies = [
@@ -31,10 +31,13 @@ dependencies = [
     # spylls (Hunspell, for German) MPL-2.0.
     "pyspellchecker==0.9.1",
     "spylls==0.1.7",
+    # Maths in the HTML transcript (transcript.py: MathML for each formula, so a screen reader reads it as maths):
+    # pure Python, MIT.
+    "latex2mathml>=3.81",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-xdist", "ruff", "jsonschema"]
+dev = ["pytest", "pytest-xdist", "pytest-timeout", "pytest-rerunfailures", "ruff", "jsonschema"]
 build = ["pyinstaller"]
 keyring = ["keyring"]
 
@@ -57,9 +60,15 @@ testpaths = ["tests"]
 markers = ["infer_languages: the test sees what a project without a languages key infers, not English + German"]
 
 [tool.ruff]
-target-version = "py311"
+target-version = "py312"
 src = ["src"]
+# Fragments the design handbook shows (they use `host` and `panel` from the surrounding text), not modules.
+extend-exclude = ["docs/design-handbook/snippets"]
 
 [tool.ruff.lint]
 # Fatal errors plus unused imports, redefinitions, and local variables.
 select = ["E9", "F63", "F7", "F82", "F401", "F811", "F841"]
+
+[tool.ruff.lint.per-file-ignores]
+# A pytest fixture imported from another test module is "redefined" by every test that takes it as a parameter.
+"tests/*" = ["F811"]

@@ -4,7 +4,8 @@
 
 * General: dark mode, the Source editor's tab width, live rendering after an autosave, whether leaving a changed slide asks
   about Update Version, the template single slides render with, when single-slide renders are deleted, how updates are
-  handled, and the GitHub token for themes from private repositories (SlideMage's own updates need none).
+  handled, and the GitHub token for themes, citation formats and plugins from private repositories (SlideMage's
+  own updates need none).
 * AI (ui/dialogs/settings_ai.py; only when an AI route is registered): the glossary, the
   project's Local | Cloud setting and which cloud route, the model of each task, the prompts
   (settings_prompts.py), then one section per AI service: Ollama (address, installed models:
@@ -47,7 +48,8 @@ from ...latex_edit import DEFAULT_TAB_WIDTH_CHARS, TAB_WIDTH_SETTING_KEY
 from ...latex_help import HOVER_HELP_SETTING_KEY
 from .. import background, layout_settings
 from ..ai_models import add_route_badge
-from ..kit.widgets import BusyIndicator, Button, Field, ModalSheet, Page, SegmentedControl, action_row, caption, columns, row
+from ..kit.widgets import (BusyIndicator, Button, Field, ModalSheet, Page, SegmentedControl, action_row, caption, columns,
+                           ignore_unfocused_wheel, row)
 from ..workspace import debug_log_ui
 from ..workspace.centre import RESUME_TABS_SETTING
 from ..workspace.source_file import autosave_on
@@ -232,12 +234,12 @@ class GeneralTab(Page):
 
         self.token_edit = QLineEdit(updater.saved_token())
         self.token_edit.setEchoMode(QLineEdit.EchoMode.Password)
-        self.token_edit.setPlaceholderText("github_pat_… (only for themes from private repositories)")
+        self.token_edit.setPlaceholderText("github_pat_… (only for private repositories)")
         self.token_edit.editingFinished.connect(self._on_token)
         self.token_show = QCheckBox("Show")
         self.token_show.toggled.connect(lambda shown: self.token_edit.setEchoMode(
             QLineEdit.EchoMode.Normal if shown else QLineEdit.EchoMode.Password))
-        layout.addWidget(Field("GitHub token for private themes", row(self.token_edit, self.token_show)))
+        layout.addWidget(Field("GitHub token for private repositories", row(self.token_edit, self.token_show)))
         note = ("Installs and updates themes from private GitHub repositories; Contents: Read-only on them is enough. "
                 "SlideMage's own updates need no token. Stored for your user account only, not in the project folder.")
         if os.environ.get(updater.TOKEN_ENV_VAR):
@@ -507,6 +509,7 @@ class SettingsSheet(ModalSheet):
             self._scroll_key = PLUGIN_LIST
             self._scroll_now()
         self.reload_models()
+        ignore_unfocused_wheel(self)   # scrolling the pages must not change a dropdown under the pointer
 
     def set_current_tab(self, index: int) -> None:
         """`index` counts the tabs as if the AI tab were there (GENERAL, AI, ...); without it the later ones move up."""

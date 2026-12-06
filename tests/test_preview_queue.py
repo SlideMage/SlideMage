@@ -634,7 +634,7 @@ def test_refresh_tool_publishes_saved_artifact_through_gui_workspace(pane, gui_w
         box.execute(ToolCall('1', 'refresh_preview', {'view': 'instructor'}))))
     worker.start()
     try:
-        wait_for(started.is_set, timeout=1)
+        wait_for(started.is_set, timeout=10)
         if change == 'disk':
             path.write_text('new saved revision')
         elif change == 'buffer':
@@ -706,7 +706,8 @@ def test_ui_batch_progress_partial_failure_and_close_cancellation(pane):
     assert view._batch_status == 'Rendering all views · 1/3 done'
     view._on_batch_progress(BatchProgress('instructor', 1, 3, 'rendered', done=2))   # views finish in any order
     assert view._batch_status == 'Rendering all views · 2/3 done'
-    view._on_batch_finished(tuple(SimpleNamespace(request=SimpleNamespace(view=key), status=status, error=error)
+    view._on_batch_finished(tuple(SimpleNamespace(request=SimpleNamespace(view=key), status=status, error=error,
+                                                  publication_status='cached')
                                   for key, status, error in (
                                       ('instructor', 'rendered', ''), ('during-course', 'hidden', ''),
                                       ('after-course', 'failed', 'TeX error'))), '')
@@ -716,6 +717,53 @@ def test_ui_batch_progress_partial_failure_and_close_cancellation(pane):
     view._batch_cancel = cancel
     view._dispose()
     assert cancel.is_set()
+
+
+def test_ui_batch_does_not_say_ready_when_a_view_could_not_be_shown(pane):
+    view, _, _ = pane
+    view._on_batch_finished((SimpleNamespace(request=SimpleNamespace(view='instructor'), status='rendered',
+                                             publication_status='failed', error='disk full'),), '')
+    assert view._batch_status == 'Instructor: rendered, not shown'
+    assert view.logged[-1] == 'Preview · Instructor: disk full'
+
+
+def test_an_unfinished_tool_request_leaves_the_panes_queued_render(pane):
+    view, target, _ = pane
+    job = view._job(target, buffer_text='BODY', revision_text='BODY')
+    job.request = view._renders.request(target, 'BODY', 'instructor', 'EN', view.app.log)
+    view._start(lambda: None, job, debounce=True)
+    queued = view._pending
+    assert queued is not None and not job.request.done.is_set()
+    view.finish_render(job.request)      # the tool was cancelled or timed out
+    assert view._pending is queued and view._debounce.isActive()
+    view._debounce.stop()
+
+
+def test_a_cancelled_tool_request_that_already_ended_leaves_the_panes_queued_render(pane, monkeypatch):
+    view, target, _ = pane
+    running, stop = threading.Event(), threading.Event()
+
+    def build(*args, cancel, **kwargs):
+        running.set()
+        while not cancel.is_set():
+            time.sleep(.01)
+        raise RuntimeError('Preview canceled')
+
+    monkeypatch.setattr(preview_target, 'render_text', build)
+    job = view._job(target, buffer_text='BODY', revision_text='BODY')
+    job.request = old = view._renders.request(target, 'BODY', 'instructor', 'EN', view.app.log)
+    view._start(lambda: None, job, debounce=True)
+    queued = view._pending
+    stopper = WorkerThread(target=lambda: (running.wait(5), stop.set()), daemon=True)
+    stopper.start()
+    with pytest.raises(RuntimeError, match='canceled'):
+        old.wait(stop)                   # the tool is stopped while the build runs
+    assert old.done.wait(5)              # and the build ends before the GUI thread gets to finish_render
+    view.finish_render(old)
+    assert view._pending is queued and not view.logged
+    view._debounce.stop()
+    view._launch_pending()
+    assert view._active is job and job.request is not old and not job.request.cancelled()
 
 
 @pytest.mark.parametrize('failure', ['missing', 'prepare'])
@@ -903,8 +951,12 @@ def request_for(view, target, *, all_steps=False):
         preview_view.RenderOptions(all_steps=all_steps))
 
 
-def wait_for(done, *, timeout=5):
-    deadline = time.monotonic() + timeout
+def wait_for(done, *, timeout=20):
+    """Poll `done` until it holds. 20 s by default: 5 s ran out on a slow Windows CI runner (2026-11-30); a fast
+    machine returns as soon as it holds."""
+    from conftest import TIME_FACTOR
+
+    deadline = time.monotonic() + timeout * TIME_FACTOR
     while not done() and time.monotonic() < deadline:
         pause(10)
     assert done()
@@ -1038,3 +1090,85 @@ def test_dependency_change_updates_the_label_with_identical_pixels(pane):
     view._poll_selection()
     wait_for(lambda: not view._checking())
     assert_page(view, record, 0, 'Previous render · Instructor · EN · v1.0.0 · Step 1/2')
+
+
+def test_a_fresh_render_the_store_did_not_keep_stays_on_show(pane, stored_pages):
+    """2026-12-03: a render whose input changed while it ran is not stored; the store's answer is then an older
+    record ('previous'), which replaced the new picture with "Previous render · Unknown revision" until a second
+    click. The fresh render of exactly this text stays, marked as temporary."""
+    view, target, path = pane
+    choices, _, answer = stored_pages
+    view.buffer[0] = None
+    path.write_text(r'\setSlideVersion{1-0-0}')
+    view.show_slide(target, None, 'One', '')
+    spec = request_for(view, target)
+    fresh = page_record(spec, 'green')
+    view._remember(view._rendered_page(spec, view._generation, fresh['images'][0]), spec.revision.text)
+    previous = page_record(spec, 'red', source_hash='old content')
+    choices[target.id_slug, 'instructor', False] = 'previous', previous
+    view.model.lookups.asked = None
+    view._refresh()
+    answer()
+    assert_page(view, fresh, 0, 'Temporary preview · Instructor · EN · v1.0.0')
+    assert 'Unknown revision' not in view._status_chip.text()
+    current = page_record(spec, 'blue')                     # once the store has it, its record is shown
+    choices[target.id_slug, 'instructor', False] = 'current', current
+    view.model.lookups.asked = None
+    view._refresh()
+    answer()
+    assert_page(view, current, 0, 'Instructor · EN · v1.0.0')
+
+
+def test_page_rect_is_where_the_image_lies(pane):
+    from PySide6.QtCore import QRectF
+
+    view, _, _ = pane
+    page = view.page_view
+    page.resize(1000, 600)
+    page.show_image(QPixmap(320, 180))
+    rect = page.page_rect()
+    assert abs(rect.width() / rect.height() - 16 / 9) < 0.001
+    assert QRectF(page.rect()).contains(rect)
+    assert abs(rect.center().x() - 500) < 1 and abs(rect.center().y() - 300) < 1
+
+
+def test_shown_page_names_the_rendered_text_and_the_stored_pdf(pane, tmp_path, monkeypatch):
+    from slidemage import background_renders, preview_raster_client
+
+    view, target, path = pane
+    folder = tmp_path / '.temp'
+    folder.mkdir()
+    pdf = pdf_at(folder / 'slide.pdf', 'first reveal', 'last reveal')
+    pdf.with_suffix('.inputs.json').write_text('[]')
+    monkeypatch.setattr(preview_target, 'render_text', lambda *a, **kw: pdf)
+    monkeypatch.setattr(background_renders, 'RENDER_OTHER_VIEWS', False)
+    view._renders.renderer(target.context).gate.force()
+    changes = []
+    view.page_shown.connect(lambda: changes.append(view.shown_page()))
+    assert view.shown_page() is None
+    view.set_measure_pages(True)
+    view.buffer[0] = 'BODY\r\nwith an edit'
+    view.render_after_save()
+    pause(20)
+    view._run(*view.launched[-1])
+    assert view._last_request.done.wait(10)
+    wait_for(lambda: view.shown_page() is not None and view.shown_page().size is not None, timeout=10)
+    shown = view.shown_page()
+    # The pane's own render shows the last page and keeps no PDF in the store: it measured that page.
+    assert (shown.source, shown.view, shown.language, shown.index, shown.count) == (
+        target.source_path, 'instructor', 'EN', 0, 1)
+    assert shown.text == '\\setSlideVersion{1-0-0+}\nBODY\nwith an edit'     # the text rendered, "\n" line ends
+    assert shown.size == (320.0, 180.0) and shown.pdf is None
+    assert changes[-1] == shown
+
+    # A stored render names its PDF, which holds every page.
+    store = tmp_path / 'stored'
+    store.mkdir()
+    pdf_at(store / 'slide.pdf', 'first reveal', 'last reveal', height=90)
+    stored = preview_view._PageResult(1, view._last_request.spec, 'current',
+                                      dict(dir=str(store), files=['slide.pdf'], pages=2), (b'a', b'b'))
+    found = view._shown_of(target, stored, 0)
+    assert (found.index, found.count, found.text, found.size) == (0, 2, None, None)
+    assert preview_raster_client.page_sizes(found.pdf) == [(320.0, 90.0)] * 2
+    view.show_slide(None, None, "", "Nothing selected")
+    assert view.shown_page() is None and changes[-1] is None

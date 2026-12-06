@@ -89,7 +89,8 @@ def document(path, op, start=1, count=1, dpi=110, width=None, out=None):
     """The chat's file reads: op "pdf" gives the page count and the text of `count` pages from page
     `start`; "pdf_images" the same pages as PNGs; "extract_pages" those pages as a PDF of their own, written to `out`;
     "drawing" an SVG or EPS file as one PNG; "layout" what the readability check reads of every page
-    (readability_pdf.read_pages)."""
+    (readability_pdf.read_pages); "page_sizes" every page's [width, height] in PDF points; "page_words" those and
+    every page's words, [x0, y0, x1, y1, text] in points from the top-left, in the order they were typeset."""
     import pymupdf
 
     if op == "layout":
@@ -102,6 +103,13 @@ def document(path, op, start=1, count=1, dpi=110, width=None, out=None):
             return dict(count=1, images=[doc[0].get_pixmap(dpi=dpi).tobytes("png")])
     with pymupdf.open(path) as doc:
         pages = range(start, min(start + count, doc.page_count + 1))
+        if op == "page_sizes":      # each page's size in PDF points (1/72 in, TeX's bp), [width, height]
+            return dict(count=doc.page_count, sizes=[[doc[n].rect.width, doc[n].rect.height] for n in range(doc.page_count)])
+        if op == "page_words":      # and each page's words, unsorted: the content stream's order is TeX's
+            return dict(count=doc.page_count,
+                        sizes=[[doc[n].rect.width, doc[n].rect.height] for n in range(doc.page_count)],
+                        words=[[[*word[:4], word[4]] for word in doc[n].get_text("words", sort=False)]
+                               for n in range(doc.page_count)])
         if op == "extract_pages":
             total = doc.page_count
             doc.select([n - 1 for n in pages])

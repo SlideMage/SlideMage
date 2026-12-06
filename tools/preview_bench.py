@@ -376,7 +376,7 @@ class Bench:
 
 
 def run(args):
-    from slidemage import project, render_store
+    from slidemage import project
     source = args.project.resolve()
     root = source
     if not args.in_place:

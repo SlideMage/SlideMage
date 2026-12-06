@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from slidemage.ui.workspace.centre_tabs import FILE, SLIDE, CentreTabs
+from slidemage.ui.workspace.centre_tabs import FILE, PAGE, SLIDE, CentreTabs
 
 DECK, BIB, TEST = Path("course.tex"), Path("SlideMage.bib"), Path("test-slides.tex")
 
@@ -138,3 +138,18 @@ def test_close_others_and_close_right_are_the_closable_tabs_in_strip_order(tabs)
     assert tabs.close_right(deck) == [bib, test]
     assert tabs.close_right(test) == []
     assert tabs.close_right(slide) == [deck, bib, test]                                 # the slide tab is always first
+
+
+def test_a_page_tab_opens_once_at_the_end_has_no_deck_and_closes_like_a_file_tab(tabs):
+    """docs/plans/page-tabs.md: Image descriptions and the Library are tabs of their own kind."""
+    slide = tabs.slide_tab
+    bib = tabs.add_file(BIB)
+    images = tabs.add_page("images")
+    assert tabs.tabs == [slide, bib, images] and images.kind == PAGE and images.page == "images"
+    assert images.closable and not images.source_only and images.context is None and images.path is None
+    assert tabs.add_page("images") is images and tabs.page_tab("images") is images and tabs.page_tab("library") is None
+    library = tabs.add_page("library")
+    assert tabs.close_others(slide) == [bib, images, library] and tabs.close_right(bib) == [images, library]
+    tabs.activate(images)
+    assert tabs.close(images) is tabs.active and tabs.active is not images
+    assert tabs.page_tab("images") is None

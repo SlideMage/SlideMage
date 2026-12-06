@@ -116,6 +116,7 @@ class Tokens:
     error_fg: str
     error_solid: str   # fill behind on_solid text (error toast, badges): the same in both themes
     warning_solid: str  # fixed fill behind on_solid text
+    ok_solid: str      # fixed fill behind on_solid text
     warning: str
     warning_bg: str
     warning_fg: str
@@ -170,10 +171,12 @@ VIEWS = ("instructor", "during", "after")
 
 # Values that are identical across themes, including the overlay's base color.
 _WARNING_SOLID = "#b45309"
+_OK_SOLID = "#15803d"
 FIXED = MappingProxyType({
     "on_solid": "#ffffff",
     "error_solid": "#b91c1c",
     "warning_solid": _WARNING_SOLID,
+    "ok_solid": _OK_SOLID,
     "cloud_solid": _WARNING_SOLID,
     "paper": "#ffffff",
     "paper_text": "#4b5563",
@@ -185,7 +188,7 @@ FIXED = MappingProxyType({
 # Shared roles within each theme; semantic fields remain available to callers.
 _L_TEXT, _D_TEXT = "#1d1d1d", "#e0e0e0"
 _L_INFO, _D_INFO = "#2563eb", "#60a5fa"
-_L_OK, _D_OK = "#15803d", "#4ade80"
+_L_OK, _D_OK = _OK_SOLID, "#4ade80"
 _L_OK_FG, _D_OK_FG = "#065f46", "#a7f3d0"
 _L_WARNING_BG, _D_WARNING_BG = "#fef3c7", "#422006"
 _L_WARNING_FG, _D_WARNING_FG = "#78350f", "#fde68a"

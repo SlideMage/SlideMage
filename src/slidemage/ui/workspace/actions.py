@@ -258,7 +258,7 @@ def build_registry(mac: bool = sys.platform == "darwin") -> CommandRegistry:
     add("compile:current", "Compile PDF · current view", VIEW_AND_BUILD,
         lambda w: w.commands.run(f"compile:{w.state.view if _versioned(w) else VIEWS[0]}", w), icon="picture_as_pdf",
         shortcut="Ctrl+Shift+B", enabled=_has_deck)
-    add("compile:all", "All views of this deck", VIEW_AND_BUILD, compile_actions.compile_all_views,
+    add("compile:all", "Multiple views of this deck…", VIEW_AND_BUILD, compile_actions.compile_all_views,
         meta="choose views", enabled=_has_deck)
     add("compile:mode", lambda w: "Current view in " + _other_mode_title(w), VIEW_AND_BUILD,
         compile_actions.compile_in_mode, icon="contrast", meta="own PDF, once",
@@ -436,6 +436,10 @@ def build_registry(mac: bool = sys.platform == "darwin") -> CommandRegistry:
     add("exit", "Exit SlideMage", PROJECT, lambda w: w.close(), hint="Alt+F4")
     add("open_manual", "SlideMage manual", PROJECT, lambda w: w.state.set_deck(_manual_deck(w)), icon="menu_book",
         shortcut="F1", enabled=lambda w: _manual_deck(w) is not None)
+    # Since the manual is read-only and updated without asking, a project without it is no longer offered it at
+    # every start (user 2026-12-06): this entry adds it.
+    add("add_manual", "Add the SlideMage manual", PROJECT, maintenance.on_add_manual, icon="menu_book",
+        visible=lambda w: _manual_deck(w) is None)
     add("shortcuts", "Keyboard shortcuts…", PROJECT, _show_shortcuts, icon="keyboard")
 
     # AI: the assistant's Local | Cloud switch, through its request flow (popovers included) ---------------

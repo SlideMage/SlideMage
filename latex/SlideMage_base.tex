@@ -6687,6 +6687,78 @@
 \makeatother
 \normalsize
 
+% ---- Showcase of installed themes and citation formats (manual, Part C) ----
+% docs/plans/extension-manual-slides.md, section 6 (2026-12-06). A deck has one template and one biblatex set-up, so a
+% theme's look and a citation format's output cannot be typeset in the manual itself: SlideMage renders them on its
+% own, once per computer, and copies the results into the project, under media/extensions/<kind>-<key>/:
+%   theme-<key>/frames-<mode>.pdf     the theme sample deck (src/slidemage/assets/theme_sample), one PDF per color
+%                                     mode; <mode> is "base" for the theme's base mode
+%   theme-<key>/colors-<mode>.tex     one \SMSwatch{<name>}{<RRGGBB>} line per color the mode gives the c_* names
+%   citation-<key>/sample.pdf         the citation sample deck: page 1 what you type / what you get, page 2 the list
+%   <kind>-<key>/failed.tex           \def\SMSampleFailure{<reason>} when the render failed
+% Until a file is there, each command draws a grey box saying so; the slide fills in by itself once the render lands.
+%
+%   \SMThemeFrames{<key>}[<pages>][<mode>]   pages of the theme sample deck (default 1,2,3,4; mode base), with captions
+%   \SMThemeColors{<key>}[<mode>]            the colors as swatches with their names and values
+%   \SMCitationSample{<key>}[<page>]         a page of the citation sample deck (default 1)
+% \SMShowcaseTileWidth is the width of one frame picture (default a third of the line, three to a row), \SMSwatchWidth
+% that of one color (a quarter, four to a row); both are worked out where they are used, so in a column they are
+% parts of the column (\renewcommand either on a slide to change it there).
+\makeatletter
+\newcommand{\SMShowcaseTileWidth}{0.31\linewidth}
+\newcommand{\SMSwatchWidth}{0.24\linewidth}
+\newcommand{\SM@ShowcaseDir}[2]{media/extensions/#1-#2}
+% The sample deck's pages, in the order of theme_sample.PAGES.
+\newcommand{\SM@ThemePageCaption}[1]{%
+	\ifcase#1\or Title frame\or Title bar, lists, footnotes\or Blocks\or Code\or Highlight frame\or
+		Standout frame\or Quote frame\else Page #1\fi}
+% A grey box of the given height in place of a picture that is not there (yet).
+\newcommand{\SM@ShowcasePending}[3]{% #1 kind, #2 key, #3 height
+	\begingroup
+	\let\SMSampleFailure\relax
+	\IfFileExists{\SM@ShowcaseDir{#1}{#2}/failed.tex}{\input{\SM@ShowcaseDir{#1}{#2}/failed.tex}}{}%
+	\fcolorbox{c_text!35}{c_text!6}{\parbox[c][#3][c]{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{\centering
+		\footnotesize\color{c_text!70}%
+		\ifx\SMSampleFailure\relax
+			Sample of \texttt{\detokenize{#2}} is being prepared.\par
+			{\scriptsize SlideMage renders it in the background; this slide fills in by itself.}%
+		\else
+			Sample of \texttt{\detokenize{#2}} could not be made.\par
+			{\scriptsize\SMSampleFailure}%
+		\fi}}%
+	\endgroup}
+\NewDocumentCommand{\SMThemeFrames}{m O{1,2,3,4} O{base}}{%
+	\IfFileExists{\SM@ShowcaseDir{theme}{#1}/frames-#3.pdf}{%
+		\begingroup\centering
+		\@for\SM@page:=#2\do{%
+			\begin{minipage}[t]{\SMShowcaseTileWidth}\centering
+				\includegraphics[page=\SM@page,width=\linewidth]{\SM@ShowcaseDir{theme}{#1}/frames-#3.pdf}\par
+				{\tiny\SM@ThemePageCaption{\SM@page}\par}%
+			\end{minipage}\hspace{0.02\linewidth}\allowbreak}%
+		\par\endgroup}%
+	{\SM@ShowcasePending{theme}{#1}{0.3\textheight}}}
+% One color: a filled square, its name and its value.
+\newcommand{\SMSwatch}[2]{%
+	\begin{minipage}[t]{\SMSwatchWidth}\raggedright\tiny
+		\definecolor{SM@swatch}{HTML}{#2}% outlined, so that a white or canvas-colored swatch shows too
+		{\setlength{\fboxsep}{0pt}\fcolorbox{c_text!40}{SM@swatch}{\rule{0pt}{1.2em}\hspace{1.2em}}}\hspace{0.4em}%
+		\parbox[b]{\dimexpr\linewidth-1.8em\relax}{\texttt{\detokenize{#1}}\\\texttt{\##2}}%
+	\end{minipage}\allowbreak}
+\NewDocumentCommand{\SMThemeColors}{m O{base}}{%
+	\IfFileExists{\SM@ShowcaseDir{theme}{#1}/colors-#2.tex}{%
+		\begingroup\setlength{\parskip}{0.2em}\lineskiplimit=0.45em\lineskip=0.45em\noindent
+		\input{\SM@ShowcaseDir{theme}{#1}/colors-#2.tex}%
+		\par\endgroup}%
+	{\SM@ShowcasePending{theme}{#1}{0.2\textheight}}}
+\NewDocumentCommand{\SMCitationSample}{m O{1}}{%
+	\IfFileExists{\SM@ShowcaseDir{citation}{#1}/sample.pdf}{%
+		\begingroup\centering
+		\includegraphics[page=#2,width=\linewidth,height=0.68\textheight,keepaspectratio]%
+			{\SM@ShowcaseDir{citation}{#1}/sample.pdf}\par
+		\endgroup}%
+	{\SM@ShowcasePending{citation}{#1}{0.5\textheight}}}
+\makeatother
+
 % The project's own macros (SlideMage_project_macros.tex, a file of the project folder, which comes first on the
 % TeX search path; the framework ships none): loaded here, after everything above and before a template's
 % additions such as the citation format, so a template -- an institution's theme package included -- needs no

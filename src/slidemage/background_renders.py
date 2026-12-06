@@ -4,8 +4,9 @@
 
 `BackgroundRenderer` joins the pieces: the store and the render key (what is current), the scheduler (what
 runs when), the idle gate (when the machine is free), and a planner that lists what is outstanding in the
-owner's order -- decks by recency (the open deck first), within a deck the instructor version, then the
-other versions, within a version the slides from the last one looked at -- and feeds the scheduler a few
+owner's order -- decks by recency (the open deck first), within a deck the language and version last looked at,
+then the others (the instructor version first), within a version windows of slides around the last one looked at
+(`around`) -- and feeds the scheduler a few
 at a time. A render is one unrestricted latexmk run of the slide in the deck's preamble (every overlay step
 is a page), rasterised by a raster process of its own and stored with the files it read. Units of one deck, view and
 language are rendered several at a time in one document (`render_batch`) and split into the same records.
@@ -14,8 +15,8 @@ Free of Qt: the window supplies the gate's input events and the status chip read
 """
 from __future__ import annotations
 
-import os
 import logging
+import os
 import tempfile
 import threading
 import time
@@ -40,6 +41,9 @@ STORE_WIDTH = 1920      # as wide as the Preview's own image (slide_snapshot.FUL
 RASTER_CHUNK = 4                # pages per raster request, so another reader of a raster child never waits long
 JOB_SECONDS = 300.0             # a background render running longer than this (plus UNIT_SECONDS a unit) is stopped
 UNIT_SECONDS = 30.0
+# Renders running side by side share the processor: the time limit grows with how many run per core, up to this
+# factor (2026-12-03: 12 at once on a laptop took 2.5 minutes for one slide, and 16-slide batches hit the limit).
+MAX_LOAD_FACTOR = 3.0
 TIMEOUTS_BEFORE_GIVING_UP = 2   # a slide that times out on its own this often is left alone until the next start
 QUEUE_AHEAD = 12                # idle jobs handed to the scheduler at a time
 STORE_FULL = "disk limit reached"            # Settings → Background previews → Disk limit
@@ -88,11 +92,38 @@ def deck_language_code(ctx: ProjectContext, deck: Deck) -> str:
     return deck_settings.read_settings(deck.text).language.upper()
 
 
+def around(items: list, start: int, window: int) -> list:
+    """`items` in windows of `window` around index `start`: first the window centred on it (start - 7 .. start + 8
+    for 16), then alternately the next window before and the next one after, each in deck order. A side that reaches
+    the start or end of the list gives its last, shorter window, and the other side then goes on alone."""
+    n = len(items)
+    if not n:
+        return []
+    start = min(max(start, 0), n - 1)
+    window = max(1, window)
+    before = (window - 1) // 2
+    lo, hi = max(0, start - before), min(n, start + window - before)
+    order = items[lo:hi]
+    take_before = True
+    while lo > 0 or hi < n:
+        if (take_before and lo > 0) or hi >= n:
+            new = max(0, lo - window)
+            order += items[new:lo]
+            lo = new
+        else:
+            new = min(n, hi + window)
+            order += items[hi:new]
+            hi = new
+        take_before = not take_before
+    return order
+
+
 def deck_units(ctx: ProjectContext, deck: Deck, view: str, language: str, start_at: Optional[str] = None,
                context_ready: Optional[Callable[[], bool]] = None, *,
-               resolution: deck_language.Resolution | None = None) -> list[render_key.Unit]:
-    """The units of `deck` in `view` and `language` in deck order, beginning at the slide `start_at` (a bare id)
-    and wrapping round; a call the view does not typeset, and one whose slide file is missing, have none. A slide
+               resolution: deck_language.Resolution | None = None, window: int = DEFAULT_BATCH_SIZE) -> list[render_key.Unit]:
+    """The units of `deck` in `view` and `language`: in deck order, or with `start_at` (a bare id: the slide last looked
+    at) in windows of `window` around it (`around`), so the first batch holds it and its neighbours; a call the view
+    does not typeset, and one whose slide file is missing, have none. A slide
     that needs its deck (a contents or agenda slide, a section divider) is typeset in the deck's last compile, so it
     is a unit only when `context_ready()` says there is one to use; without it (the default) it is left out."""
     if deck.preamble_end is None:
@@ -113,7 +144,7 @@ def deck_units(ctx: ProjectContext, deck: Deck, view: str, language: str, start_
         if target.needs_context and not (context_ready is not None and context_ready()):
             continue        # no deck compile to typeset it in: the Preview renders it on its own when it is shown
         units.append(render_key.unit_for(target, view, language, deck.name))
-    return units[start_index:] + units[:start_index] if start_index else units
+    return units if start_index is None else around(units, start_index, window)
 
 
 @dataclass
@@ -235,12 +266,16 @@ class BackgroundRenderer:
         self._replan = threading.Event()
         self._open_seen: Optional[tuple] = None         # (name, mtime) of the open deck's file at the last planner step
         self._open_changed = False                      # that file changed: its queued jobs hold the old preamble
+        self._refocus = False                           # the slide, view or language on screen changed (refocus)
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
         self.rescanning = False                 # the store's rescan runs (start() .. the planner's first step)
         self._working: list[str] = []
         self._working_lock = threading.Lock()
-        self._slow: set[str] = set()            # labels of units whose batch timed out: each is rendered on its own
+        # label -> the largest batch the unit may be rendered in, after a batch holding it timed out: half the size
+        # of that batch each time (16, 8, 4, 2, then on its own), not straight to one render per slide (2026-12-03).
+        self._cap: dict[str, int] = {}
+        self._finished_at: dict[str, float] = {}    # label -> when a job last found it current (self._clock())
         self._timeouts: Counter = Counter()     # label -> how many times a render of it was stopped as too slow
         self._gave_up: set[str] = set()         # labels that timed out on their own often enough
         self._timed_out: set[str] = set()       # keys of the running jobs the watchdog stopped
@@ -309,6 +344,13 @@ class BackgroundRenderer:
     def replan(self) -> None:
         """Something that decides what is outstanding changed (a deck opened, a setting): look again soon."""
         self._replan.set()
+
+    def refocus(self) -> None:
+        """The user moved to another slide, view or language of the open deck: the sweep is to start there. The plan
+        and the queued jobs are made again at the next planner step at which rendering may start, not at once: moving
+        through the slides would otherwise rescan the decks at every step (2026-11-30, direct request: a stale slide on
+        screen was not the first one rendered)."""
+        self._refocus = True
 
     def sweeping(self) -> bool:
         """The sweep is at work: a job runs, or it is between two jobs (the rest after one, the next being queued)
@@ -462,20 +504,24 @@ class BackgroundRenderer:
         # back and the template is named, instead of piling up failures (v0.14.1).
         templates = set(slide_templates.available_templates(self.ctx.root))
         missing: dict[str, list[str]] = {}
+        window = self.batch_size()
         for deck_rank, deck in enumerate(self.ordered_decks()):
             progress = DeckProgress(deck.name)
             decks_progress.append(progress)
-            start_at = usage.get(deck.name, {}).get("last_slide")
+            used = usage.get(deck.name, {})
+            start_at = used.get("last_slide")
             deck_clean = True
             resolution = None
-            for language_rank, language in enumerate(self.languages_for(deck)):
-                for view_rank, view in enumerate(self.versions_for(deck)):
+            # The language and view last looked at first (the slide on screen), then the others in their usual order.
+            for language_rank, language in enumerate(_first(self.languages_for(deck), used.get("last_language"))):
+                for view_rank, view in enumerate(_first(self.versions_for(deck), used.get("last_view"))):
                     ready = _Once(lambda deck=deck, view=view, language=language:
                                   deck_context.in_deck_ready(self.ctx, deck, view, language))
                     try:
                         if resolution is None:
                             resolution = deck_language.resolve(deck)
-                        units = deck_units(self.ctx, deck, view, language, start_at, ready, resolution=resolution)
+                        units = deck_units(self.ctx, deck, view, language, start_at, ready, resolution=resolution,
+                                           window=window)
                     except Exception:  # noqa: BLE001 -- a deck that cannot be read now is tried again next time
                         deck_clean = False          # and none of its renders is deleted
                         continue
@@ -540,7 +586,7 @@ class BackgroundRenderer:
                 single.add(unit.label)
                 last_try.add(unit.label)
         self._last_try = last_try
-        self._single = single | self._slow
+        self._single = single | {label for label, cap in self._cap.items() if cap <= 1}
         self._counted = counted
         with self._working_lock:
             self._failure_keys = failure_keys
@@ -638,10 +684,17 @@ class BackgroundRenderer:
             self._changed()
             return
         self._watch_open_deck()
+        if self._refocus and self.gate.reason() is None:
+            self._replan.set()
         if self._replan.is_set() or now - self._planned_at > REPLAN_SECONDS or (
                 not self._plan and self.progress.left and not self.scheduler.pending() and now - self._planned_at > MIN_REPLAN_SECONDS):
             self._replan.clear()
+            # Taken before the scan, which can run for seconds: a move to another slide while it runs (refocus() from
+            # the GUI thread) stays set for the next step instead of being cleared with the one this scan answers.
+            refocused, self._refocus = self._refocus, False
+            scan_started = self._clock()
             plan = self.scan()
+            plan = self._without_finished(plan, scan_started)
             with self._plan_lock:
                 self._plan = plan
                 first = plan[0][1].deck if plan else None
@@ -649,7 +702,9 @@ class BackgroundRenderer:
             # opened the open deck's units would wait behind the old deck's. A queued job of another deck than the
             # plan's first goes back to the plan (this scan lists it as outstanding again); running ones finish.
             changed, self._open_changed = self._open_changed, False
-            if changed:         # an edit of the open deck's own file (its footer, say) made the queued renders of it stale
+            # An edit of the open deck's own file (its footer, say) made the queued renders of it stale; after a move to
+            # another slide, view or language they are in the old order: either way they go back to the plan.
+            if changed or refocused:
                 self.scheduler.drop_queued(P_IDLE, lambda job: (job.group or "").startswith("other:"))
             elif first is not None:
                 self.scheduler.drop_queued(P_IDLE, lambda job: job.group in (None, first) or job.group.startswith("other:"))
@@ -666,6 +721,23 @@ class BackgroundRenderer:
         if self.progress.paused_because != before:
             self.trace(f"planner: {self.progress.paused_because or 'may render'}")
         self._changed()
+
+    def _without_finished(self, plan: list, scan_started: float) -> list:
+        """`plan` without the units a job found current while the scan ran: the scan looked at them before, and they
+        went round again as a store hit each (2026-12-03: a slide finished at 12:01:35 was started again at 12:01:50).
+        They count as current in the progress the scan made."""
+        with self._working_lock:
+            done = {label for label, at in self._finished_at.items() if at >= scan_started}
+            self._finished_at = {label: at for label, at in self._finished_at.items() if at >= scan_started}
+        if not done:
+            return plan
+        kept = []
+        for rank, unit in plan:
+            if unit.label in done:
+                self._count_fresh(unit)
+            else:
+                kept.append((rank, unit))
+        return kept
 
     def _watch_open_deck(self) -> None:
         """Replan at once when the open deck's file was edited (2026-11-23: after a change of the footer wording the
@@ -714,6 +786,7 @@ class BackgroundRenderer:
         batch = [first]
         if first.label in self._single:
             return batch
+        size = min(size, self._cap.get(first.label, size))
         ids = {slide_language.bare_id(first.id_slug)}
         same = lambda u: (u.deck, u.view, u.language, u.preamble_text) == (first.deck, first.view, first.language, first.preamble_text)
         while len(batch) < size and i < len(self._plan) and same(self._plan[i][1]):
@@ -721,8 +794,8 @@ class BackgroundRenderer:
             bare = slide_language.bare_id(unit.id_slug)
             if unit.label in on_its_way:
                 del self._plan[i]
-            elif bare in ids or unit.label in self._single:
-                i += 1                  # waits for a later batch, or for its own job
+            elif bare in ids or unit.label in self._single or self._cap.get(unit.label, size) < size:
+                i += 1                  # waits for a later batch (a smaller one, after a timeout), or for its own job
             else:
                 ids.add(bare)
                 batch.append(self._plan.pop(i)[1])
@@ -853,7 +926,7 @@ class BackgroundRenderer:
         units, requests = job.payload
         self._set_working(job.key, True)
         self.trace(f"start {job.key}")
-        watchdog = threading.Timer(JOB_SECONDS + UNIT_SECONDS * len(units), self._job_too_slow, args=(job, cancel))
+        watchdog = threading.Timer(self.time_limit(len(units)), self._job_too_slow, args=(job, cancel))
         watchdog.daemon = True
         watchdog.start()
         try:
@@ -867,6 +940,8 @@ class BackgroundRenderer:
                     found = self.resolver.lookup(unit, validation=validation)
                     if found.state is render_key.Freshness.FRESH:
                         self.store.link_decks(found.record['key'], [unit.deck])
+                        with self._working_lock:
+                            self._finished_at[unit.label] = self._clock()
                         self._count_fresh(unit)
                 elif result.status == 'failed':
                     self._failed(unit, RuntimeError(result.error))
@@ -884,28 +959,37 @@ class BackgroundRenderer:
             self._after_timeout(job, units)
             self.trace(f"end {job.key}{' (stopped)' if cancel.is_set() else ''}")
 
+    def time_limit(self, units: int) -> float:
+        """Seconds a job of `units` slides may run: JOB_SECONDS + UNIT_SECONDS a slide, times how many renders run
+        per processor core now (at least 1, at most MAX_LOAD_FACTOR)."""
+        running = len(self.scheduler.running_jobs())
+        load = min(MAX_LOAD_FACTOR, max(1.0, running / max(1, os.cpu_count() or 1)))
+        return (JOB_SECONDS + UNIT_SECONDS * units) * load
+
     def _job_too_slow(self, job: Job, cancel) -> None:
         """The watchdog: a render ran far longer than any slide needs (a hung LaTeX or helper process). Stop it; its
-        units are not current, so the planner hands them out again, one slide at a time (_after_timeout)."""
+        units are not current, so the planner hands them out again, in batches half as large (_after_timeout)."""
         self.trace(f"timeout {job.key}: stopped after {self.scheduler._clock() - job.started:.0f} s")
         with self._working_lock:
             self._timed_out.add(job.key)
         cancel.request_stop(wait=False)
 
     def _after_timeout(self, job: Job, units) -> None:
-        """A job the watchdog stopped: its slides are rendered on their own next time, and one that is too slow
-        even then is left alone until the next start."""
+        """A job the watchdog stopped: its slides go into batches half as large next time (a batch of 2 or 1: each
+        on its own), and one that is too slow even on its own is left alone until the next start."""
+        half = max(1, len(units) // 2)
         with self._working_lock:
             if job.key not in self._timed_out:
                 return
             self._timed_out.discard(job.key)
             for unit in units:
                 self._timeouts[unit.label] += 1
-                self._slow.add(unit.label)
+                self._cap[unit.label] = min(self._cap.get(unit.label, half), half)
                 if len(units) == 1 and self._timeouts[unit.label] >= TIMEOUTS_BEFORE_GIVING_UP:
                     self._gave_up.add(unit.label)
         self.trace(f"timeout {job.key}: {len(units)} units will be tried again" + (
-            " (left alone)" if len(units) == 1 and units[0].label in self._gave_up else ""))
+            " (left alone)" if len(units) == 1 and units[0].label in self._gave_up else
+            f", in batches of at most {half}" if half > 1 else ", each on its own"))
         self.replan()
 
     def _count_fresh(self, unit: render_key.Unit) -> None:
@@ -1049,6 +1133,12 @@ class _CurrentKeys:
     decks: frozenset
     scopes: frozenset
     at: float
+
+
+def _first(items: list[str], wanted: Optional[str]) -> list[str]:
+    """`items` with `wanted` (a view or language code, any case) moved to the front, if it is one of them."""
+    match = next((item for item in items if wanted and item.upper() == wanted.upper()), None)
+    return items if match is None else [match] + [item for item in items if item != match]
 
 
 def _scope_of(label: str) -> tuple:

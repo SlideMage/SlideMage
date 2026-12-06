@@ -121,15 +121,36 @@ def manual_units(project, renderer, view="instructor", *, start_at=None, context
     return background_renders.deck_units(project, deck, view, "EN", start_at, context_ready)
 
 
-def test_units_of_a_deck_follow_deck_order_and_start_at_the_last_slide(project, store, raster):
+def test_around_renders_windows_round_the_active_slide_alternately_before_and_after():
+    around = background_renders.around
+    items = list(range(100))
+    order = around(items, 50, 16)
+    assert order[:16] == list(range(43, 59))            # A-7 .. A+8
+    assert order[16:32] == list(range(27, 43))          # A-23 .. A-8
+    assert order[32:48] == list(range(59, 75))          # A+9 .. A+24
+    assert order[48:64] == list(range(11, 27))
+    assert order[64:80] == list(range(75, 91))
+    # The start is reached: the rest before it (shorter than a window), then only outward after.
+    assert order[80:91] == list(range(0, 11)) and order[91:] == list(range(91, 100))
+    assert sorted(order) == items
+    near_start = around(items, 3, 16)
+    assert near_start[:12] == list(range(0, 12)) and near_start[12:] == list(range(12, 100))
+    near_end = around(items, 98, 16)
+    assert near_end[:9] == list(range(91, 100)) and near_end[9:25] == list(range(75, 91))
+    assert around(items, 5, 1)[:5] == [5, 4, 6, 3, 7]
+    assert around([], 0, 16) == [] and around(items[:5], 9, 16) == items[:5]
+
+
+def test_units_of_a_deck_follow_deck_order_and_start_round_the_last_slide(project, store, raster):
     r = make(project, store, raster)
     deck = deck_named(r, "slidemage-manual")
     units = manual_units(project, r)
     assert len(units) > 20 and units[0].frame_number == 1 and all(u.view == "instructor" for u in units)
     middle = units[10].id_slug
     bare = middle.split("-")[0]
-    wrapped = manual_units(project, r, start_at=bare)
-    assert wrapped[0].id_slug == middle and [u.id_slug for u in wrapped] == [u.id_slug for u in units[10:] + units[:10]]
+    windowed = background_renders.deck_units(project, deck, "instructor", "EN", bare, window=4)
+    assert [u.id_slug for u in windowed] == [u.id_slug for u in background_renders.around(units, 10, 4)]
+    assert [u.id_slug for u in windowed[:4]] == [u.id_slug for u in units[9:13]]
     for view in VIEWS:
         units = background_renders.deck_units(project, deck, view, "EN", context_ready=lambda: True)
         rows = deck_outline.outline_rows(project, deck, view, "EN")
@@ -137,6 +158,65 @@ def test_units_of_a_deck_follow_deck_order_and_start_at_the_last_slide(project, 
         assert [(u.id_slug, u.frame_number) for u in units] == [(row.call.id_slug, row.frame_number) for row in visible]
         # The manual repeats \slidestep calls, with hidden steps between the visible ones.
         assert any(row.frame_number != row.position for row in visible)
+
+
+def test_the_sweep_starts_with_the_view_and_slides_on_screen(project, store, raster, monkeypatch):
+    r = make(project, store, raster, batch=4)
+    manual = deck_named(r, "slidemage-manual")
+    monkeypatch.setattr(r, "ordered_decks", lambda: [manual])
+    bare = background_renders.deck_units(project, manual, "after-course", "EN")[10].id_slug.split("-")[0]
+    store.touch_deck(manual.name, opened=True, slide=bare, view="after-course", language="en")
+    plan = r.scan()
+    assert list(dict.fromkeys(u.view for _, u in plan)) == ["after-course", "instructor", "during-course"]
+    expected = background_renders.deck_units(project, manual, "after-course", "EN", bare, window=4)
+    assert [u.id_slug for _, u in plan if u.view == "after-course"] == [u.id_slug for u in expected]
+    assert background_renders._first(["EN", "DE"], "de") == ["DE", "EN"]
+    assert background_renders._first(list(VIEWS), None) == list(VIEWS)
+
+
+def test_a_move_during_the_rescan_is_kept_for_the_next_step(project, store, raster, monkeypatch):
+    """2026-11-30 review: the flag was cleared after the scan, so a move made while it ran was lost."""
+    r = make(project, store, raster)
+    manual = deck_named(r, "slidemage-manual")
+    monkeypatch.setattr(r, "_open_deck", lambda: manual)
+    limit_to_instructor(r, manual, monkeypatch)
+    scan = r.scan
+
+    def moved_meanwhile():
+        plan = scan()
+        r.refocus()                     # the user clicked another slide while the decks were read
+        return plan
+
+    monkeypatch.setattr(r, "scan", moved_meanwhile)
+    r.refocus()
+    r.tick()
+    assert r._refocus                   # still to answer at the next step
+
+
+def test_a_move_to_another_slide_reorders_the_queue_once_rendering_may_start(project, store, raster, monkeypatch):
+    r = make(project, store, raster)
+    manual = deck_named(r, "slidemage-manual")
+    monkeypatch.setattr(r, "_open_deck", lambda: manual)
+    limit_to_instructor(r, manual, monkeypatch)
+
+    def first_queued():
+        return min(r.scheduler.jobs(P_IDLE), key=lambda job: job.order()).payload[0][0].id_slug
+
+    units = manual_units(project, r)
+    r.tick()
+    assert first_queued() == units[0].id_slug
+    bare = units[10].id_slug.split("-")[0]
+    store.touch_deck(manual.name, slide=bare)
+    r.refocus()
+    r.gate.last_input = 999.0                   # the user is at work: no rescan yet, the queue stays as it is
+    r.tick()
+    assert r._refocus and first_queued() == units[0].id_slug
+    r.gate.last_input = 0.0
+    r.tick()
+    expected = background_renders.deck_units(project, manual, "instructor", "EN", bare, window=1)
+    assert not r._refocus and first_queued() == expected[0].id_slug
+    order = sorted(r.scheduler.jobs(P_IDLE), key=lambda job: job.order())
+    assert [job.payload[0][0].id_slug for job in order] == [u.id_slug for u in expected[:len(order)]]
 
 
 def test_inserting_a_slide_plans_only_the_new_numbers_and_units(project, store, raster):
@@ -238,7 +318,7 @@ def test_failed_background_build_tracks_its_own_inputs_and_retries_after_repair(
 def test_the_planner_orders_decks_and_views_and_counts_scheduled_renders(project, store, raster, monkeypatch):
     tex = FakeTeX(project)
     r = make(project, store, raster, tex=tex)
-    manual, copy = (deck_named(r, name) for name in ("slidemage-manual", "slidemage-manual-copy"))
+    manual, copy = (deck_named(r, name) for name in ("slidemage-manual", "slidemage-workshop"))
     clock = [100.0]
     store._clock = lambda: clock[0]
     store.touch_deck(manual.name, opened=True)
@@ -285,7 +365,7 @@ def test_the_planner_orders_decks_and_views_and_counts_scheduled_renders(project
 def test_a_full_store_renders_only_the_protected_decks_and_says_why_the_rest_waits(project, store, raster):
     tex = FakeTeX(project, pages=1)
     r = make(project, store, raster, tex=tex)
-    manual, copy = deck_named(r, "slidemage-manual"), deck_named(r, "slidemage-manual-copy")
+    manual, copy = deck_named(r, "slidemage-manual"), deck_named(r, "slidemage-workshop")
     unit = background_renders.deck_units(project, copy, "instructor", "EN")[0]
     render_unit(r, unit)
     background_renders.app_settings.set(project, background_renders.LIMIT_GB_KEY, store.total_bytes() / 1024 ** 3)
@@ -424,6 +504,9 @@ def test_a_compile_imports_unchanged_slides_and_skips_frozen_plus_or_edited_slid
                                    encoding="utf-8")
     assert frozen.name in "\n".join(slide_versioning.saved_version_lines(project, deck, "EN"))
     crlf.source_path.write_bytes(crlf.source_path.read_text(encoding="utf-8").replace("\n", "\r\n").encode("utf-8"))
+    # Files written before the compile starts must be clearly older than it: on the Windows runners a file's time and
+    # time.time() can differ by a few ms, and the CRLF slide then counted as changed during the compile (2026-11-30).
+    time.sleep(0.05)
     started = time.time()
     job = compiler.CompileJob(deck, "instructor", None)
     pdf = _compiled_pdf(tmp_path, units)
@@ -768,7 +851,7 @@ def test_repeated_slide_calls_keep_their_current_renders_and_stop_replanning(pro
 
 
 def test_the_leftovers_in_a_store_are_cleared_once_and_only_what_the_scan_read(project, store, raster):
-    background_renders.app_settings.set(project, background_renders.DECKS_OFF_KEY, ["slidemage-manual-copy"])
+    background_renders.app_settings.set(project, background_renders.DECKS_OFF_KEY, ["slidemage-workshop"])
     r = make(project, store, raster)
     deck = deck_named(r, "slidemage-manual")
     unit = manual_units(project, r)[1]
@@ -779,9 +862,9 @@ def test_the_leftovers_in_a_store_are_cleared_once_and_only_what_the_scan_read(p
     stale = _leftover(store, unit.label, deck.name, "a" * 64)                                   # an old key
     removed = _leftover(store, "slidemage-manual:zzz-EN-Gone:instructor:EN", deck.name, "b" * 64)   # not in the deck
     german = _leftover(store, "slidemage-manual:1jh-EN-Title-Slide:instructor:DE", deck.name, "c" * 64)  # not swept
-    off = _leftover(store, "slidemage-manual-copy:zzz-EN-Gone:instructor:EN", "slidemage-manual-copy", "d" * 64)
+    off = _leftover(store, "slidemage-workshop:zzz-EN-Gone:instructor:EN", "slidemage-workshop", "d" * 64)
     shared = _leftover(store, "slidemage-manual:zzz-EN-Gone:during-course:EN", deck.name, "e" * 64)
-    store.link_decks(shared, ["slidemage-manual-copy"])                     # also a render of the deck switched off
+    store.link_decks(shared, ["slidemage-workshop"])                     # also a render of the deck switched off
     no_deck = _leftover(store, "-:zzz-EN-Gone:instructor:EN", "", "9" * 64)
     r.scan()
     assert not store._exists(stale) and not store._exists(removed)
@@ -906,38 +989,80 @@ class HangingTeX(FakeTeX):
         raise RuntimeError("stopped")
 
 
-def test_watchdog_retries_a_hung_batch_one_slide_at_a_time_and_stops_retrying(project, store, raster, monkeypatch):
+def test_watchdog_halves_a_hung_batch_down_to_single_slides_and_stops_retrying(project, store, raster, monkeypatch):
+    """2026-12-03: a 16-slide batch that timed out sent every one of its slides to a render of its own for the rest of
+    the session. Now each timeout halves the batch (here 4, 2, then 1), and a slide too slow on its own is left
+    alone."""
     monkeypatch.setattr(background_renders, "JOB_SECONDS", 0.4)
     monkeypatch.setattr(background_renders, "UNIT_SECONDS", 0.0)
     r = make(project, store, raster, tex=HangingTeX(project, pages=1), batch=4)
     deck = deck_named(r, "slidemage-manual")
     store.touch_deck(deck.name, opened=True)
     r.tick()
-    job = min(r.scheduler.jobs(P_IDLE), key=lambda job: job.order())
-    labels = {unit.label for unit in job.payload[0]}
-    assert len(labels) > 1
+    assert all(len(job.payload[0]) == 4 for job in r.scheduler.jobs(P_IDLE))
     started = time.monotonic()
-    assert r.scheduler.run_next()
+    assert r.scheduler.run_next()                                # whichever job runs first times out
     assert time.monotonic() - started < 10
-    assert labels <= r._slow and all(r._timeouts[label] == 1 for label in labels)
-    assert not labels & r._gave_up
+    labels = set(r._cap)
+    assert len(labels) == 4 and all(r._cap[label] == 2 and r._timeouts[label] == 1 for label in labels)
+    assert not labels & r._single and not labels & r._gave_up
 
     r.scheduler.cancel_group(deck.name)
     r.tick()
-    assert labels <= r._single
-    retry = min(r.scheduler.jobs(P_IDLE), key=lambda job: job.order())
-    [unit] = retry.payload[0]
-    assert unit.label in labels
+    halves = [job for job in r.scheduler.jobs(P_IDLE) if {u.label for u in job.payload[0]} <= labels]
+    assert halves and all(len(job.payload[0]) == 2 for job in halves)      # half the batch, not one slide each
     assert r.scheduler.run_next()
-    assert unit.label in r._gave_up
-    assert all(planned.label != unit.label for _, planned in r.scan())
+    pair = {label for label, cap in r._cap.items() if cap == 1}
+    assert len(pair) == 2 and pair <= labels
+
+    r.scheduler.cancel_group(deck.name)
+    r.tick()
+    assert pair <= r._single
+    for _ in range(20):                                          # the single renders of the pair time out too
+        if pair & r._gave_up:
+            break
+        assert r.scheduler.run_next()
+    gave_up = pair & r._gave_up
+    assert gave_up                                               # too slow on its own: left alone
+    assert all(planned.label not in gave_up for _, planned in r.scan())
+
+
+def test_the_time_limit_grows_with_the_renders_running_per_core(project, store, raster, monkeypatch):
+    r = make(project, store, raster)
+    monkeypatch.setattr(background_renders.os, "cpu_count", lambda: 4)
+    running = []
+    monkeypatch.setattr(r.scheduler, "running_jobs", lambda: running)
+    base = background_renders.JOB_SECONDS + background_renders.UNIT_SECONDS * 16
+    running[:] = [object()] * 2
+    assert r.time_limit(16) == base                                   # fewer renders than cores
+    running[:] = [object()] * 8
+    assert r.time_limit(16) == base * 2
+    running[:] = [object()] * 40
+    assert r.time_limit(16) == base * background_renders.MAX_LOAD_FACTOR
+
+
+def test_a_slide_a_job_finished_while_the_scan_ran_is_not_planned_again(project, store, raster):
+    """2026-12-03: the scan looked at a slide before its render was stored, so it was queued again and rendered as
+    a store hit 15 s after it finished."""
+    r = make(project, store, raster)
+    deck = deck_named(r, "slidemage-manual")
+    store.touch_deck(deck.name, opened=True)
+    plan = r.scan()
+    assert plan
+    finished = plan[0][1]
+    r._finished_at[finished.label] = 10.0
+    kept = r._without_finished(plan, 5.0)                    # finished after the scan started: dropped, counted
+    assert finished.label not in {unit.label for _rank, unit in kept} and len(kept) == len(plan) - 1
+    assert finished.label in r._counted
+    r._finished_at[finished.label] = 1.0
+    assert r._without_finished(plan, 5.0) == plan            # finished before: the scan saw it as it is
 
 
 def test_editing_the_open_deck_replans_at_once_and_drops_the_queued_renders_of_its_old_text(project, store, raster):
     deck = deck_named(make(project, store, raster), "slidemage-manual")
     r = make(project, store, raster, open_deck=deck)
     r.tick()                                                  # the first step notes the deck file
-    for key, group in (("stale-open", deck.name), ("stale-other", "slidemage-manual-copy")):
+    for key, group in (("stale-open", deck.name), ("stale-other", "slidemage-workshop")):
         r.scheduler.submit(key, (("x",), ()), P_IDLE, (0,), group=group)
     stat = deck.path.stat()
     os.utime(deck.path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 5_000_000_000))      # edited: another mtime

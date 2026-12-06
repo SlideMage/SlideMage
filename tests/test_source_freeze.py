@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import shutil
 import sys
+import traceback
 
 from slidemage.project import ProjectContext
 
@@ -14,6 +15,9 @@ from conftest import EXAMPLE, build_window
 def test_deck_source_stays_open_after_include_removal_and_saves_on_close(qapp, monkeypatch, tmp_path):
     errors = []
     monkeypatch.setattr(sys, "excepthook", lambda *args: errors.append(args))
+    # The manual deck is read-only outside the repository's example/ (slide_protection.manual_reason); this test is
+    # about editing a deck's source, so the author's switch is on.
+    monkeypatch.setenv("SLIDEMAGE_EDIT_MANUAL", "1")
     root = tmp_path / "example"
     shutil.copytree(EXAMPLE, root)
     window = build_window(monkeypatch, ProjectContext.at(root))
@@ -35,7 +39,8 @@ def test_deck_source_stays_open_after_include_removal_and_saves_on_close(qapp, m
     assert source.dirty
     assert source.write_now()
     qapp.processEvents()
-    assert not errors, errors
+    # The whole traceback in the message: CI's log cut it off once (2026-11-30, Windows, an editor already deleted).
+    assert not errors, "".join("".join(traceback.format_exception(*error[:3])) for error in errors)
     assert window.centre.source.file_for(deck.path) is source
     assert window.centre.source.current is source
 

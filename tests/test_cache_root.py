@@ -2,7 +2,6 @@
 import os
 import time
 
-import pytest
 
 from slidemage import housekeeping, preview_build, project, render_store
 from slidemage.project import ProjectContext

@@ -40,6 +40,7 @@ from PySide6.QtWidgets import (
 
 from ... import timing
 from ... import ai_review, deck_editor, deck_language, deck_outline, deck_scan, preview_thumbnails, reveal_steps, slide_language, topic_blocks
+from ... import slide_add, slide_protection
 from ...deck_editor import BASE_MACROS, DeckUndo, StaleFileError, VERSIONED_MACROS
 from ...deck_outline import SectionRow, SlideRow
 from ...deck_scan import Chapter, Deck
@@ -133,6 +134,14 @@ class SlideList(QWidget):
         self.review_filter.toggled.connect(self._apply_filter)
         layout.addWidget(self.review_filter)
 
+        self.note = QLabel()
+        self.note.setObjectName(q.SLIDES_NOTE)
+        self.note.setWordWrap(True)
+        layout.addWidget(self.note)
+        self.add_first = Button("Add first slide", "secondary", compact=True)
+        self.add_first.clicked.connect(lambda: self.add_slide())
+        layout.addWidget(self.add_first)
+
         self.tree = SlideTree(theme, state)
         self.tree.currentItemChanged.connect(self._on_current_changed)
         self.tree.itemSelectionChanged.connect(self._on_selection_changed)
@@ -150,11 +159,6 @@ class SlideList(QWidget):
         self.stack.addWidget(self.tree)
         self.stack.addWidget(self.placeholder)
         layout.addWidget(self.stack, 1)
-
-        self.note = QLabel()
-        self.note.setObjectName(q.SLIDES_NOTE)
-        self.note.setWordWrap(True)
-        layout.addWidget(self.note)
 
         self.bulk_bar = self._build_bulk_bar()
         layout.addWidget(self.bulk_bar)
@@ -234,7 +238,7 @@ class SlideList(QWidget):
             self.placeholder_back.setText(back)
             self.placeholder_back.setVisible(bool(back))
         self.stack.setCurrentWidget(self.placeholder if shown else self.tree)
-        for part in (self.find, self.review_filter, self.bulk_bar):
+        for part in (self.find, self.review_filter, self.add_first, self.bulk_bar):
             part.setEnabled(not shown)
 
     def _build_bulk_bar(self) -> QWidget:
@@ -350,7 +354,7 @@ class SlideList(QWidget):
             try:
                 widget._thumbnails_finished.emit((ticket, deck.path, view, language,
                                                    selected_paths, buffers, value))
-            except RuntimeError:
+            except (RuntimeError, TypeError):    # the list is being deleted (PySide says TypeError then)
                 pass
 
         future.add_done_callback(done)
@@ -619,9 +623,11 @@ class SlideList(QWidget):
             head.setHidden((bool(words) or self.review_filter.isChecked()) and not shown)
             matches += shown
         self.tree.show_sections(all_open=bool(words) or self.review_filter.isChecked())
+        empty = bool(self.deck) and not self.tree.slide_items() and not words
+        self.add_first.setVisible(empty)
         if not self.deck:
             self.note.setText("")
-        elif not self.tree.slide_items() and not words:
+        elif empty:
             self.note.setText("This deck has no slides yet.")
         elif not matches:
             self.note.setText("No slide matches. Search all files with Ctrl+K.")
@@ -1163,6 +1169,9 @@ class SlideList(QWidget):
         \\SMFinalStateForStudents no deck needs any longer) and says (path, text before, text after); Undo then
         takes that back with the deck edit."""
         deck = deck_scan.read_deck(source) if source is not None and source != self.deck.path else self.deck
+        if reason := slide_protection.manual_reason(self.app.project, deck.path):
+            self.toast.show_message(reason)
+            return False
         previous = deck.text
         try:
             new = change(deck.path, previous)
@@ -1324,6 +1333,8 @@ class SlideList(QWidget):
         focused one by default), else at the end of the deck. Duplicate and Translate start from
         that slide, a translation on the language `target`."""
         deck = self.deck
+        if self._manual_refused(source, id_slug):
+            return
         row = (next((r for r in self.rows() if r.call.id_slug == id_slug), None) if id_slug
                else self._current_row())
         if row is not None:
@@ -1337,6 +1348,29 @@ class SlideList(QWidget):
             QMessageBox.critical(self, "Add slide", str(exc))
             return
         self._open_add(insert_at, indent, "at the end of the deck", id_slug, source, target)
+
+    def _manual_refused(self, source: str, id_slug: Optional[str]) -> bool:
+        """In the read-only SlideMage manual (slide_protection.manual_reason) nothing is added to the deck: a
+        duplicate becomes the user's own slide, in no deck yet, opened in the Source view; anything else is refused
+        with the reason. False when the deck may be changed."""
+        reason = slide_protection.manual_reason(self.app.project, self.deck.path)
+        if reason is None:
+            return False
+        row = (next((r for r in self.rows() if r.call.id_slug == id_slug), None) if id_slug
+               else self._current_row())
+        if source != "duplicate" or row is None:
+            self.toast.show_message(reason)
+            return True
+        ctx, picked = self.app.project, row.call.id_slug
+        try:
+            created = slide_add.create_copy(ctx, picked, slide_add.slug_of(ctx, picked))
+        except (OSError, ValueError) as exc:
+            QMessageBox.critical(self, "Duplicate slide", str(exc))
+            return True
+        self.app.open_slide_editor(created.path, tab=True)
+        self.toast.show_message(f"{created.id_slug} is your own copy of {picked}, in no deck yet: "
+                                "add it to one of your decks with Add slide.")
+        return True
 
     def _add_slide_to(self, section: SectionRow, at_start: bool = False) -> None:
         """Open the Add slide sheet for the end of `section`, or for its start (just below its marker line)."""

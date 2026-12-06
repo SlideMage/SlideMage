@@ -53,7 +53,6 @@ class SlideNav(Card):
     find_entered = Signal(str)    # an id or id-slug typed or picked
     view_changed = Signal()       # the user chose another filter or order
     rescan_clicked = Signal()
-    back_clicked = Signal()
 
     def __init__(self, theme) -> None:
         super().__init__()
@@ -64,18 +63,18 @@ class SlideNav(Card):
         self.shown: list[image_review.SlideView] = []
         self._counts: list[int] = [0] * len(image_review.FILTERS)
         self.languages: tuple[str, ...] = ("de",)     # where Missing a translation looks (the page sets them)
-        self.setFixedWidth(340)
+        # The window shows it in the left column, where the slide list is, and as flat as the list (docs/plans/page-tabs.md).
+        self.setObjectName(q.SURFACE)
+        self.layout().setContentsMargins(0, 0, SPACE.sm, 0)
+        self.setMinimumWidth(220)           # the slide list's (slide_list.MIN_WIDTH): the column is dragged as narrow
         layout = self.layout()
         layout.setSpacing(SPACE.lg)
 
         head = QHBoxLayout()
-        back = IconButton("arrow_back", "Back to the slides", size=20)
-        back.clicked.connect(self.back_clicked)
         title = QLabel("Image descriptions")
         title.setObjectName(q.DETAILS_TITLE)
         rescan = IconButton("refresh", "Rescan the slides for images")
         rescan.clicked.connect(self.rescan_clicked)
-        head.addWidget(back)
         head.addWidget(title, 1)
         head.addWidget(rescan)
         layout.addLayout(head)
@@ -110,6 +109,9 @@ class SlideNav(Card):
 
         self.slide_list = QListWidget()
         self.slide_list.setObjectName(q.IMAGE_LIST)
+        # As wide as the slide list's column: long titles are cut with "...", never scrolled sideways.
+        self.slide_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.slide_list.setTextElideMode(Qt.TextElideMode.ElideRight)
         self.slide_list.currentRowChanged.connect(self._on_row)
         layout.addWidget(self.slide_list, 1)
         self._icons: dict[str, QIcon] = {}

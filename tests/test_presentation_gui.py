@@ -7,7 +7,7 @@ import time
 
 import pytest
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
-from PySide6.QtGui import QColor, QWheelEvent
+from PySide6.QtGui import QColor, QMouseEvent, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel
 
@@ -405,10 +405,18 @@ def settled(controller, *canvases_, seconds=5.0):
 
 
 def hover(canvas, fraction, until, seconds=5.0):
-    """Retry mouse moves until Qt delivers the hover event."""
+    """Retry mouse moves until Qt delivers the hover event. QTest.mouseMove without a button does not reach the
+    widget on Linux's offscreen platform (CI, 2026-11-30), so after it the move is also sent to the canvas itself:
+    the test is about what the canvas does with a move, not about the platform's cursor."""
     deadline = time.monotonic() + seconds
     while True:
-        QTest.mouseMove(canvas, spot(canvas, fraction))
+        point = spot(canvas, fraction)
+        QTest.mouseMove(canvas, point)
+        QApplication.processEvents()
+        if until():
+            return
+        QApplication.sendEvent(canvas, QMouseEvent(QEvent.Type.MouseMove, QPointF(point), QPointF(canvas.mapToGlobal(point)),
+                                                   Qt.MouseButton.NoButton, Qt.MouseButton.NoButton, NO_MODIFIER))
         QApplication.processEvents()
         if until():
             return

@@ -3,6 +3,8 @@
 """Runs a presentation: picks the screens, opens the windows, maps keys, the wheel and clicks to the session."""
 from __future__ import annotations
 
+import logging
+import threading
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime
@@ -14,6 +16,7 @@ from PySide6.QtWidgets import (QColorDialog, QHBoxLayout, QLabel, QMenu, QMessag
                                QToolButton, QWidget, QWidgetAction)
 
 from ...presentation import layout
+from ...presentation.find_index import Cancelled, FindIndex, Hit, build_index
 from ...presentation.frame_map import FrameMap
 from ...presentation.keep_awake import KeepAwake
 from ...presentation.pdf_source import NOTES, SLIDE, PresentationDeck
@@ -21,9 +24,11 @@ from ...presentation.screens import ScreenInfo, choose_screens
 from ...presentation.session import TOOL_ERASER, TOOL_PEN, PresentationSession
 from ...presentation.settings import PresentationSettings
 from ...presentation.timer import PresentationTimer
+from ..background import run_in_background_with_progress
 from ..kit.tokens import STAGE
 from ..kit.widgets import ColorSwatchButton
 from .audience_window import AudienceWindow, PresenterWindow
+from .find_panel import FindPanel
 from .layout_view import build_layout
 from .big_clock import BigClock
 from .slide_canvas import SlideCanvas
@@ -43,6 +48,11 @@ Key = Qt.Key
 NEXT_KEYS = {Key.Key_Right, Key.Key_Down, Key.Key_PageDown, Key.Key_Space, Key.Key_Return, Key.Key_Enter}
 PREVIOUS_KEYS = {Key.Key_Left, Key.Key_Up, Key.Key_PageUp, Key.Key_Backspace}
 DIGITS = {getattr(Key, f"Key_{n}"): str(n) for n in range(10)}
+# Find's index is read in the background this long after the talk has started (the first slide comes first); Find
+# opened earlier starts it at once, at full speed.
+FIND_DELAY_MS = 2000
+
+_log = logging.getLogger(__name__)
 
 
 def screen_infos(screens: list[QScreen]) -> list[tuple[ScreenInfo, QScreen]]:
@@ -80,6 +90,17 @@ class PresentationController(QObject):
         self._digits = ""
         self._wheel = 0
         self._color_dialog: Optional[QColorDialog] = None
+        # Find (Ctrl+F): the index of the PDF's text, built in the background; the panel, made when first opened
+        self.find_index: Optional[FindIndex] = None
+        self.find_failed = False
+        self.find_panel: Optional[FindPanel] = None
+        self._find_started = False
+        self._find_progress = (0, deck.page_count)
+        self._find_cancel, self._find_hurry = threading.Event(), threading.Event()
+        self._find_timer = QTimer(self)
+        self._find_timer.setSingleShot(True)
+        self._find_timer.setInterval(FIND_DELAY_MS)
+        self._find_timer.timeout.connect(self._start_find_index)
         self.session.page_changed.connect(self._page_changed)
         self.session.link_requested.connect(self._link)
 
@@ -108,6 +129,7 @@ class PresentationController(QObject):
         if not self.dual:
             self.audience.show_toast("Only one screen: showing the slide full-screen. Esc ends the presentation.")
         (self.presenter if self.dual else self.audience).setFocus()
+        self._find_timer.start()
 
     @staticmethod
     def _place(window: QWidget, info: ScreenInfo, screen: Optional[QScreen], fullscreen: bool) -> None:
@@ -122,6 +144,10 @@ class PresentationController(QObject):
         if self.ended:
             return
         self.ended = True
+        self._find_timer.stop()
+        self._find_cancel.set()
+        self._find_hurry.set()
+        self.find_panel = None             # goes with its window
         self.accept_color()
         self.keep_awake.stop()
         self.session.set_pointer(None)
@@ -270,6 +296,7 @@ class PresentationController(QObject):
         def profile_clicked() -> None:
             self._profile_menu(profile).popup(profile.mapToGlobal(profile.rect().bottomLeft()))
 
+        button("Find", "Find text in the slides (Ctrl+F)", self.open_find)
         profile = button("Profile", "Choose the layout; P switches to the next one", profile_clicked)
         button("End", "End the presentation (Esc)", self.end)
         return bar
@@ -372,6 +399,79 @@ class PresentationController(QObject):
             return self._toast("Freeze needs a second screen: the projector and your view are the same here.")
         self.session.toggle_freeze()
 
+    # -- Find (Ctrl+F) -----------------------------------------------------------------
+
+    def _start_find_index(self) -> None:
+        """Read the PDF's text in a worker thread (a document of its own; the deck's stays on this thread)."""
+        if self._find_started or self.ended:
+            return
+        self._find_started = True
+        self._find_timer.stop()
+        path, frames, two_up = self.deck.path, self.frames, self.deck.two_up
+        cancel, hurry = self._find_cancel, self._find_hurry
+        run_in_background_with_progress(
+            lambda report: build_index(path, frames, two_up, cancel=cancel, hurry=hurry, report=report),
+            self._find_index_progress, self._find_index_done, parent=self, cancel=cancel, logger=_log)
+
+    def _find_index_progress(self, progress: tuple[int, int]) -> None:
+        self._find_progress = progress
+        if self.find_panel is not None:
+            self.find_panel.set_progress(*progress)
+
+    def _find_index_done(self, index: Optional[FindIndex], error: Optional[BaseException]) -> None:
+        if self.ended or isinstance(error, Cancelled):
+            return
+        if error is not None:
+            _log.warning("Find: the text of %s could not be read", self.deck.path, exc_info=error)
+        self.find_index, self.find_failed = index, index is None
+        if self.find_panel is not None:
+            self.find_panel.set_index(index)
+
+    def find_host(self) -> Optional[QWidget]:
+        """Where Find opens: the presenter window; with one screen the only window there is."""
+        return self.presenter if self.dual else self.audience
+
+    def open_find(self) -> None:
+        """Ctrl+F: open the Find panel (or select its query again). An index that is not ready yet is read at full
+        speed from now on."""
+        host = self.find_host()
+        if host is None or self.ended:
+            return
+        self._set_digits("")
+        if self.find_index is None and not self.find_failed:
+            self._find_hurry.set()
+            self._start_find_index()
+        if self.find_panel is None:
+            panel = FindPanel(host, self.deck, notes=self.settings.find_in_notes, current_slide=self.current_slide)
+            panel.jump.connect(self.jump_to_hit)
+            panel.notes_toggled.connect(self._set_find_in_notes)
+            panel.set_progress(*self._find_progress)
+            if self.find_index is not None or self.find_failed:
+                panel.set_index(self.find_index)
+            self.find_panel = panel
+        host.activateWindow()
+        self.find_panel.open()
+
+    def find_open(self) -> bool:
+        return self.find_panel is not None and self.find_panel.isVisible()
+
+    def current_slide(self) -> int:
+        """The slide number of the current page, as Find numbers its hits."""
+        page = self.session.page
+        if self.find_index is not None:
+            return next((number for number, (first, last) in enumerate(self.find_index.frames, start=1)
+                         if first <= page <= last), page + 1)
+        return self.frames.frame_of(page)[0] if self.frames is not None else page + 1
+
+    def jump_to_hit(self, hit: Hit) -> None:
+        """Go to the chosen slide, on the projector too (a frozen projector stays frozen); Alt+Left comes back."""
+        self.session.jump_to(hit.page)
+
+    def _set_find_in_notes(self, on: bool) -> None:
+        self.settings.find_in_notes = self._stored.find_in_notes = on
+        if self._save_settings is not None:
+            self._save_settings(self._stored)
+
     def next_profile(self) -> None:
         if not self.dual:
             return
@@ -447,6 +547,11 @@ class PresentationController(QObject):
         key, mods, session = event.key(), event.modifiers(), self.session
         ctrl, shift, alt = (bool(mods & m) for m in (Qt.KeyboardModifier.ControlModifier,
                                                       Qt.KeyboardModifier.ShiftModifier, Qt.KeyboardModifier.AltModifier))
+        if key == Key.Key_F and ctrl:
+            self.open_find()                # before F (Freeze), which does not look at Ctrl
+            return True
+        if self.find_open():
+            return True                     # the panel's keys never move the talk
         if key in DIGITS and not (ctrl or alt):
             self._set_digits((self._digits + DIGITS[key])[-4:])
             self._toast(f"Go to {self.number_word()} {self._digits}  (Enter)", 1500)
@@ -490,6 +595,8 @@ class PresentationController(QObject):
         return True
 
     def wheel(self, event) -> None:
+        if self.find_open():
+            return
         self._wheel += event.angleDelta().y()
         while abs(self._wheel) >= WHEEL_STEP:
             if self._wheel > 0:       # wheel up: back

@@ -103,8 +103,7 @@ def test_used_in_via_block_opens_the_deck(library):
                     "\\slide{abc-EN-Demo}\n\\slideblock{Topic}\n\\end{document}\n")
     focused = []
     app.slide_list = SimpleNamespace(focus=lambda block, slide_ids: focused.append((block, slide_ids)))
-    app.centre = object()
-    app.stack = SimpleNamespace(setCurrentWidget=lambda widget: None)
+    app.centre = SimpleNamespace(leave_page=lambda: None)      # the Library is a tab: opening a deck leaves it
     view = page.slides_view
     before = view.model.groups
     page.ensure_loaded()

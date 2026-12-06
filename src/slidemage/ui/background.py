@@ -32,6 +32,13 @@ from PySide6.QtWidgets import QApplication
 from .. import busy
 
 _running: dict[QThread, "_Watch"] = {}
+_before_quit_wait: list[Callable[[], None]] = []
+
+
+def before_quit_wait(hook: Callable[[], None]) -> None:
+    """Call `hook` when the application quits, before it waits for the threads: for whatever a thread could be
+    blocked on for long."""
+    _before_quit_wait.append(hook)
 
 
 class _Watch(QObject):
@@ -55,6 +62,8 @@ class _Watch(QObject):
 
 
 def _wait_for_threads() -> None:
+    for hook in _before_quit_wait:
+        hook()
     for thread in tuple(_running):
         thread.wait()
 

@@ -23,6 +23,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable, Optional
 
+import shiboken6
 from PySide6.QtCore import QPoint, Qt, Signal
 from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut, QTextCursor
 from PySide6.QtWidgets import (
@@ -37,7 +38,7 @@ from PySide6.QtWidgets import (
 from ...ai import routes
 from . import color_picker
 from .version_bar import VersionState
-from ... import languages, latex_edit, slide_templates, slide_versioning, theme_colors, view_themes
+from ... import languages, latex_edit, slide_versioning, theme_colors
 from ...latex_edit import (ASKS, INSERT_BLOCK_COMMANDS, INSERT_EXTERNAL_COMMANDS, INSERT_LIST_COMMANDS,
                            INSERT_PLACEMENT_COMMANDS, INSERT_VISIBILITY_COMMANDS, Insert, multilingual_for)
 from ...selection import NO_SELECTION, Selection, SelectionError, capture
@@ -99,6 +100,8 @@ class SourcePane(Surface):
         layout.addWidget(self._jump_bar)
         self._frozen_bar = self._build_frozen_bar()
         layout.addWidget(self._frozen_bar)
+        self._manual_bar = self._build_manual_bar()
+        layout.addWidget(self._manual_bar)
         self._stack = CurrentPageStack()
         self._stack.setObjectName(q.SURFACE)
         self._empty = QLabel()
@@ -218,6 +221,18 @@ class SourcePane(Surface):
         bar.setVisible(False)
         return bar
 
+    def _build_manual_bar(self) -> QWidget:
+        """Above a file of the read-only SlideMage manual: why it cannot be edited."""
+        bar = Surface()
+        row = QHBoxLayout(bar)
+        row.setContentsMargins(SPACE.lg, SPACE.xs, SPACE.lg, SPACE.xs)
+        self._manual_label = QLabel()
+        self._manual_label.setObjectName(q.SOURCE_NOTE)
+        self._manual_label.setWordWrap(True)
+        row.addWidget(self._manual_label, 1)
+        bar.setVisible(False)
+        return bar
+
     def _build_frozen_bar(self) -> QWidget:
         bar = Surface()
         row = QHBoxLayout(bar)
@@ -247,7 +262,13 @@ class SourcePane(Surface):
         return self._current
 
     def file_for(self, path: Path) -> Optional[SourceFile]:
-        return self._files.get(path)
+        """The open buffer of `path`, or None. A buffer whose widget or editor Qt has deleted already (seen on CI
+        2026-11-30: the assistant header's poll asked `is_blocked` and met a deleted editor) counts as closed."""
+        file = self._files.get(path)
+        if file is not None and not (shiboken6.isValid(file) and shiboken6.isValid(file.editor)):
+            self._files.pop(path, None)
+            return None
+        return file
 
     def dirty_files(self) -> list[SourceFile]:
         """Files whose buffer differs from the file: between a keystroke and its autosave, or for good
@@ -533,8 +554,11 @@ class SourcePane(Surface):
         self._save_button.setVisible(has and not file.is_slide and not autosave_on())
         self._save_button.setEnabled(has and file.dirty and not read_only)
         self._tools_button.setEnabled(has)
-        frozen = has and file.is_slide and not file.is_current_slide
+        manual = file.manual_reason if has else None
+        frozen = has and file.is_slide and not file.is_current_slide and not manual
         self._frozen_bar.setVisible(frozen)
+        self._manual_bar.setVisible(bool(manual))
+        self._manual_label.setText(manual or "")
         self._unlock_button.setEnabled(read_only)
         self._jump_bar.setVisible(has and file.is_bib)
 
@@ -642,15 +666,8 @@ class SourcePane(Surface):
         theme shows at once."""
         state = getattr(self.app, "state", None)
         deck = getattr(state, "deck", None)
-        project = self.app.project
-        mode = ""
-        if deck is not None:
-            view = getattr(state, "view", None)
-            template = view_themes.template_for(deck.text, view)
-            mode = view_themes.mode_for(deck.text, view)
-        else:
-            template = slide_templates.render_template(project)
-        return theme_colors.swatches(template, project.root, mode)
+        return theme_colors.deck_swatches(self.app.project, deck.text if deck is not None else None,
+                                          getattr(state, "view", None))
 
     def _open_color_menu(self) -> None:
         menu = PopoverMenu(self, min_width=300)

@@ -452,6 +452,7 @@ def add_slide(ctx: ToolContext, args: dict) -> str:
         if (source.parent != ctx.project.slides_dir.resolve()
                 or not source.name.endswith(slide_language.CURRENT_SUFFIX) or not source.is_file()):
             raise ToolError(f"'{args['translation_of']}' is not a slide. list_slides shows the ids.")
+        not_frozen(ctx.project, source)       # a manual slide gets no new language partner
         if slide_language.own_language(source_id_slug, languages.project_languages(ctx.project).codes) == language:
             raise ToolError(f"{source_id_slug} is already {language}; pass the target language.")
         if ctx.workspace.is_dirty(source):
@@ -548,15 +549,14 @@ def insert_slide(ctx: ToolContext, args: dict) -> str:
       "Draft the complete LaTeX frame body yourself, then create, insert, mark Not reviewed, render and "
       "show it in one call. deck defaults to the open deck; if given, it must name it. Invalid bodies write "
       "nothing; a compile failure keeps the slide for one edit. Use add_slide for skeletons or translations in place.",
-      {"title": {"type": "string", "description": "Slide title (plain text)."},
-       "slug": {"type": "string", "description": "Hyphenated letters and digits, e.g. Capital-Budgeting."},
+      {"slug": {"type": "string", "description": "Hyphenated letters and digits, e.g. Capital-Budgeting."},
        "body": {"type": "string", "description": "Complete LaTeX frame, without a document wrapper or managed header."},
        "deck": {"type": "string", "description": "Default: the open deck; if given, must name it."},
        "language": {"type": "string", "description": "A language code of the project in capitals (EN), or mult. Default: the edited language."},
        "after": {"type": "string", "description": "Slide id; default end of deck, or directly after the source for a translation."},
        "translation_of": {"type": "string", "description": "Source slide id; preserve its protected body regions."},
        "frame": {"type": "string", "enum": list(slide_add.FRAMES), "description": "Optional frame type."}},
-      ("title", "slug", "body"))
+      ("slug", "body"))
 def create_slide(ctx: ToolContext, args: dict) -> tuple[str, list[bytes]]:
     ctx.check_scope()
     deck = open_deck(ctx)
@@ -569,7 +569,7 @@ def create_slide(ctx: ToolContext, args: dict) -> tuple[str, list[bytes]]:
             raise ToolError(f"Requested deck '{wanted}' is not the open deck {deck.name}; no slide created.")
 
     check_deck()
-    slug, title = args["slug"].strip(), args["title"].strip()
+    slug = args["slug"].strip()
     if not slide_add.SLUG_RE.fullmatch(slug):
         raise ToolError("The slug may contain only letters, digits and single hyphens.")
     language = args.get("language") or ctx.workspace.context().language
@@ -580,6 +580,7 @@ def create_slide(ctx: ToolContext, args: dict) -> tuple[str, list[bytes]]:
         source = slide_or_file(ctx, args["translation_of"])
         if source.parent != ctx.project.slides_dir.resolve() or not source.name.endswith(slide_language.CURRENT_SUFFIX) or not source.is_file():
             raise ToolError("translation_of must name a live slide.")
+        not_frozen(ctx.project, source)       # a manual slide gets no new language partner
         source_id_slug = source.name.removesuffix(slide_language.CURRENT_SUFFIX)
         if slide_language.own_language(source_id_slug, languages.project_languages(ctx.project).codes) == language:
             raise ToolError(f"{source_id_slug} is already {language}; pass the target language.")

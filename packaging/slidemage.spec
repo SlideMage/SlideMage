@@ -85,6 +85,9 @@ STDLIB_LIST_FILE.write_text("\n".join(STDLIB_MODULES) + "\n", encoding="utf-8")
 # OpenConsole.exe a program in the Claude Code terminal got a console closed at once and ended before printing
 # anything, exit code -1073741510 (0xC000013A), up to v8.58.0.
 WINPTY_HELPERS = collect_data_files("winpty", includes=["*.exe"]) if sys.platform == "win32" else []
+# latex2mathml reads its symbol table (unimathsymbols.txt) when it is imported (transcript.py, v1.2.0): without it
+# the app ended at start with FileNotFoundError.
+LATEX2MATHML_DATA = collect_data_files("latex2mathml")
 
 # Bundled so a project created via "Open Project..."'s "not a project
 # yet -- create one?" offer (project.py's init_project()) can be seeded
@@ -145,6 +148,7 @@ a = Analysis(
         (str(STDLIB_LIST_FILE), "slidemage/plugins"),
         *TEMPLATE_DATAS,
         *WINPTY_HELPERS,
+        *LATEX2MATHML_DATA,
     ],
     hiddenimports=HIDDEN_IMPORTS,
 )

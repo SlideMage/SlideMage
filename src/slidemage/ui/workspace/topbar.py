@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The workspace's top bar (prototype v6): logo, deck switcher, "View as",
 EN/DE, save status, Preview/Split/Source/Details and Compile, under the window's menu bar (menus.py), which has
-every other command. While the Images page is open, a "Close images" button follows Compile (Images itself is in
-View and ⌘K).
+every other command. The Image descriptions page and the Library are tabs of the centre (docs/plans/page-tabs.md):
+their tab's x closes them.
 
 The bar changes the shared WorkspaceState for the things that are state (deck,
 view, language, mode) and reports every other click as a command id through
@@ -24,7 +24,7 @@ from ...deck_scan import Deck
 from ..kit.tokens import SPACE
 from ..kit import kit_qss as q
 from ..kit.fonts import FONT_DIR
-from ..kit.widgets import Button, DropdownButton, IconButton, SegmentedControl, SplitButton, _repolish
+from ..kit.widgets import DropdownButton, IconButton, SegmentedControl, SplitButton, _repolish
 from .menus import VIEW_LABELS, build_compile_menu, build_deck_menu, deck_key
 from .state import MODES, VIEWS
 
@@ -131,10 +131,6 @@ class TopBar(QWidget):
         self._compile = SplitButton("")
         self._compile.clicked.connect(lambda: self.command.emit(f"compile:{state.view}"))
         add(self._compile)
-        self._images = Button("Close images", "primary")
-        self._images.clicked.connect(lambda: self.command.emit("images"))
-        self._images.hide()
-        add(self._images)
         self._library = IconButton("collections_bookmark", "Library")
         self._library.setCheckable(True)
         self._library.clicked.connect(lambda: self.command.emit("library"))
@@ -182,11 +178,11 @@ class TopBar(QWidget):
     def _set_tab_order(self) -> None:
         """Tab and Shift+Tab follow the bar left to right, then go on into the slide list, the centre and the side
         panels (the window adds them to its splitter in that order). The widgets are chained once, all of them: a
-        hidden one ("Close images") and a segment that is not selected (roving) are skipped by visibility and focus
+        hidden one and a segment that is not selected (roving) are skipped by visibility and focus
         policy, whatever the density."""
         stops = [self._left_column, self._deck_button,
                  *self._views.buttons(), *self._languages.buttons(), *self._modes.buttons(), *self._compile.buttons(),
-                 self._images, self._library, self._right_column]
+                 self._library, self._right_column]
         for before, after in zip(stops, stops[1:]):
             QWidget.setTabOrder(before, after)
 
@@ -270,10 +266,6 @@ class TopBar(QWidget):
         for mode in MODES:
             if mode != "source":
                 self._modes.set_unavailable(mode, SOURCE_ONLY_TIP if source_only else None, clickable=True)
-
-    def set_images_open(self, is_open: bool) -> None:
-        self._images.setVisible(is_open)
-        self._update_density()
 
     def set_library_open(self, is_open: bool) -> None:
         self._library.setChecked(is_open)

@@ -66,15 +66,27 @@ summary = "Author-year citations and a reference list after APA 7."   # 1-120 ch
 author = "Jane Doe"
 homepage = "https://github.com/jdoe/slidemage-citation-apa"           # http(s)
 license = "LPPL-1.3c-or-later"            # what LICENSE says
+needs_tex = [                             # optional: TeX packages beyond what SlideMage needs itself
+    {file = "biblatex-chicago.sty", package = "biblatex-chicago"},
+]
 ```
 
 Rules (the app and the packing tool apply the same ones; a broken rule is refused with a sentence saying which):
 
-- Every field is required and text. `api_version`, `needs`, `network` and `layout` are refused: a citation format
+- Every field but `needs_tex` is required and text. `api_version`, `needs`, `network` and `layout` are refused: a citation format
   runs no Python and has no layout profile.
 - The `id` may not be the key of a format SlideMage ships (today `default`): a package cannot replace it.
 - `requires_slidemage` must accept the running SlideMage, or the package is not installed.
 - `SlideMage_citation_<id>.tex`, `README.md`, `CHANGELOG.md` and `LICENSE` must be there.
+- `needs_tex` (optional) lists TeX packages the citation format needs beyond SlideMage's own
+  (`src/slidemage/assets/tex-requirements.toml`). Each entry names one `file` of the package, which kpsewhich finds on
+  every distribution, and its CTAN name `package`; add `miktex`, `texlive`, `debian` or `fedora` only where that
+  distribution's name differs (Debian's packages are rarely the CTAN name: `texlive-bibtex-extra`, say). SlideMage
+  checks the files when the citation format is installed or updated, at every start and in Settings → Extensions, and offers to
+  install what is missing (MiKTeX, or a TeX Live the user can write to; otherwise it shows the command). It checks that a
+  file exists, not its version. Use the inline form shown: a `[[needs_tex]]` table would swallow every key written below
+  it, and a manifest with a top-level key inside a table is refused. `needs_programs` is refused here: TeX code cannot
+  start a program.
 
 ## The release asset
 
@@ -88,7 +100,25 @@ python tools/make_citation_package.py path/to/slidemage-citation-apa --out dist
 ```
 
 checks the folder with the installer's rules and writes both files; the same folder always gives the same bytes
-(files in name order, a fixed date), so the checksum is reproducible.
+(files in name order, a fixed date), so the checksum is reproducible. It refuses a format without manual slides
+(below).
+
+## Manual slides
+
+A release brings at least one slide for the SlideMage manual (Part C, "Your citation formats") that shows how to cite
+with the format and what the citations look like. The files, manifest keys, id blocks and what SlideMage does with
+them are in [PLUGIN_GUIDE.md](PLUGIN_GUIDE.md#manual-slides).
+
+```bash
+python tools/make_citation_package.py path/to/slidemage-citation-apa --scaffold-manual 5a
+```
+
+writes two slides to fill in (`Citation format: <name>` with `\SMCitationSample{<key>}[1]`, `<name>: the reference
+list` with `[2]`) and prints the `manual_block` / `manual_slides` lines for `citation.toml`. The picture is the citation
+sample deck (`src/slidemage/assets/citation_sample/`), which SlideMage compiles on each computer with the installed
+format: page 1 puts each command as typed (`\cite`, `\parencite`, `\textcite`, a page range, several sources, four
+authors, `\citeauthor`, `\citeyear`, `\footcite`) beside its result, page 2 is the reference list of the same five
+invented sources. Add a slide of your own for what the format needs explained (notes, ibid., a house rule).
 
 ## Installing, and where TeX finds it
 
