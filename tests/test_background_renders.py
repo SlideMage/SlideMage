@@ -402,7 +402,7 @@ def test_a_full_store_renders_only_the_protected_decks_and_says_why_the_rest_wai
 
 def test_a_slide_with_no_page_in_the_view_is_a_failure_not_an_empty_render(project, store, raster):
     r = make(project, store, raster, tex=FakeTeX(project, pages=1))
-    r.rasterise = lambda pdf, cancel: []
+    r.rasterize = lambda pdf, cancel: []
     unit = manual_units(project, r)[0]
     with pytest.raises(RuntimeError):
         render_unit(r, unit)
@@ -628,7 +628,7 @@ def test_what_runs_comes_from_the_workers_not_from_a_copy_of_the_progress(projec
     assert not r.sweeping()
     from slidemage.render_scheduler import Job
     job = Job("b:2:instructor:EN", None, background_renders.P_IDLE)
-    job.cancel, job.started, job.cancelled_for_requeue = CancelToken(), 0.0, False
+    job.cancel, job.started, job.canceled_for_requeue = CancelToken(), 0.0, False
     r.scheduler._running[job.key] = job                         # a render runs
     assert r.sweeping()
     assert r.scheduler.interrupt(background_renders.P_IDLE) == 1 and job.cancel.is_set()

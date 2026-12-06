@@ -20,7 +20,7 @@ from test_preview_build import _ensure, _fake_engine
 
 @pytest.fixture
 def world(request):
-    """The example project in a temp folder, with its render store and rasteriser (test_background_renders' fixtures)."""
+    """The example project in a temp folder, with its render store and rasterizer (test_background_renders' fixtures)."""
     return SimpleNamespace(**{name: request.getfixturevalue(name) for name in ("project", "store", "raster")})
 
 

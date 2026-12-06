@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Personal themes: the template files in the project folder. Settings → Extensions lists them (marked as personal, with
-Edit and Reveal in Explorer, no install controls), Edit opens the file in a centre tab, saving it renders what uses it
+Edit and Reveal in Explorer, no install controls), Edit opens the file in a center tab, saving it renders what uses it
 again, and an installed theme can be copied into the project to be edited there."""
 from __future__ import annotations
 
@@ -144,10 +144,10 @@ def test_saving_a_theme_renders_what_uses_it_after_a_pause(qapp, monkeypatch):
     renders = []
     monkeypatch.setattr(window, "theme_installed", renders.append)
     root = window.project.root
-    window.centre.source.written.emit(root / "SlideMage_template_my-look.tex")
-    window.centre.source.written.emit(root / "SlideMage_template_my-look.tex")
-    window.centre.source.written.emit(root / "slides" / "SlideMage_template_other.tex")     # not in the project folder
-    window.centre.source.written.emit(root / "SlideMage_project_macros.tex")                  # not a template
+    window.center.source.written.emit(root / "SlideMage_template_my-look.tex")
+    window.center.source.written.emit(root / "SlideMage_template_my-look.tex")
+    window.center.source.written.emit(root / "slides" / "SlideMage_template_other.tex")     # not in the project folder
+    window.center.source.written.emit(root / "SlideMage_project_macros.tex")                  # not a template
     assert window._themes_written == {"my-look"} and window._theme_recompile.isActive() and renders == []
     window._theme_recompile.stop()
     window._recompile_written_themes()

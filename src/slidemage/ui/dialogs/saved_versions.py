@@ -22,7 +22,7 @@ def _slides(n: int) -> str:
 class SavedVersionsSheet(ModalSheet):
     def __init__(self, parent, found: dict[str, list[str]]) -> None:
         """`found`: {deck name: the bare ids it takes from their last version}. After exec(), `choice` is LAST,
-        EDITS, UPDATE or None (cancelled), and `remember` whether the checkbox was ticked."""
+        EDITS, UPDATE or None (canceled), and `remember` whether the checkbox was ticked."""
         super().__init__("Slides compiled from their last version", parent, width=680)
         total = len({slide for slides in found.values() for slide in slides})
         page = Page()

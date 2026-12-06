@@ -93,7 +93,7 @@ class _Bridge(QObject):
 
 class GuiWorkspace(Workspace):
     def __init__(self, window) -> None:
-        """`window` is the main window: its state, centre column, slide list and compile flow."""
+        """`window` is the main window: its state, center column, slide list and compile flow."""
         super().__init__(window.project)
         self.window = window
         self._bridge = _Bridge()
@@ -145,9 +145,9 @@ class GuiWorkspace(Workspace):
         """Take the focus for the request about to start (GUI thread)."""
         self._stopping = False
         window, state = self.window, self.window.state
-        slide_id, occurrence = window.centre.shown_slide      # the slide on show: a slide file tab's, not the focused one
+        slide_id, occurrence = window.center.shown_slide      # the slide on show: a slide file tab's, not the focused one
         self._context = WorkspaceContext(
-            deck=state.deck, slide_id=slide_id, path=window.centre.path, view=state.view,
+            deck=state.deck, slide_id=slide_id, path=window.center.path, view=state.view,
             language=state.language, occurrence_key=occurrence)
 
     def is_open_deck(self, path: Path) -> bool:
@@ -164,7 +164,7 @@ class GuiWorkspace(Workspace):
             return path
 
     def _file(self, path: Path):
-        return self.window.centre.source.file_for(self._local(path))
+        return self.window.center.source.file_for(self._local(path))
 
     def is_open(self, path: Path) -> bool:
         return self.on_gui(lambda: self._file(path) is not None, False)
@@ -181,13 +181,13 @@ class GuiWorkspace(Workspace):
             if file is None:
                 raise FileNotFoundError(path)
             if not file.dirty:
-                self.window.centre.disk_changed(self._local(path))
+                self.window.center.disk_changed(self._local(path))
             return file.editor.text(), file.dirty
 
         return self.on_gui(read, ("", False))
 
     def selection(self) -> Selection:
-        return self.on_gui(self.window.centre.source.selection, None)
+        return self.on_gui(self.window.center.source.selection, None)
 
     def apply_to_buffer(self, path: Path, expected_text: str, new_text: str) -> str | None:
         def apply() -> str | None:
@@ -248,7 +248,7 @@ class GuiWorkspace(Workspace):
     def deck_inserted(self, path: Path, before: str, after: str, summary: str) -> None:
         def notify() -> None:
             path_local = self._local(path)
-            self.window.centre.sync_source(path_local)
+            self.window.center.sync_source(path_local)
             entry = deck_editor.DeckUndo("Undo", {path_local: (before, after)})
             self.window.after_deck_edit(path_local, summary, entry)
 
@@ -267,25 +267,25 @@ class GuiWorkspace(Workspace):
                 window.state.set_focused_slide(slide_id, occurrence_key=occurrence)  # the preview follows
             else:
                 window.open_slide_editor(self._local(path))
-            window.centre.show_slide_tab()      # the preview is the slide tab's, also when the slide was focused already
+            window.center.show_slide_tab()      # the preview is the slide tab's, also when the slide was focused already
             if window.state.mode not in ("preview", "split"):
                 window.state.set_mode("split")
 
         self.on_gui(show)
 
     def render_preview(self, target, text, view, language, cancel) -> bytes:
-        request = self.on_gui(lambda: self.window.centre.preview.request_render(
+        request = self.on_gui(lambda: self.window.center.preview.request_render(
             target, text, view, language))
         if request is None:
             raise RuntimeError('Preview pane closed')
         try:
             return request.wait(cancel)[3]
         finally:
-            self.on_gui(lambda: self.window.centre.preview.finish_render(request))
+            self.on_gui(lambda: self.window.center.preview.finish_render(request))
             timing.event(self.project.root, "pane_published")
 
     def preview_service(self):
-        return self.on_gui(lambda: self.window.centre.preview._renders)
+        return self.on_gui(lambda: self.window.center.preview._renders)
 
     def preview_log(self, line):
         self.on_gui(lambda: self.window.log(line))
@@ -294,7 +294,7 @@ class GuiWorkspace(Workspace):
         source = result.request.revision.path
         if self.is_open(source) and self.buffer_snapshot(source)[0] != result.request.revision.text:
             return 'superseded'
-        return self.on_gui(lambda: self.window.centre.preview.publish_batch_result(result, ticket),
+        return self.on_gui(lambda: self.window.center.preview.publish_batch_result(result, ticket),
                            'superseded')
 
     def render_preview_batch(self, path, view='all', *, saved=False, force=False,
@@ -305,10 +305,10 @@ class GuiWorkspace(Workspace):
                                             requests=requests, ticket=ticket)
 
     def begin_preview_refresh(self):
-        return self.on_gui(lambda: self.window.centre.preview._generation, -1)
+        return self.on_gui(lambda: self.window.center.preview._generation, -1)
 
     def publish_preview_refresh(self, target, text, revision, view, language, artifact, ticket) -> str:
-        return self.on_gui(lambda: self.window.centre.preview.publish_refresh(
+        return self.on_gui(lambda: self.window.center.preview.publish_refresh(
             target, text, revision, view, language, artifact, ticket), 'superseded')
 
     def translate_slide(self, path: Path) -> str:
@@ -322,10 +322,10 @@ class GuiWorkspace(Workspace):
         """Bring the views up to date with a file the agent wrote on disk."""
         window = self.window
         if path.parent == window.project.blocks_dir or any(deck.path == path for deck in window.decks):
-            window.centre.sync_source(path)
+            window.center.sync_source(path)
             window.after_deck_edit(path, f"The chat changed {path.name}")
         else:
-            window.centre.file_written(path)
+            window.center.file_written(path)
             window.slide_list.rebuild()      # lint dots, stale previews
             window.side_panels.refresh()
 

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The spelling preferences of this user, outside the project (<config>/spelling.json). No Qt.
 
-Which variant checks a language that has several (catalogue.VARIANTS), stored as `<language>_variant`:
+Which variant checks a language that has several (catalog.VARIANTS), stored as `<language>_variant`:
 - `de_variant` (stored as `german_variant` before v0.17.20, still read): "AT" (default, decision S5 a), "DE" or
   "CH". The variants differ in spellings such as Jänner/Januar and, for CH, ß/ss.
 - `en_variant`: "US" (default) or "GB": color/colour, analyze/analyse.
@@ -13,7 +13,7 @@ from pathlib import Path
 
 from .. import project
 from ..fileio import JsonStore
-from .catalogue import DEFAULT_VARIANTS, VARIANTS
+from .catalog import DEFAULT_VARIANTS, VARIANTS
 
 DEFAULT_GERMAN_VARIANT = DEFAULT_VARIANTS["de"]
 DEFAULT_ENGLISH_VARIANT = DEFAULT_VARIANTS["en"]

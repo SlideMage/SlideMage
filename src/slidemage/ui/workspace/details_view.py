@@ -61,7 +61,7 @@ class DetailsPane(Surface):
         self._is_dirty = is_dirty
         self._id_slug = ""
         self._row: Optional[SlideRow] = None
-        self._frozen: Optional[Path] = None   # the frozen version a slide file tab shows (centre-tabs.md, D10), else None
+        self._frozen: Optional[Path] = None   # the frozen version a slide file tab shows (center-tabs.md, D10), else None
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)

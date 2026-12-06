@@ -18,7 +18,7 @@ from slidemage.deck_scan import scan_decks
 from slidemage.slide_source import read_slide_source
 from slidemage import alt_draft, alt_images, app_settings, slide_ids, slide_language, slide_versioning
 from slidemage.ai import ai_profile, translation_style
-from slidemage.ai.task_result import CANCELLED, FAILED, Outcome
+from slidemage.ai.task_result import CANCELED, FAILED, Outcome
 from slidemage.ai.agent_types import EDIT_AUTO
 from slidemage.ui.kit.widgets import Button, ModalSheet
 from slidemage.ui.workspace import task_card_model as card_model
@@ -104,7 +104,7 @@ class Fake:
     def run(self, _task, _captured, request, cancel, _span):
         step = self.next_step(request, cancel)
         if step is None:
-            return Outcome(CANCELLED)
+            return Outcome(CANCELED)
         return Outcome(FAILED, message=step["error"]) if "error" in step else step["answer"]
 
     def backend(self, cancel):
@@ -116,7 +116,7 @@ class Fake:
             def draft(self, path, context):
                 step = fake.next_step(str(path), cancel)
                 if step is None:
-                    return alt_draft.DraftResult(error="Cancelled")
+                    return alt_draft.DraftResult(error="Canceled")
                 if "error" in step:
                     return alt_draft.DraftResult(error=step["error"])
                 return alt_draft.DraftResult(**step["answer"], model=self.label)
@@ -124,7 +124,7 @@ class Fake:
             def translate(self, entry):
                 step = fake.next_step(entry.image, cancel)
                 if step is None:
-                    return alt_draft.TranslationResult(error="Cancelled")
+                    return alt_draft.TranslationResult(error="Canceled")
                 if "error" in step:
                     return alt_draft.TranslationResult(error=step["error"])
                 return alt_draft.TranslationResult(**step["answer"], model=self.label,
@@ -149,8 +149,8 @@ def fake(qapp, root, ctx, monkeypatch, fake_routes):
     window.state.set_deck(next(d for d in scan_decks(ctx) if d.name == "test"))
     window.state.set_focused_slide("abc")
     env = SimpleNamespace(root=root, path=root / SLIDE, window=window)
-    wait_until(lambda: window.centre.path == env.path)
-    window.centre.source.file_for(env.path)
+    wait_until(lambda: window.center.path == env.path)
+    window.center.source.file_for(env.path)
     pump(0.1)
     made = Fake(env, fake_routes.cloud)
     window.assistant.refresh_models()
@@ -161,7 +161,7 @@ def fake(qapp, root, ctx, monkeypatch, fake_routes):
 
 
 def slide_file(env):
-    return env.window.centre.source.file_for(env.path)
+    return env.window.center.source.file_for(env.path)
 
 
 def buttons(env):
@@ -216,7 +216,7 @@ def test_fix_applies_to_the_buffer_and_checks_the_active_preview(fake):
     wait_until(lambda: buttons(env) == ["Translate to German", "Better title"])
     editor.undo()
     assert editor.text() == BROKEN and "(environments)" in fake.calls()[0]["request"]
-    env.window.centre.open_file(env.root / "decks/test.tex")
+    env.window.center.open_file(env.root / "decks/test.tex")
     wait_until(lambda: buttons(env) == [])
 
 
@@ -245,12 +245,12 @@ def test_a_focus_change_during_a_task_does_not_change_its_target(fake):
     fake.reply({"answer": FIX, "delay": 0.4})
     click(env, "Fix LaTeX errors")
     env.window.state.set_focused_slide("abd")
-    wait_until(lambda: env.window.centre.path.name.startswith("abd"))
+    wait_until(lambda: env.window.center.path.name.startswith("abd"))
     env.window.assistant.task_card.render()
     assert "still this slide" in env.window.assistant.task_card.target.text()
     assert "Changed 1 line in abc-EN-Hello-current.tex" in settled(env)
     assert slide_versioning.without_plus(read_slide_source(env.path)[0]) == LF
-    assert env.window.centre.source.file_for(env.window.centre.path).editor.text() == LF.replace("Hello", "Second")
+    assert env.window.center.source.file_for(env.window.center.path).editor.text() == LF.replace("Hello", "Second")
 
 
 # -- translating
@@ -292,15 +292,15 @@ def test_translation_preserves_the_source_call_and_links_both_slides(ctx, fake):
     assert f"\\conditionalslide[instructor]{{abc-EN-Hello}}\n\\conditionalslide[instructor]{{{slug}}}\n" in calls
     assert calls.count(slug) == 1
     source = slide_file(env).editor.text()
-    assert f"%% DE translation: {slug}\n" in source and env.window.centre.path == env.path
+    assert f"%% DE translation: {slug}\n" in source and env.window.center.path == env.path
     next(b for b in env.window.assistant.task_card.findChildren(Button) if b.text() == "View DE version").click()
-    assert env.window.centre.path == partner
+    assert env.window.center.path == partner
     ((target, *_),) = fake.renders
     assert target.source_path == partner
     assert slide_language.translation_group(ctx, "abc-EN-Hello")[0].partner == slug
-    env.window.centre.open_file(env.path)
+    env.window.center.open_file(env.path)
     env.window.assistant.header.schedule()
-    wait_until(lambda: env.window.centre.path == env.path and buttons(env) == ["Better title"])
+    wait_until(lambda: env.window.center.path == env.path and buttons(env) == ["Better title"])
     assert env.path.read_bytes() == SLIDE_TEXT.encode() and slide_file(env).editor.text() == source
     request = fake.calls()[-1]["request"]
     assert "from English to German" in request and "Address the audience informally." in request
@@ -325,7 +325,7 @@ def test_a_slide_that_is_not_in_the_deck_still_gets_its_translation(fake):
     deck.write_bytes(deck.read_bytes().replace(b"\\slide{abd-EN-Second}\r\n", b""))
     env.window.reload_decks()
     env.window.state.set_focused_slide("abd")
-    wait_until(lambda: env.window.centre.path.name.startswith("abd") and "Translate to German" in buttons(env))
+    wait_until(lambda: env.window.center.path.name.startswith("abd") and "Translate to German" in buttons(env))
     fake.reply({"answer": GERMAN})
     assert "Deck insertion is pending." in run_task(env, "Translate to German")
     partner, = german_files(env)
@@ -383,7 +383,7 @@ def test_prompt_route_fills_one_prompt_per_task_and_never_runs_or_queues_it(fake
     surface.fill_prompt = lambda text: filled.append(text) or True
 
     def task_prompt(_ctx, _route, name, slide, language, **kw):
-        if name not in ("translate", "summarise"):
+        if name not in ("translate", "summarize"):
             return None
         if slide:
             return f"{name} @{slide.name} into {kw['language_name']} ({language})"
@@ -401,8 +401,8 @@ def test_prompt_route_fills_one_prompt_per_task_and_never_runs_or_queues_it(fake
     surface.fill_prompt = lambda text: filled.append(text) or True
     deck_scope(env)
     click(env, "Translate missing slides (2)")
-    click(env, "Summarise this deck")
-    assert filled == ["translate @abc-EN-Hello-current.tex into German (DE)", "translate test.tex German", "summarise test.tex "]
+    click(env, "Summarize this deck")
+    assert filled == ["translate @abc-EN-Hello-current.tex into German (DE)", "translate test.tex German", "summarize test.tex "]
     assert fake.calls() == [] and area.tasks.card is None and not area.tasks.busy
 
 
@@ -489,8 +489,8 @@ def outdated(fake):
 
 
 def open_partner(env, path):
-    env.window.centre.open_file(path)
-    wait_until(lambda: env.window.centre.path == path and "Update German translation" in buttons(env))
+    env.window.center.open_file(path)
+    wait_until(lambda: env.window.center.path == path and "Update German translation" in buttons(env))
 
 
 def test_an_update_goes_into_the_open_translation_and_keeps_its_header(outdated):
@@ -499,7 +499,7 @@ def test_an_update_goes_into_the_open_translation_and_keeps_its_header(outdated)
     open_partner(env, outdated.partner)
     outdated.reply({"answer": UPDATE_ANSWER})
     assert f"Updated {GERMAN_ID}-current.tex. It stays linked to the English slide." in run_task(env, "Update German translation")
-    editor = env.window.centre.source.file_for(outdated.partner).editor
+    editor = env.window.center.source.file_for(outdated.partner).editor
     assert editor.text().startswith(GERMAN_HEADER.replace("\r\n", "\n")) and "Erster Punkt!" in editor.text()
     assert "\\setSlideVersion{1-0-0}" in editor.text()
     editor.undo()
@@ -517,7 +517,7 @@ def test_a_translation_changed_during_update_is_not_overwritten(outdated, in_buf
     wait_until(lambda: "Update German translation" in buttons(env))
     if in_buffer:
         open_partner(env, path)
-        editor = env.window.centre.source.file_for(path).editor
+        editor = env.window.center.source.file_for(path).editor
     original = path.read_bytes()
     outdated.reply({"answer": UPDATE_ANSWER, "delay": 0.4})
     click(env, "Update German translation")
@@ -596,7 +596,7 @@ def add_slide(env, word):
     env.window.reload_decks()
 
 
-def deck_scope(env, label="Summarise this deck"):
+def deck_scope(env, label="Summarize this deck"):
     env.window.assistant.scope._buttons["deck"].click()
     wait_until(lambda: label in buttons(env))
 
@@ -619,13 +619,13 @@ def test_the_deck_bubbles_follow_the_scope_and_count_each_slide_once(fake):
     env = fake.env
     assert buttons(env) == ["Translate to German", "Better title"]
     deck_scope(env)
-    assert buttons(env) == ["Translate missing slides (2)", "Summarise this deck"]
+    assert buttons(env) == ["Translate missing slides (2)", "Summarize this deck"]
     deck = env.root / "decks" / "test.tex"
     deck.write_bytes(deck.read_bytes().replace(b"\\end{document}", b"\\slide{abc-EN-Hello}\r\n\\end{document}"))
     env.window.reload_decks()
     slide_file(env).editor.replace_all_text(BROKEN)
     wait_until(lambda: "Fix LaTeX errors (1 slides)" in buttons(env))
-    assert buttons(env) == ["Translate missing slides (2)", "Fix LaTeX errors (1 slides)", "Summarise this deck"]
+    assert buttons(env) == ["Translate missing slides (2)", "Fix LaTeX errors (1 slides)", "Summarize this deck"]
     env.window.assistant.scope._buttons["slide"].click()
     wait_until(lambda: buttons(env) == ["Translate to German", "Fix LaTeX errors", "Better title"])
 
@@ -658,7 +658,7 @@ def test_batch_captures_queued_edits_and_applies_parallel_results_on_the_gui_thr
     assert sorted(applied) == [("abc-EN-Hello", True), ("abd-EN-Second", True), ("abe-EN-Third", True)]
     assert len({path.name[:3] for path in german_files(env)}) == 3
     deck = (env.root / "decks/test.tex").read_text()
-    assert deck.count("\\slide{") == 6 and len(lines(env)) == 3 and env.window.centre.path == env.path
+    assert deck.count("\\slide{") == 6 and len(lines(env)) == 3 and env.window.center.path == env.path
 
 
 def test_a_translation_batch_retries_only_insertions_into_a_previously_dirty_deck(fake, monkeypatch):
@@ -668,7 +668,7 @@ def test_a_translation_batch_retries_only_insertions_into_a_previously_dirty_dec
     original = deck.read_bytes()
     fake.reply(*({"when": "{" + word + "}", "answer": german(word)} for word in ("Hello", "Second")))
     with monkeypatch.context() as dirty:
-        dirty.setattr(window.centre, "is_dirty", lambda path: path == deck)
+        dirty.setattr(window.center, "is_dirty", lambda path: path == deck)
         start_translation_batch(env, 2)
         assert "2 applied" in settled(env)
     assert deck.read_bytes() == original
@@ -774,10 +774,10 @@ def test_the_summary_is_shown_in_a_sheet_and_nothing_is_written(fake, monkeypatc
         env.root / "decks" / "test.tex": (env.root / "decks" / "test.tex").read_bytes()}
     fake.reply({"answer": {"summary": "Two slides: Hello and Second."}})
     deck_scope(env)
-    assert run_task(env, "Summarise this deck").startswith("Done in ")
+    assert run_task(env, "Summarize this deck").startswith("Done in ")
     assert shown[0][0] == "Two slides: Hello and Second." and "Copy" in shown[0][1]
     request = fake.calls()[0]["request"]
-    assert request.startswith("Summarise this deck.\n<slide>\n") and request.count("<slide>") == 2
+    assert request.startswith("Summarize this deck.\n<slide>\n") and request.count("<slide>") == 2
     assert "Included in decks" not in request and "{Hello}" in request and "{Second}" in request
     assert before == {path: path.read_bytes() for path in before} and slide_file(env).editor.text() == LF
 
@@ -788,7 +788,7 @@ def test_describing_the_decks_images_runs_over_every_image_once(ctx, fake):
     abd = env.root / "slides" / "abd-EN-Second-current.tex"
     abd.write_bytes((env.root / SLIDE).read_bytes().replace(b"Hello", b"Second"))
     deck_scope(env, "Describe images (2)")
-    assert buttons(env)[-2:] == ["Describe images (2)", "Summarise this deck"]
+    assert buttons(env)[-2:] == ["Describe images (2)", "Summarize this deck"]
     fake.reply({"answer": IMAGE_ANSWER, "delay": 0.2})
     click(env, "Describe images (2)")
     wait_until(lambda: "Describing images of the deck" in env.window.assistant.task_row.status.text())
@@ -863,7 +863,7 @@ def test_on_local_a_translation_runs_on_the_translation_model_and_holds_the_rout
     assert "fake_local" not in env.window._route_tasks and env.window.assistant.tasks._providers == []
 
 
-def test_failed_refused_and_cancelled_provider_translations_create_nothing(ctx, fake, monkeypatch):
+def test_failed_refused_and_canceled_provider_translations_create_nothing(ctx, fake, monkeypatch):
     env = fake.env
     local_model(ctx, ai_profile.TRANSLATION)
     provider = OfflineProvider()

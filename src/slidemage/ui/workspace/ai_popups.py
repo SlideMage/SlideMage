@@ -48,7 +48,7 @@ class PopupSpec:
     title: str
     text: str
     actions: tuple[tuple[str, str, Callable[[], None]], ...]    # (label, button kind, callback): the secondary first
-    lines: tuple[str, ...] = ()     # the grey list box
+    lines: tuple[str, ...] = ()     # the gray list box
     link: tuple[str, Callable[[], None]] | None = None
 
 

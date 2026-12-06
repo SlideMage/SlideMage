@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 
 from slidemage import alt_draft, alt_images, syntax_check
-from slidemage.ai.providers import Cancelled, ChatReply, ProviderError
+from slidemage.ai.providers import Canceled, ChatReply, ProviderError
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"fake"
 
@@ -60,9 +60,9 @@ def test_syntax_check_error_paths():
     assert syntax_check.SyntaxChecker(FakeProvider("")).check("x").error == \
         "Model returned an empty response"
     failed = syntax_check.SyntaxChecker(FakeProvider(ProviderError("boom"))).check("x")
-    assert failed.error == "boom" and not failed.cancelled
-    cancelled = syntax_check.SyntaxChecker(FakeProvider(Cancelled("Aborted."))).check("x")
-    assert cancelled.cancelled
+    assert failed.error == "boom" and not failed.canceled
+    canceled = syntax_check.SyntaxChecker(FakeProvider(Canceled("Aborted."))).check("x")
+    assert canceled.canceled
 
 
 DESCRIPTION = ('{"short": " A bar chart ", "long": "Three bars.", "takeaway": "Up.", '

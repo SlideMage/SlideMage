@@ -8,7 +8,7 @@ Two priority classes, strictly in this order:
 * P_IDLE: the sweep over the decks, only while the machine is idle.
 
 A job of a better class never waits for a worse one, not even for one with the same key: the running job is
-cancelled (its process tree is killed) and put back in the queue, then the better job runs. Cancelling is
+canceled (its process tree is killed) and put back in the queue, then the better job runs. Canceling is
 never a failure. User input never stops an idle job; it only keeps the next one from starting (the gate). One worker thread per allowed process; after each idle job the worker
 rests for `duty` times the job's duration (a cap of REST_CAP seconds), so a laptop does not run hot.
 
@@ -47,7 +47,7 @@ class Job:
     seq: int = 0
     cancel: CancelToken = field(default_factory=CancelToken)
     started: float = 0.0
-    cancelled_for_requeue: bool = False
+    canceled_for_requeue: bool = False
     budgeted: bool = False
 
     def order(self) -> tuple:
@@ -88,7 +88,7 @@ class RenderScheduler:
                     return running                      # already on its way, at least as urgent
                 # Never wait for a worse job, not even for the same key: stop it, run this one.
                 if not running.cancel.is_set():
-                    running.cancelled_for_requeue = True
+                    running.canceled_for_requeue = True
                     running.cancel.request_stop()
                 job = Job(key, payload, priority, rank, group, next(self._seq))
                 self._queue[key] = job
@@ -105,7 +105,7 @@ class RenderScheduler:
                 job = self._queue[key] = Job(key, payload, priority, rank, group, next(self._seq))
             for other in list(self._running.values()):
                 if priority < other.priority and not other.cancel.is_set():
-                    other.cancelled_for_requeue = True
+                    other.canceled_for_requeue = True
                     other.cancel.request_stop()
             self._cond.notify_all()
         self._on_change()
@@ -120,7 +120,7 @@ class RenderScheduler:
                 dropped += 1
             for job in self._running.values():
                 if job.group == group:
-                    job.cancelled_for_requeue = False
+                    job.canceled_for_requeue = False
                     job.cancel.request_stop()
             self._cond.notify_all()
         self._on_change()
@@ -145,7 +145,7 @@ class RenderScheduler:
         with self._cond:
             for job in self._running.values():
                 if job.priority == priority and not job.cancel.is_set():
-                    job.cancelled_for_requeue = True
+                    job.canceled_for_requeue = True
                     # Not waiting for the kill: the caller is the GUI (focus, input), and this holds the queue's lock.
                     job.cancel.request_stop(wait=False)
                     stopped += 1
@@ -167,15 +167,15 @@ class RenderScheduler:
             return [j for j in {**self._running, **self._queue}.values() if j.priority == priority]
 
     def running_jobs(self) -> list[Job]:
-        """The jobs running now, the longest-running first (cancelled ones that are still stopping left out)."""
+        """The jobs running now, the longest-running first (canceled ones that are still stopping left out)."""
         with self._cond:
-            jobs = [j for j in self._running.values() if not j.cancelled_for_requeue]
+            jobs = [j for j in self._running.values() if not j.canceled_for_requeue]
         return sorted(jobs, key=lambda j: j.started)
 
     # -- running -----------------------------------------------------------------------
 
     def _next(self) -> Optional[Job]:
-        running = [j for j in self._running.values() if not j.cancelled_for_requeue]
+        running = [j for j in self._running.values() if not j.canceled_for_requeue]
         if len(running) >= max(1, self.workers):
             return None                          # the cap: as many at once as the profile allows
         adding_checked = None                    # the CPU rule, asked once per pick
@@ -210,7 +210,7 @@ class RenderScheduler:
             job.started = self._clock()
             job.cancel = CancelToken()
             job.cancel.low_priority = job.priority == P_IDLE
-            job.cancelled_for_requeue = False
+            job.canceled_for_requeue = False
             self._running[job.key] = job
         self._on_change()
         error: Optional[BaseException] = None
@@ -225,12 +225,12 @@ class RenderScheduler:
         finished = self._clock()
         with self._cond:
             self._running.pop(job.key, None)
-            was_cancelled = job.cancel.is_set()
-            if was_cancelled and error is not None:
-                # cancelled before it was done: put back when it was displaced, dropped when it was cancelled
-                if job.cancelled_for_requeue and job.key not in self._queue:
+            was_canceled = job.cancel.is_set()
+            if was_canceled and error is not None:
+                # canceled before it was done: put back when it was displaced, dropped when it was canceled
+                if job.canceled_for_requeue and job.key not in self._queue:
                     self._queue[job.key] = Job(job.key, job.payload, job.priority, job.rank, job.group, next(self._seq))
-                error = None                    # a cancelled job is not a failure
+                error = None                    # a canceled job is not a failure
             elif error is None:
                 self.completed += 1
             else:
@@ -238,7 +238,7 @@ class RenderScheduler:
             self._cond.notify_all()
         if error is not None:
             self._on_error(job, error)
-        if job.priority == P_IDLE and self.duty and not was_cancelled:
+        if job.priority == P_IDLE and self.duty and not was_canceled:
             self._rest(min(REST_CAP, (finished - job.started) * self.duty))
         self._on_change()
         return True

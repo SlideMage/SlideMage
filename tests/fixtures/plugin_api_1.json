@@ -16,6 +16,7 @@
     "COURSE_GROUP",
     "Callable",
     "CancelToken",
+    "Canceled",
     "Cancelled",
     "ChatFocus",
     "ChatProvider",
@@ -65,6 +66,7 @@
     "RouteCredentials",
     "RouteTaskLease",
     "SUMMARISE",
+    "SUMMARIZE",
     "SUPPORTED_API_VERSIONS",
     "Settings",
     "SlideContext",
@@ -122,6 +124,7 @@
     "rewrite_request",
     "set_route_lookup",
     "summarise_request",
+    "summarize_request",
     "title_request",
     "translate_request",
     "update_request"

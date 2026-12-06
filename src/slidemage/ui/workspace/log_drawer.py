@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The Log drawer (prototype v3): a dark panel over the bottom of the centre
+"""The Log drawer (prototype v3): a dark panel over the bottom of the center
 column, closed until the job panel's Log button, the toast's Log action, a
 failed compile or the ⋮ menu opens it. Every log writer (the window's `log()`,
 `signals.log`) ends up in `append()`; Copy log and Clear log are the old log
@@ -83,7 +83,7 @@ class LogDrawer(QFrame):
         QGuiApplication.clipboard().setText(self.text.toPlainText())
 
     def set_status(self, title: str, error_button: str = "") -> None:
-        """The grey note after "Log" ("course · failed") and the label of the red button, if any."""
+        """The gray note after "Log" ("course · failed") and the label of the red button, if any."""
         self._title.setText(title)
         self._error.setText(error_button)
         self._error.setVisible(bool(error_button))

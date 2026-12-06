@@ -21,7 +21,7 @@ from slidemage.compiler import CompileJob, order_jobs
 from slidemage.deck_scan import Chapter, Deck
 from slidemage.ui import layout_settings
 from slidemage.ui.kit.fonts import load_fonts
-from slidemage.ui.workspace import centre as centre_module, compile_actions, deck_actions, maintenance, side_panels, slide_list, topbar as topbar_module, window as window_module
+from slidemage.ui.workspace import center as center_module, compile_actions, deck_actions, maintenance, side_panels, slide_list, topbar as topbar_module, window as window_module
 from slidemage.ui.workspace.topbar import DARK_LOGO_PATH, DECK_MAX_WIDTHS, DENSITIES, LOGO_PATH
 from slidemage.ui.workspace.actions import VIEW_AND_BUILD
 from slidemage.ui.workspace.menus import (
@@ -99,8 +99,8 @@ def test_deck_switcher_groups_the_active_decks_and_lists_the_archived_ones_only_
 
 def test_window_opens_the_first_active_deck_then_the_one_left_open(window, monkeypatch):
     assert window.state.deck is WORK                                # first active deck
-    assert window.slide_list.deck is WORK and window.centre.active_page == ""
-    assert "Click" in window.centre.preview._page.message           # the stack starts on the hint
+    assert window.slide_list.deck is WORK and window.center.active_page == ""
+    assert "Click" in window.center.preview._page.message           # the stack starts on the hint
     window.topbar._on_deck_picked(deck_key(MANUAL))
     assert app_settings.get(EXAMPLE_PROJECT, window_module.LAST_DECK_KEY) == "slidemage-manual"
     again = build_window(monkeypatch)
@@ -119,15 +119,15 @@ def test_a_rescan_follows_the_open_deck_to_the_archive_and_falls_back_when_it_is
     assert window.state.deck is WORK and window.slide_list.deck is WORK
 
 
-def test_the_centres_tabs_are_restored_once_at_startup_and_saved_on_close_unless_resuming_is_off(monkeypatch):
+def test_the_centers_tabs_are_restored_once_at_startup_and_saved_on_close_unless_resuming_is_off(monkeypatch):
     """restore_tabs() runs once, right after the first reload_decks() and only with the "Reopen the tabs" setting on;
     save_tabs() runs from closeEvent regardless."""
-    from slidemage.ui.workspace.centre import CentreColumn
+    from slidemage.ui.workspace.center import CenterColumn
 
     monkeypatch.setattr(window_module, "scan_decks", lambda _ctx: [WORK, COURSE, MANUAL, TEST, OLD])
     restored, saved = [], []
-    monkeypatch.setattr(CentreColumn, "restore_tabs", lambda self: restored.append(True))
-    monkeypatch.setattr(CentreColumn, "save_tabs", lambda self: saved.append(True))
+    monkeypatch.setattr(CenterColumn, "restore_tabs", lambda self: restored.append(True))
+    monkeypatch.setattr(CenterColumn, "save_tabs", lambda self: saved.append(True))
     built = build_window(monkeypatch)
     assert restored == [True] and saved == []
     built.reload_decks()
@@ -150,15 +150,15 @@ def test_picking_a_deck_updates_the_state_the_label_and_the_page_and_focuses_its
     assert asked == [1]
     assert window.state.deck is TEST
     assert window.topbar._deck_button.text() == "test-all"
-    assert "test deck" in window.centre.preview._page.message       # it has no slide list
-    assert window.centre.active_page == ""
+    assert "test deck" in window.center.preview._page.message       # it has no slide list
+    assert window.center.active_page == ""
 
 
 def test_a_project_without_decks_shows_a_placeholder_and_offers_the_manual_where_it_can_be_added(qapp, monkeypatch):
     monkeypatch.setattr(window_module, "scan_decks", lambda _ctx: [])
     window = build_window(monkeypatch)
     assert window.state.deck is None
-    assert "no decks" in window.centre.preview._page.message
+    assert "no decks" in window.center.preview._page.message
     assert window.topbar._deck_button.text() == "No deck"
     assert not window.topbar._compile.isEnabled()
     assert window.body.currentWidget() is window.no_decks
@@ -222,9 +222,9 @@ def test_narrow_top_bar_keeps_hidden_text_and_images_reachable(topbar, window, q
     images = menu_actions(filled_menu(window, "Project"))["images"]     # Images is in the menu bar at every width
     assert images.isEnabled() and images.text() == "Image descriptions"
     images.trigger()
-    assert window.centre.active_page == "images"
+    assert window.center.active_page == "images"
     images.trigger()                                                    # the command again closes its tab
-    assert window.centre.active_page == "" and window.centre.tabs.page_tab("images") is None
+    assert window.center.active_page == "" and window.center.tabs.page_tab("images") is None
     bar.resize(2000, bar.height())
     qapp.processEvents()
     assert bar._density == "full"
@@ -373,82 +373,82 @@ def test_log_lines_keep_working_after_the_decks_are_reloaded(window):
 
 # -- Images and the pages ----------------------------------------------------------
 
-def test_centre_stack_size_hints_follow_the_shown_page(window, monkeypatch, qapp):
+def test_center_stack_size_hints_follow_the_shown_page(window, monkeypatch, qapp):
     monkeypatch.setattr(window.images_page, "ensure_loaded", lambda: None)
     window.state.set_mode("preview")
     window.show()
     qapp.processEvents()
-    assert window.centre.minimumSizeHint().width() <= 400
+    assert window.center.minimumSizeHint().width() <= 400
     assert window.images_page.minimumSizeHint().width() <= 700
-    centre_alone = window.centre.minimumSizeHint().width()
+    center_alone = window.center.minimumSizeHint().width()
     window._toggle_images()
     qapp.processEvents()
-    assert window.centre.minimumSizeHint().width() >= window.images_page.minimumSizeHint().width()
+    assert window.center.minimumSizeHint().width() >= window.images_page.minimumSizeHint().width()
     window._toggle_images()
     qapp.processEvents()
-    assert window.centre.minimumSizeHint().width() == centre_alone
+    assert window.center.minimumSizeHint().width() == center_alone
 
 
 def test_images_is_a_tab_with_an_x_and_takes_the_columns_room(window, qapp, monkeypatch):
-    """docs/plans/page-tabs.md: the Images page is a tab of the centre; its x closes it, and while it is shown the
+    """docs/plans/page-tabs.md: the Images page is a tab of the center; its x closes it, and while it is shown the
     slide list and the side panels make room for it."""
     monkeypatch.setattr(window.images_page, "ensure_loaded", lambda: None)
     window.state.set_mode("source")
     window.show()
-    centre = window.centre
+    center = window.center
     assert window.slide_list.isVisible() and window.side_panels.isVisible()
     window.commands.run("images", window)
-    tab = centre.tabs.page_tab("images")
-    assert centre.active_page == "images" and centre.tabs.active is tab
-    assert centre._pages.currentWidget().isAncestorOf(window.images_page) and window.images_page.isVisible()
-    assert centre.tab_strip.isVisible() and not window.slide_list.isVisible() and not window.side_panels.isVisible()
+    tab = center.tabs.page_tab("images")
+    assert center.active_page == "images" and center.tabs.active is tab
+    assert center._pages.currentWidget().isAncestorOf(window.images_page) and window.images_page.isVisible()
+    assert center.tab_strip.isVisible() and not window.slide_list.isVisible() and not window.side_panels.isVisible()
     assert window.left_column.currentWidget() is window.images_page.nav and window.images_page.nav.isVisible()
-    button = next(b for b in centre.tab_strip.tab_buttons() if b.tab is tab)
+    button = next(b for b in center.tab_strip.tab_buttons() if b.tab is tab)
     assert button.label.full_text() == "Image descriptions" and button.close_button.isVisibleTo(button)
     button.close_button.click()
-    assert centre.active_page == "" and centre.tabs.page_tab("images") is None
+    assert center.active_page == "" and center.tabs.page_tab("images") is None
     assert window.slide_list.isVisible() and window.side_panels.isVisible() and window.state.mode == "source"
     window._toggle_images()
-    centre.tabs.activate(centre.tabs.slide_tab)          # another tab: the page tab stays open, the columns come back
-    assert centre.active_page == "" and centre.tabs.page_tab("images") is not None
-    assert window.slide_list.isVisible() and centre._pages.currentWidget() is not window.images_page
+    center.tabs.activate(center.tabs.slide_tab)          # another tab: the page tab stays open, the columns come back
+    assert center.active_page == "" and center.tabs.page_tab("images") is not None
+    assert window.slide_list.isVisible() and center._pages.currentWidget() is not window.images_page
     window._toggle_images()                               # shows the open tab, no second one
-    assert centre.active_page == "images" and [t.page for t in centre.tabs.tabs if t.page] == ["images"]
+    assert center.active_page == "images" and [t.page for t in center.tabs.tabs if t.page] == ["images"]
     window.topbar._modes.changed.emit("preview")          # a mode clicked on a page tab shows the slides in it
-    assert centre.active_page == "" and centre.tabs.active is centre.tabs.slide_tab and window.state.mode == "preview"
+    assert center.active_page == "" and center.tabs.active is center.tabs.slide_tab and window.state.mode == "preview"
 
 
 def test_the_library_is_a_tab_too_and_esc_closes_it(window, qapp, monkeypatch):
     monkeypatch.setattr(window.library_page, "ensure_loaded", lambda: None)
     window.show()
     window._toggle_library()
-    assert window.centre.active_page == "library" and window.topbar._library.isChecked()
+    assert window.center.active_page == "library" and window.topbar._library.isChecked()
     assert window.left_column.currentWidget() is window.library_page.rail and window.library_page.rail.isVisible()
     window._toggle_images()                               # one page tab after the other: both stay open
-    assert window.centre.active_page == "images" and not window.topbar._library.isChecked()
+    assert window.center.active_page == "images" and not window.topbar._library.isChecked()
     window.show_library()
-    assert window.centre.active_page == "library"
+    assert window.center.active_page == "library"
     QTest.keyClick(window, Qt.Key.Key_Escape)
-    assert window.centre.tabs.page_tab("library") is None and window.centre.active_page == "images"
+    assert window.center.tabs.page_tab("library") is None and window.center.active_page == "images"
 
 
 def test_page_tabs_are_not_remembered(window, monkeypatch):
     monkeypatch.setattr(window.images_page, "ensure_loaded", lambda: None)
     window._toggle_images()
-    window.centre.save_tabs()
-    saved = app_settings.get(window.project, centre_module.CENTRE_TABS_SETTING)
+    window.center.save_tabs()
+    saved = app_settings.get(window.project, center_module.CENTER_TABS_SETTING)
     assert saved["active"] is None and all(entry["kind"] != "page" for entry in saved["tabs"])
 
 
-def test_a_slide_editor_opens_in_the_centre_and_only_edits_that_cannot_be_saved_show_in_the_top_bar(
+def test_a_slide_editor_opens_in_the_center_and_only_edits_that_cannot_be_saved_show_in_the_top_bar(
         window, tmp_path, monkeypatch):
     redraws = []
     monkeypatch.setattr(window.slide_list, "rebuild", lambda: redraws.append(True))
     path = tmp_path / "abc-EN-Test-current.tex"
     path.write_text("\\slide{abc-EN-Test}\nBODY\n", encoding="utf-8", newline="")
     window.open_slide_editor(path)
-    file = window.centre.source.current
-    assert window.centre.active_page == "" and window.state.mode == "source"
+    file = window.center.source.current
+    assert window.center.active_page == "" and window.state.mode == "source"
     assert file.path == path and window.topbar._save.text() == "Saved"
     window._after_write.setInterval(20)
     file.editor.insertPlainText("x")
@@ -494,7 +494,7 @@ def test_a_typing_pause_renders_once_and_autosave_hits_the_store(qapp, tmp_path,
     window = build_window(monkeypatch, ctx)
     window.open_slide_editor(path)
     window.state.set_mode("split")
-    pane = window.centre.preview
+    pane = window.center.preview
     request = pane._renders.request
 
     def capture(*args, **kwargs):
@@ -504,7 +504,7 @@ def test_a_typing_pause_renders_once_and_autosave_hits_the_store(qapp, tmp_path,
         return result
 
     monkeypatch.setattr(pane._renders, "request", capture)
-    file = window.centre.source.current
+    file = window.center.source.current
     file.editor.moveCursor(file.editor.textCursor().MoveOperation.End)
     # Wait with processEvents() and time.sleep(), not pause(): qWait keeps the GIL while it waits, and the
     # render thread then got it only between two waits -- its lookup of the TeX tools alone took over 10 s.
@@ -676,12 +676,12 @@ def test_select_all_and_clear_and_cancel(window, monkeypatch):
     assert offered["#workdeck"] == ["instructor", "presenter"]       # no versions, no chapters
     assert "chapters" in offered["course"] and "transcript:after-course" in offered["course"]
     open_several(window, monkeypatch, [("course", "instructor")], accept=False)
-    assert jobs == []                                                 # cancelled
+    assert jobs == []                                                 # canceled
     sheet = open_several(window, monkeypatch, select_all=True)
     assert all(box.isChecked() for box in sheet.boxes.values()) and len(jobs[0]) > 4
 
 
-# -- the centre column in the window ---------------------------------------------------
+# -- the center column in the window ---------------------------------------------------
 
 def test_the_bib_is_sorted_when_it_is_opened_and_when_it_is_left(window, tmp_path, monkeypatch):
     from slidemage import bibliography
@@ -692,15 +692,15 @@ def test_the_bib_is_sorted_when_it_is_opened_and_when_it_is_left(window, tmp_pat
     sorted_ = []
     monkeypatch.setattr(bibliography, "sort_entries", lambda path: sorted_.append(True))
     window._on_edit_bib()
-    assert sorted_ == [True] and window.centre.source.current.path == bib
+    assert sorted_ == [True] and window.center.source.current.path == bib
     window._on_edit_bib()                                   # already open: nothing to sort under it
     assert sorted_ == [True]
-    window.centre.show_slide_tab()                          # leaving its tab keeps it open: nothing sorted yet
-    assert sorted_ == [True] and window.centre.source.file_for(bib) is not None
-    window.centre.close_tab(window.centre.tabs.tab_for(bib))      # its tab is closed: sorted again
-    assert sorted_ == [True, True] and window.centre.source.file_for(bib) is None
+    window.center.show_slide_tab()                          # leaving its tab keeps it open: nothing sorted yet
+    assert sorted_ == [True] and window.center.source.file_for(bib) is not None
+    window.center.close_tab(window.center.tabs.tab_for(bib))      # its tab is closed: sorted again
+    assert sorted_ == [True, True] and window.center.source.file_for(bib) is None
     window._on_edit_bib()                                   # a new tab: sorted when it opens, once more when closed
-    window.centre.close_active_tab()
+    window.center.close_active_tab()
     assert sorted_ == [True, True, True, True]
 
 
@@ -714,24 +714,24 @@ def test_leaving_the_images_page_saves_a_pending_edit_and_opening_a_slide_leaves
     assert flushed == [True]
     window._toggle_images()
     window.open_slide_editor(Path(__file__))          # the Source view replaces the page
-    assert window.centre.active_page == "" and flushed == [True, True]
+    assert window.center.active_page == "" and flushed == [True, True]
 
 
-def test_a_slide_click_on_the_images_page_returns_to_the_centre_and_shows_the_slide(window, monkeypatch):
+def test_a_slide_click_on_the_images_page_returns_to_the_center_and_shows_the_slide(window, monkeypatch):
     monkeypatch.setattr(window.images_page, "ensure_loaded", lambda: None)
     slides = sorted(EXAMPLE_PROJECT.slides_dir.glob("*-current.tex"))[:2]
     window.state.set_mode("preview")
     window.open_slide_editor(slides[0], keep_mode=True)
     window._toggle_images()
     shown = []
-    real = window.centre.preview.show_slide
-    monkeypatch.setattr(window.centre.preview, "show_slide", lambda *a: (shown.append(a[0]), real(*a))[1])
-    window.state.set_focused_slide(slides[1].name.split("-", 1)[0])           # the press: the centre is hidden
+    real = window.center.preview.show_slide
+    monkeypatch.setattr(window.center.preview, "show_slide", lambda *a: (shown.append(a[0]), real(*a))[1])
+    window.state.set_focused_slide(slides[1].name.split("-", 1)[0])           # the press: the center is hidden
     window.open_slide_editor(slides[1], keep_mode=True)                          # the release
-    assert window.centre.active_page == "" and window.state.mode == "preview"
-    assert window.centre._path == slides[1] and window.centre.source.file_for(slides[1]) is None
+    assert window.center.active_page == "" and window.state.mode == "preview"
+    assert window.center._path == slides[1] and window.center.source.file_for(slides[1]) is None
     assert shown and shown[-1].source_path == slides[1]
-    assert window.centre.preview.isVisibleTo(window.centre)
+    assert window.center.preview.isVisibleTo(window.center)
 
 
 def test_clicking_the_selected_row_after_an_explicit_file_goes_back_to_the_slide(window):
@@ -740,11 +740,11 @@ def test_clicking_the_selected_row_after_an_explicit_file_goes_back_to_the_slide
     window.state.set_focused_slide(slide.name.split("-", 1)[0])
     window.open_slide_editor(slide, keep_mode=True)
     window.open_slide_editor(window.project.bibliography_path, keep_mode=True)       # an explicit file: a tab, Source alone
-    assert window.centre._path == window.project.bibliography_path and window.state.mode == "source"
+    assert window.center._path == window.project.bibliography_path and window.state.mode == "source"
     window.open_slide_editor(slide, keep_mode=True)       # a click on the row that is still selected
-    assert window.centre._path == slide and window.state.mode == "preview"
-    assert window.centre.preview._target.source_path == slide
-    assert window.centre.tabs.tab_for(window.project.bibliography_path) is not None     # the file's tab stays open
+    assert window.center._path == slide and window.state.mode == "preview"
+    assert window.center.preview._target.source_path == slide
+    assert window.center.tabs.tab_for(window.project.bibliography_path) is not None     # the file's tab stays open
 
 
 def test_the_slide_lists_images_entry_lands_on_that_slides_images(window, monkeypatch):
@@ -752,7 +752,7 @@ def test_the_slide_lists_images_entry_lands_on_that_slides_images(window, monkey
     shown = []
     monkeypatch.setattr(window.images_page, "show_slide", shown.append)
     window.open_images_for_slide("1an-EN-Slide-Versions")
-    assert window.centre.active_page == "images" and shown == ["1an-EN-Slide-Versions"]
+    assert window.center.active_page == "images" and shown == ["1an-EN-Slide-Versions"]
 
 
 def test_closing_asks_about_unsaved_image_and_panel_edits_and_stops_the_page_s_job(window, monkeypatch):
@@ -791,7 +791,7 @@ def test_theme_and_tab_width_changes_reach_the_open_editors(window, tmp_path, mo
     path = tmp_path / "abc-EN-Test-current.tex"
     path.write_text("\\slide{abc-EN-Test}\nBODY\n", encoding="utf-8", newline="")
     window.open_slide_editor(path)
-    editor = window.centre.source.current.editor
+    editor = window.center.source.current.editor
     repainted = []
     monkeypatch.setattr(editor, "refresh_colors", lambda: repainted.append(True))
     monkeypatch.setattr(window.theme, "set_dark", lambda dark: None)     # no app-wide restyle here
@@ -833,7 +833,7 @@ def test_closing_the_window_aborts_and_joins_a_running_ai_check(window, tmp_path
 
         def check(self, text):
             held.wait(10)
-            return SyntaxCheckResult(model="m", error="Aborted.", cancelled=True)
+            return SyntaxCheckResult(model="m", error="Aborted.", canceled=True)
 
         def abort(self):
             aborted.set()
@@ -843,12 +843,12 @@ def test_closing_the_window_aborts_and_joins_a_running_ai_check(window, tmp_path
     monkeypatch.setattr(ai_fix, "built", lambda *a: type("P", (), {"label": "m", "is_local": True})())
     monkeypatch.setattr(ai_fix.syntax_check, "SyntaxChecker", Checker)
     window.open_slide_editor(path)
-    file = window.centre.source.current
+    file = window.center.source.current
     file.ask_ai_button.click()
     worker = file.fix_panel._worker
     assert worker is not None and worker.isRunning() and (window._route_tasks.get("ollama") or (None,))[0] == "checking syntax"
     window.state.set_mode("preview")           # the file is kept only because its check runs
-    window.centre.source.show_path(None)
+    window.center.source.show_path(None)
     assert file.keep_open
 
     assert window.close() is True
@@ -862,21 +862,21 @@ def test_the_right_column_hosts_the_side_panels_and_is_refreshed_with_the_decks(
     monkeypatch.setattr(panels, "refresh", lambda: refreshed.append(True))
     window.reload_decks()                      # a rescan is no state change, so the window tells the panels
     window._on_dirty_changed(False)            # and a save changes the slide's versions
-    window.centre.versions_changed.emit()
+    window.center.versions_changed.emit()
     assert len(refreshed) == 3
 
 
 @pytest.mark.parametrize("width, expected", [(220, 220), (360, 360), (1000, 520)])
-def test_the_left_splitter_handle_resizes_within_limits_at_the_centres_expense(window, width, expected):
+def test_the_left_splitter_handle_resizes_within_limits_at_the_centers_expense(window, width, expected):
     window.resize(2400, 800)
     window.show()
     before = window.splitter.sizes()
     assert before[0] == slide_list.WIDTH
     window.splitter.moveSplitter(width, 1)
-    left, centre, right = window.splitter.sizes()
+    left, center, right = window.splitter.sizes()
     assert left == window.slide_list.width() == expected
     assert right == before[2]
-    assert centre == before[1] + before[0] - left
+    assert center == before[1] + before[0] - left
 
 
 @pytest.mark.parametrize("handle", [1, 2])
@@ -924,7 +924,7 @@ def test_hidden_columns_keep_their_remembered_widths(window):
     window.show()
     window.set_column_widths(left=400, right=520)
     window.splitter.splitterMoved.emit(0, 1)
-    window.centre.open_page("images")
+    window.center.open_page("images")
     window.splitter.splitterMoved.emit(0, 1)
     assert layout_settings.get(slide_list.WIDTH_SETTING) == 400
     assert layout_settings.get(side_panels.WIDTH_SETTING) == 520
@@ -952,7 +952,7 @@ def test_column_toggles_update_visibility_labels_and_buttons(window, qapp, tmp_p
     qapp.processEvents()
     window.activateWindow()
     if trigger == "shortcut":
-        window.centre.source.current.editor.setFocus()
+        window.center.source.current.editor.setFocus()
     qapp.processEvents()
     column = window.left_column if side == "left" else window.side_panels
     button = getattr(window.topbar, f"_{side}_column")
@@ -963,7 +963,7 @@ def test_column_toggles_update_visibility_labels_and_buttons(window, qapp, tmp_p
         if trigger == "command":
             assert window.commands.run(command.id, window)
         elif trigger == "shortcut":
-            QTest.keySequence(window.centre.source.current.editor, QKeySequence(shortcut))
+            QTest.keySequence(window.center.source.current.editor, QKeySequence(shortcut))
         elif trigger == "button":
             button.click()
         else:
@@ -1209,7 +1209,7 @@ def test_geometry_outside_every_available_screen_falls_back_to_the_primary(windo
     assert second.frameGeometry().center() == available.center()
 
 
-def test_a_cancelled_close_keeps_the_saved_window_geometry(window, monkeypatch):
+def test_a_canceled_close_keeps_the_saved_window_geometry(window, monkeypatch):
     layout_settings.set("window_geometry", "previous geometry")
     monkeypatch.setattr(window, "_resolve_dirty_edits", lambda: False)
     assert not window.close()
@@ -1241,7 +1241,7 @@ def test_workspace_layout_fits_the_window(qapp, monkeypatch, width, height):
     qapp.processEvents()
     assert window.splitter.sizes() == [0, window.splitter.width(), 0]
     assert window.stack.geometry() == window.splitter.rect()
-    assert window.centre.width() == window.splitter.width()
+    assert window.center.width() == window.splitter.width()
 
 
 # -- selecting resolves nothing again (v8.39.6) --------------------------------------------------------------
@@ -1266,11 +1266,11 @@ def test_selecting_among_the_rows_of_an_unchanged_outline_resolves_nothing(qapp,
     for row in (others[1], twice, again, others[2], again):
         select(window, row)
         assert window.state.focused_occurrence == row.key
-        assert window.centre.preview._target.occurrence_key == row.key
-        assert window.centre.preview._row.key == row.key
+        assert window.center.preview._target.occurrence_key == row.key
+        assert window.center.preview._row.key == row.key
     assert (resolutions.slots, resolutions.outlines, resolutions.scans) == (0, 0, 0)
     assert window.state.current_outline() is not None
-    window.centre.preview._refresh()               # what the 5 s validation poll runs: no translation links scanned
+    window.center.preview._refresh()               # what the 5 s validation poll runs: no translation links scanned
     assert resolutions.scans == 0
 
 
@@ -1287,21 +1287,21 @@ def test_the_outline_follows_a_view_and_a_language_change_and_a_written_slide_fi
     assert state.current_outline() is not None
     # A written slide file drops the outline until the list rebuilds.
     path = window.project.slides_dir / window.slide_list.rows()[0].call.source_filename
-    window.centre.open_file(path)                  # the Source view
-    window.centre.source.current.editor.insertPlainText("% note\n")
-    assert window.centre.source.current.write_now()
+    window.center.open_file(path)                  # the Source view
+    window.center.source.current.editor.insertPlainText("% note\n")
+    assert window.center.source.current.write_now()
     assert state.current_outline() is None
     window.slide_list.rebuild()
     assert state.current_outline() is not None
     window.slide_list._apply_preview_rows(window.slide_list._outline)           # a thumbnail arriving
     assert state.current_outline() is not None
-    window.centre.source.current.editor.insertPlainText("% more\n")
-    assert window.centre.source.current.write_now()
+    window.center.source.current.editor.insertPlainText("% more\n")
+    assert window.center.source.current.write_now()
     window.slide_list._apply_preview_rows(window.slide_list._outline)           # does not bring a dropped outline back
     assert state.current_outline() is None
 
 
-# -- the centre's tabs in the window (docs/plans/centre-tabs.md, step 1) --------------------------------
+# -- the center's tabs in the window (docs/plans/center-tabs.md, step 1) --------------------------------
 
 @pytest.fixture
 def tabbed(window, tmp_path, monkeypatch):
@@ -1328,21 +1328,21 @@ def test_the_mode_switch_shows_preview_split_and_details_as_the_way_back_on_a_fi
     for mode in ("preview", "split", "details"):
         button = modes._buttons[mode]
         assert button.property("unavailable") and "no slide" in button.toolTip() and "go back" in button.toolTip()
-    assert window.centre.source_only
+    assert window.center.source_only
     modes._buttons["split"].click()                                 # the way back: the slide tab, in Split
-    assert not window.centre.source_only and window.state.mode == "split"
+    assert not window.center.source_only and window.state.mode == "split"
     assert all(modes._buttons[m].isEnabled() and not modes._buttons[m].property("unavailable")
                for m in ("preview", "split", "details"))
     assert all("no slide" not in modes._buttons[m].toolTip() for m in modes._buttons)
-    window.centre.tabs.activate(window.centre.tabs.tab_for(tabbed.bib))
+    window.center.tabs.activate(window.center.tabs.tab_for(tabbed.bib))
     assert modes._buttons["preview"].property("unavailable")        # and again for the next file tab
     modes._buttons["details"].click()
-    assert not window.centre.source_only and window.state.mode == "details"
-    window.centre.tabs.activate(window.centre.tabs.tab_for(tabbed.bib))
+    assert not window.center.source_only and window.state.mode == "details"
+    window.center.tabs.activate(window.center.tabs.tab_for(tabbed.bib))
     window.topbar._apply_density("narrow")                          # relabelling keeps the reason
     assert modes._buttons["split"].property("unavailable") and "no slide" in modes._buttons["split"].toolTip()
     modes._buttons["source"].click()                                # Source on a source-only tab stays where it is
-    assert window.centre.source_only and window.state.mode == "source"
+    assert window.center.source_only and window.state.mode == "source"
 
 
 def test_no_command_gets_around_the_source_alone_rule(window, tabbed):
@@ -1351,24 +1351,24 @@ def test_no_command_gets_around_the_source_alone_rule(window, tabbed):
         assert not window.commands.run(f"mode:{mode}", window)
     assert window.commands["mode:source"].enabled(window)
     assert not window.commands["render_buffer"].enabled(window)
-    window.centre.render_buffer()                                       # Ctrl+Enter and Ctrl+R end here
+    window.center.render_buffer()                                       # Ctrl+Enter and Ctrl+R end here
     window.state.set_mode("details")                                    # whatever else asks for a mode
-    assert window.state.mode == "source" and not window.centre.preview.isVisibleTo(window.centre)
-    window.centre.show_slide_tab()
+    assert window.state.mode == "source" and not window.center.preview.isVisibleTo(window.center)
+    window.center.show_slide_tab()
     assert window.commands["mode:preview"].enabled(window) and window.commands["render_buffer"].enabled(window)
 
 
 def test_a_saved_deck_source_goes_through_the_deck_edit_pipeline_also_after_switching_tabs(window, tabbed):
-    centre = window.centre
-    file = centre.source.file_for(tabbed.deck)
+    center = window.center
+    file = center.source.file_for(tabbed.deck)
     before = tabbed.deck.read_bytes().decode()
-    centre.show_slide_tab()
-    centre.tabs.activate(centre.tabs.tab_for(tabbed.bib))
-    centre.tabs.activate(centre.tabs.tab_for(tabbed.deck))
+    center.show_slide_tab()
+    center.tabs.activate(center.tabs.tab_for(tabbed.bib))
+    center.tabs.activate(center.tabs.tab_for(tabbed.deck))
     window.reload_decks()                                               # a rescan of the decks keeps the tab on show
-    assert centre.tabs.active.path == tabbed.deck
+    assert center.tabs.active.path == tabbed.deck
     file.editor.insertPlainText("% hand edit\n")
-    assert centre.source.save()
+    assert center.source.save()
     assert [args[:2] for args in tabbed.edits] == [(tabbed.deck, "Edited course's source directly")]
     entry = tabbed.edits[0][2]
     assert entry.label == "Undo" and entry.edits == {tabbed.deck: (before, tabbed.deck.read_bytes().decode())}
@@ -1380,8 +1380,8 @@ def test_the_tab_commands_are_in_the_view_menu_with_their_keys(window, tabbed):
         assert window.commands[command_id].shortcut == keys
         assert view[command_id].isEnabled() and view[command_id].text().endswith(
             "\t" + QKeySequence(keys).toString(QKeySequence.SequenceFormat.NativeText))
-    window.centre.close_active_tab()
-    window.centre.close_active_tab()
+    window.center.close_active_tab()
+    window.center.close_active_tab()
     view = menu_actions(filled_menu(window, "View"))
     assert not view["tab:next"].isEnabled() and not view["tab:close"].isEnabled()      # only the slide tab is left
 
@@ -1391,43 +1391,43 @@ def test_ctrl_w_closes_the_file_tab_and_ctrl_tab_cycles_even_with_the_focus_in_t
     window.show()
     qapp.processEvents()
     window.activateWindow()
-    centre = window.centre
-    deck_tab, bib_tab = centre.tabs.tab_for(tabbed.deck), centre.tabs.tab_for(tabbed.bib)
+    center = window.center
+    deck_tab, bib_tab = center.tabs.tab_for(tabbed.deck), center.tabs.tab_for(tabbed.bib)
 
     def press(keys):
-        if centre.source.current is not None and centre.source.isVisibleTo(centre):
-            centre.source.current.editor.setFocus()
+        if center.source.current is not None and center.source.isVisibleTo(center):
+            center.source.current.editor.setFocus()
         qapp.processEvents()
         QTest.keySequence(qapp.focusWidget() or window, QKeySequence(keys))
         qapp.processEvents()
 
     press("Ctrl+Tab")                                                   # bib, deck, slide: the deck was used before
-    assert centre.tabs.active is deck_tab and centre.path == tabbed.deck
-    centre.end_tab_cycle()                                              # (a test sends no Ctrl release)
+    assert center.tabs.active is deck_tab and center.path == tabbed.deck
+    center.end_tab_cycle()                                              # (a test sends no Ctrl release)
     press("Ctrl+Shift+Tab")                                             # now deck, bib, slide: the least recently used
-    assert centre.tabs.active is centre.tabs.slide_tab
-    centre.end_tab_cycle()
+    assert center.tabs.active is center.tabs.slide_tab
+    center.end_tab_cycle()
     press("Ctrl+W")                                                     # nothing on the slide tab
-    assert len(centre.tabs.tabs) == 3 and centre.tabs.active is centre.tabs.slide_tab
-    centre.tabs.activate(bib_tab)
-    editor = centre.source.current.editor
+    assert len(center.tabs.tabs) == 3 and center.tabs.active is center.tabs.slide_tab
+    center.tabs.activate(bib_tab)
+    editor = center.source.current.editor
     editor.setPlainText("a\nb\nc\n")
     editor.selectAll()
     press("Ctrl+Tab")                                                   # with several lines selected: no indent
-    assert centre.tabs.active is not bib_tab and "\t" not in editor.toPlainText()
-    centre.end_tab_cycle()
-    centre.tabs.activate(deck_tab)
+    assert center.tabs.active is not bib_tab and "\t" not in editor.toPlainText()
+    center.end_tab_cycle()
+    center.tabs.activate(deck_tab)
     press("Ctrl+W")
-    assert centre.tabs.tab_for(tabbed.deck) is None and len(centre.tabs.tabs) == 2
+    assert center.tabs.tab_for(tabbed.deck) is None and len(center.tabs.tabs) == 2
 
 
 def test_closing_the_window_counts_the_unsaved_edits_of_a_tab_out_of_view(window, tabbed, monkeypatch):
-    centre = window.centre
+    center = window.center
     layout_settings.set("autosave", False)
-    centre.tabs.activate(centre.tabs.tab_for(tabbed.bib))
-    centre.source.current.editor.insertPlainText("% not saved\n")
-    centre.show_slide_tab()
-    assert [f.path for f in centre.source.dirty_files()] == [tabbed.bib] and window.state.dirty
+    center.tabs.activate(center.tabs.tab_for(tabbed.bib))
+    center.source.current.editor.insertPlainText("% not saved\n")
+    center.show_slide_tab()
+    assert [f.path for f in center.source.dirty_files()] == [tabbed.bib] and window.state.dirty
     asked = []
     monkeypatch.setattr(window_module.QMessageBox, "question",
                         lambda *args, **kwargs: asked.append(args[2]) or window_module.QMessageBox.StandardButton.Cancel)
@@ -1437,10 +1437,10 @@ def test_closing_the_window_counts_the_unsaved_edits_of_a_tab_out_of_view(window
 
 def test_the_slide_lists_preview_command_leaves_a_file_tab_for_the_slide_tab(window, tabbed):
     window.state.set_focused_slide("aaa")
-    window.centre.tabs.activate(window.centre.tabs.tab_for(tabbed.bib))      # focused already: no focus signal
+    window.center.tabs.activate(window.center.tabs.tab_for(tabbed.bib))      # focused already: no focus signal
     window.slide_list._run("preview", [SimpleNamespace(call=SimpleNamespace(id="aaa"), key=None)])
-    assert window.centre.tabs.active is window.centre.tabs.slide_tab and window.state.mode == "preview"
-    assert window.centre.tabs.tab_for(tabbed.bib) is not None
+    assert window.center.tabs.active is window.center.tabs.slide_tab and window.state.mode == "preview"
+    assert window.center.tabs.tab_for(tabbed.bib) is not None
 
 
 def test_a_slide_opened_with_tab_gets_a_tab_and_the_focus_and_the_chat_stay_where_they_were(window):
@@ -1449,13 +1449,13 @@ def test_a_slide_opened_with_tab_gets_a_tab_and_the_focus_and_the_chat_stay_wher
     focused = window.state.focused_slide
     assert focused == first.name.split("-", 1)[0]                   # opening a slide focuses it
     window.open_slide_editor(second, tab=True)
-    tab = window.centre.tabs.active
+    tab = window.center.tabs.active
     assert tab.kind == "file" and tab.slide and tab.path == second
-    assert window.state.focused_slide == focused and window.centre._slide_path == first
+    assert window.state.focused_slide == focused and window.center._slide_path == first
     workspace = window.assistant.workspace
     workspace.begin_request()                                       # what the chat takes as "this slide"
     assert workspace.context().path == second and workspace.context().slide_id == second.name.split("-", 1)[0]
-    window.centre.show_slide_tab()
+    window.center.show_slide_tab()
     workspace.begin_request()
     assert workspace.context().path == first and workspace.context().slide_id == focused
 
@@ -1469,14 +1469,14 @@ def test_the_live_render_needs_its_setting_and_follows_the_slide_on_show_not_a_s
     window.open_slide_editor(second, tab=True)
     window.state.set_mode("split")
     renders = []
-    monkeypatch.setattr(window.centre.preview, "render_after_save", lambda: renders.append(window.centre.preview.target_path))
+    monkeypatch.setattr(window.center.preview, "render_after_save", lambda: renders.append(window.center.preview.target_path))
     window._live_render(second)
     assert renders == []                                            # off by default
     monkeypatch.setattr(app_settings, "get", lambda ctx, key, default=None: key == LIVE_RENDER_SETTING_KEY or default)
     window._live_render(first)                                      # saved in the background: the Preview shows the other
     assert renders == []
     window._live_render(second)
-    assert renders == [window.centre.preview.target_path] and window.centre.preview.target_path == second
+    assert renders == [window.center.preview.target_path] and window.center.preview.target_path == second
     window.state.set_mode("source")
     window._live_render(second)
     assert len(renders) == 1                                        # the Source view alone has no page to render

@@ -7,7 +7,7 @@ import itertools
 from pathlib import Path
 
 from slidemage.ai.agent_types import AssistantMessage, ToolCall
-from slidemage.ai.providers import Cancelled, ProviderError
+from slidemage.ai.providers import Canceled, ProviderError
 from slidemage.project import ProjectContext
 from slidemage.ai.workspace import Workspace, WorkspaceContext
 
@@ -111,7 +111,7 @@ class ScriptedProvider:
         self.systems.append(system)
         self.tool_names.append([t.name for t in tools])
         if self.aborted:
-            raise Cancelled("Aborted.")
+            raise Canceled("Aborted.")
         step = self.script.pop(0)
         if callable(step):
             step = step(self)

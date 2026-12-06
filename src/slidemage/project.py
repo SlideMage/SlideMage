@@ -133,7 +133,7 @@ def config_dir() -> Path:
 
 
 def project_id(root: Path) -> str:
-    """A short, stable name for the project folder `root` on this computer (its normalised path, hashed)."""
+    """A short, stable name for the project folder `root` on this computer (its normalized path, hashed)."""
     import hashlib
     return hashlib.sha256(os.path.normcase(os.path.normpath(str(Path(root).resolve()))).encode()).hexdigest()[:16]
 

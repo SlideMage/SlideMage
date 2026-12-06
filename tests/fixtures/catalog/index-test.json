@@ -6,7 +6,7 @@
     {
       "id": "hello",
       "name": "Hello",
-      "summary": "A sample plugin for testing the SlideMage plugin catalogue. It does nothing.",
+      "summary": "A sample plugin for testing the SlideMage plugin catalog. It does nothing.",
       "homepage": "https://slidemage.org/plugins/hello/",
       "source": "https://github.com/stpalan/slidemage-plugin-hello",
       "icon": "https://slidemage.org/plugins/hello/icon.svg",

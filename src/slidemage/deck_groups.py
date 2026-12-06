@@ -3,7 +3,7 @@
 """The project's deck groups (docs/plans/editable-deck-tags.md): an ordered list, the deck switcher's sections
 top to bottom and the order a compile run works through the decks of one version.
 
-A deck names its groups by tag in its own file, \\decktags{course,workshops}. A group's behaviours beyond its
+A deck names its groups by tag in its own file, \\decktags{course,workshops}. A group's behaviors beyond its
 heading are roles: `pinned` (first in the switcher, without a heading) and `test` (no slide list, no background
 previews). At most one group carries each role, and at most one is the `fallback`, the home of a deck whose tags
 name no group of the list.

@@ -5,7 +5,7 @@
 `ReadabilityPanel` takes the place of the conversation (assistant.py), like the image results, until Back to
 conversation: the findings grouped by slide, each with its severity, class, measured value against the threshold, an
 excerpt and the suggestion, a summary line, and Check again. Clicking a finding (or Show slide) focuses that slide in
-the centre. A slide with findings it can fix (those not set by the template, which the panel marks "set by the
+the center. A slide with findings it can fix (those not set by the template, which the panel marks "set by the
 template" and tells where to change) has Make readable, the AI task of task_bubbles.py. Nothing in the panel knows
 where a report comes from.
 
@@ -238,7 +238,7 @@ class ReadabilityCheck(QObject):
 
     def check_slide(self) -> None:
         """The slide in the Source view, rendered as a draft."""
-        path = self.app.centre.path
+        path = self.app.center.path
         if path is None or render_context(self.app, path) is None:
             self.app.toast.show_message("Open a slide first: the readability check reads a typeset slide.")
             return
@@ -298,9 +298,9 @@ class ReadabilityCheck(QObject):
             app.toast.show_message("Open a slide first: the readability check reads a typeset slide.")
             return None
         target, view, language = context
-        text = request.text = app.centre.slide_text(path)
+        text = request.text = app.center.slide_text(path)
         ctx = app.project
-        renders = app.centre.preview._renders
+        renders = app.center.preview._renders
         return lambda: readability_check.check_slide(ctx, target, text, view, language, cancel, renders=renders, log=app.log)
 
     def _done(self, worker: background.Handle, report: Optional[readability.Report], error: Optional[Exception]) -> None:

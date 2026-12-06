@@ -117,7 +117,7 @@ class UntaggedSlugsSheet(ModalSheet):
 
 class LanguagesSection(Surface):
     """The Languages part of Settings' Project tab. `app` is the window: its project, its decks, its Source view
-    (`centre`) and `refresh_open_deck_editors`; a window without them shows no deck counts and rescans nothing."""
+    (`center`) and `refresh_open_deck_editors`; a window without them shows no deck counts and rescans nothing."""
 
     changed = Signal()        # the languages were saved
 
@@ -245,7 +245,7 @@ class LanguagesSection(Surface):
         sheet = UntaggedSlugsSheet(self, code, id_slugs, [*own.lower, MULT])
         if not sheet.exec():
             return False
-        centre = getattr(self.app, "centre", None)
+        center = getattr(self.app, "center", None)
         chosen = sheet.chosen()
         for id_slug, language in chosen.items():      # the slide's files and every deck whose calls are rewritten
             try:
@@ -255,7 +255,7 @@ class LanguagesSection(Surface):
                 QMessageBox.critical(self, "Add language", f"{id_slug} could not be renamed: {exc}")
                 return False
             for path in touched:
-                if centre is not None and centre.unsaved(path):
+                if center is not None and center.unsaved(path):
                     QMessageBox.warning(self, "Add language", SAVE_FIRST.format(name=path.name))
                     return False
         warnings: list[str] = []

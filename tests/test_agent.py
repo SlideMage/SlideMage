@@ -18,7 +18,7 @@ from slidemage.ai.agent_types import (
     ToolResultsMessage,
     ToolSpec,
 )
-from slidemage.ai.providers import Cancelled, ProviderError
+from slidemage.ai.providers import Canceled, ProviderError
 from slidemage.ai.tools import TOOLS, Tool
 from slidemage.ai.workspace import WorkspaceContext
 
@@ -110,7 +110,7 @@ def test_stop_during_streaming_keeps_no_partial_turn_and_runs_no_tool(workspace,
         agent.stop()
         if last_tokens:
             return reply("", call("edit_file", path=SLIDE, old_text="First", new_text="1st"))
-        raise Cancelled("Aborted.")
+        raise Canceled("Aborted.")
 
     provider = ScriptedProvider(streaming)
     events, history = [], []

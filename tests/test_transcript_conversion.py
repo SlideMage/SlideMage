@@ -30,7 +30,7 @@ def test_inline_code_is_verbatim(ctx, tmp_path):
         assert span in entry.body
 
 
-def test_maths_symbols_fractions_and_underbraces(ctx, tmp_path):
+def test_math_symbols_fractions_and_underbraces(ctx, tmp_path):
     entry = _render(ctx, tmp_path, _frame(
         r"Menu $\rightarrow$ Item; $S=\dfrac{E[R]-r_f}{\sigma}$; "
         r"$r_f + \SMUnderbrace{\beta\,x}{risk premium}$; \EUR\,100"))

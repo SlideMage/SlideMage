@@ -22,7 +22,7 @@ class LibraryData:
     pool: set[str] = field(default_factory=set)
     not_reusable: set[str] = field(default_factory=set)
     topics: dict[str, set[str]] = field(default_factory=dict)
-    # (original IDs, normalised-text fingerprint); both parts identify a dismissal.
+    # (original IDs, normalized-text fingerprint); both parts identify a dismissal.
     different_on_purpose: set[tuple[frozenset[str], str]] = field(default_factory=set)
 
 
@@ -33,7 +33,7 @@ def group_ids(ctx: ProjectContext) -> dict[str, str]:
             for slide_id in links.paths}
 
 
-def _normalise(ctx: ProjectContext, data: LibraryData, *, prune=True) -> LibraryData:
+def _normalize(ctx: ProjectContext, data: LibraryData, *, prune=True) -> LibraryData:
     ids = group_ids(ctx)
     if not prune:
         stored = data.pool | data.not_reusable | data.topics.keys() | {
@@ -115,7 +115,7 @@ def _snapshots(ctx):
 
 def read(ctx: ProjectContext) -> LibraryData:
     """Missing files are empty; Nextcloud conflict copies contribute their sets by union."""
-    return _normalise(ctx, _read(_snapshots(ctx))[0])
+    return _normalize(ctx, _read(_snapshots(ctx))[0])
 
 
 def check_writable(ctx: ProjectContext) -> None:
@@ -132,9 +132,9 @@ def update(ctx: ProjectContext, change) -> LibraryData:
         for attempt in range(3):
             snapshots = _snapshots(ctx)
             data, merged = _read(snapshots, strict=True)
-            data = _normalise(ctx, data, prune=False)  # Rename still needs old IDs.
+            data = _normalize(ctx, data, prune=False)  # Rename still needs old IDs.
             change(data)
-            data = _normalise(ctx, data)
+            data = _normalize(ctx, data)
             try:
                 _write(ctx, data, snapshots[ctx.settings_dir / "library.json"])
             except StaleFileError:

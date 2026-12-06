@@ -2,7 +2,7 @@
 the page border, the footer without a box and in its own font, and background pictures per kind of frame.
 
 The research-hooks template (tests/fixtures/template_research/) switches each on with a value of its own; its deck
-has one frame of each kind the hooks treat differently (title, left title, centred title, section, standout, quote).
+has one frame of each kind the hooks treat differently (title, left title, centered title, section, standout, quote).
 The compile is opt-in (SLIDEMAGE_TEX_TESTS=1 and latexmk), like the other tests that compile. That the defaults
 change nothing is checked by tools/framework_regression.py on the manual (all templates), not here.
 """
@@ -27,7 +27,7 @@ needs_tex = pytest.mark.skipif(not os.environ.get("SLIDEMAGE_TEX_TESTS") or not 
 INSET_TOP, INSET_LEFT, INSET_RIGHT, BORDER_WIDTH, FOOTER_BOX = 12, 9, 11, 0.9, 14
 TITLE_LEFT_PADDING = 20
 BORDER_RED = (0.8, 0.0, 0.0)          # c_custom_red, cc0000
-TITLE, LEFT, CENTRED, SECTION, STANDOUT, QUOTE = range(6)
+TITLE, LEFT, CENTERED, SECTION, STANDOUT, QUOTE = range(6)
 
 
 @pytest.fixture(scope="module")
@@ -70,7 +70,7 @@ def test_the_border_lies_at_its_insets_and_its_bottom_edge_on_the_footer_box(dec
 
 @needs_tex
 def test_the_border_is_on_the_kinds_it_names_and_not_on_frames_that_cover_the_page(deck):
-    for index in (TITLE, LEFT, CENTRED, SECTION):
+    for index in (TITLE, LEFT, CENTERED, SECTION):
         assert border(deck[index]) is not None, f"page {index + 1}"
     for index in (STANDOUT, QUOTE):
         assert border(deck[index]) is None, f"page {index + 1}"
@@ -88,13 +88,13 @@ def test_a_plain_title_has_no_bar(deck):
 
 
 @needs_tex
-def test_a_left_title_starts_at_its_padding_and_a_centred_one_in_the_middle(deck):
+def test_a_left_title_starts_at_its_padding_and_a_centered_one_in_the_middle(deck):
     left = span_with(deck[LEFT], "Left title")
     assert abs(left["bbox"][0] - TITLE_LEFT_PADDING * BP) < 0.5        # the glyph's side bearing
-    centred = span_with(deck[CENTRED], "Centred title")
-    middle = (centred["bbox"][0] + centred["bbox"][2]) / 2
-    assert abs(middle - deck[CENTRED].rect.width / 2) < 0.5
-    assert abs(centred["bbox"][1] - left["bbox"][1]) < TOL            # the same line as the left title
+    centered = span_with(deck[CENTERED], "Centered title")
+    middle = (centered["bbox"][0] + centered["bbox"][2]) / 2
+    assert abs(middle - deck[CENTERED].rect.width / 2) < 0.5
+    assert abs(centered["bbox"][1] - left["bbox"][1]) < TOL            # the same line as the left title
 
 
 @needs_tex
@@ -126,7 +126,7 @@ def test_a_footnote_stays_inside_the_border(deck):
 @needs_tex
 def test_the_background_picture_is_drawn_per_kind_and_embedded_once(deck):
     kinds = [{x[0] for x in deck[i].get_xobjects()} for i in range(len(deck))]
-    for index in (TITLE, LEFT, CENTRED, SECTION):
+    for index in (TITLE, LEFT, CENTERED, SECTION):
         assert kinds[index], f"page {index + 1} has no background picture"
     assert not kinds[STANDOUT] and not kinds[QUOTE]
     # two sizes (title/section 0.8 paper heights, content 2): the same file is one object in the PDF
@@ -156,7 +156,7 @@ def dark_fills(page, wide):
 
 
 @needs_tex
-def test_a_plain_title_frame_has_no_box_and_centres_its_lines_in_order(deck):
+def test_a_plain_title_frame_has_no_box_and_centers_its_lines_in_order(deck):
     page = deck[TITLE]
     middle = page.rect.width / 2
     assert not dark_fills(page, 100)                                      # no title box
@@ -164,7 +164,7 @@ def test_a_plain_title_frame_has_no_box_and_centres_its_lines_in_order(deck):
              "Journal of Tests"]
     rects = [line_with(page, text) for text in order]
     for text, rect in zip(order, rects):
-        assert abs((rect.x0 + rect.x1) / 2 - middle) < 1.5, text          # centred (superscripts: a little slack)
+        assert abs((rect.x0 + rect.x1) / 2 - middle) < 1.5, text          # centered (superscripts: a little slack)
     tops = [rect.y0 for rect in rects]
     assert tops == sorted(tops)
     # the logo row (0.9cm high) sits between the affiliations and the venue
@@ -174,7 +174,7 @@ def test_a_plain_title_frame_has_no_box_and_centres_its_lines_in_order(deck):
 
 
 @needs_tex
-def test_a_plain_divider_centres_title_and_body_and_keeps_the_footer(deck):
+def test_a_plain_divider_centers_title_and_body_and_keeps_the_footer(deck):
     page = deck[SECTION]
     middle = page.rect.width / 2
     assert not dark_fills(page, 100)                                      # no bar

@@ -60,7 +60,7 @@ def test_the_ai_types_come_from_the_core():
 
     assert plugin_api.ChatProvider is providers.ChatProvider
     assert plugin_api.ChatReply is providers.ChatReply
-    assert issubclass(plugin_api.Cancelled, plugin_api.ProviderError)
+    assert issubclass(plugin_api.Canceled, plugin_api.ProviderError)
     assert plugin_api.parse_json_object('x {"a": 1} y') == {"a": 1}
     assert plugin_api.UserMessage is agent_types.UserMessage
     assert plugin_api.EDIT_AUTO == "auto"

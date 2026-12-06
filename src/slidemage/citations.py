@@ -45,7 +45,7 @@ FORMAT_PREFIX = "SlideMage_citation_"
 KEY_RE = re.compile(r"^[a-z][a-z0-9-]{1,31}$")
 REQUIRED_FILES = ("README.md", "CHANGELOG.md", "LICENSE")
 OPTIONAL_FILES = ("preview.png",)
-OPTIONAL_DIRS = ("LICENSES",)       # REUSE-style licence texts
+OPTIONAL_DIRS = ("LICENSES",)       # REUSE-style license texts
 TOP_KEYS = ("id", "name", "version", "requires_slidemage", "summary", "author", "homepage", "license",
             *manual_slides.KEYS)
 # Extra TeX files of a format (biblatex style files it loads): named after the format, never a stock style's name.

@@ -88,7 +88,7 @@ class JobPanel(QFrame):
     open_log = Signal()
 
     def __init__(self, parent: QWidget) -> None:
-        """`parent` is the window's central widget; the card sits at its bottom centre."""
+        """`parent` is the window's central widget; the card sits at its bottom center."""
         super().__init__(parent)
         self.setObjectName(q.JOB_CARD)
         self.setFixedWidth(WIDTH)

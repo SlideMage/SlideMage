@@ -156,16 +156,16 @@ def test_a_shortened_text_keeps_environments_overlays_and_citations(ctx):
     assert check(ctx, TRANSLATE, text, {"body": translated}) == (translated, [])
 
 
-def test_a_summary_is_read_not_checked_against_the_text_it_summarises(ctx):
+def test_a_summary_is_read_not_checked_against_the_text_it_summarizes(ctx):
     sent = "<slide>\n% a comment\n\\setSlideVersion{1-0-0}\n</slide>"
-    assert check(ctx, ai_tasks.SUMMARISE, sent, {"summary": "A short deck."}) == ("A short deck.", [])
-    assert check(ctx, ai_tasks.SUMMARISE, sent, {"summary": " "})[1] and check(ctx, ai_tasks.SUMMARISE, sent, {})[1]
+    assert check(ctx, ai_tasks.SUMMARIZE, sent, {"summary": "A short deck."}) == ("A short deck.", [])
+    assert check(ctx, ai_tasks.SUMMARIZE, sent, {"summary": " "})[1] and check(ctx, ai_tasks.SUMMARIZE, sent, {})[1]
 
 
 def test_the_summary_request_cuts_each_slide_and_the_whole():
-    cut = ai_tasks.summarise_request(["x" * (ai_tasks.SLIDE_CHARS + 500)])
+    cut = ai_tasks.summarize_request(["x" * (ai_tasks.SLIDE_CHARS + 500)])
     assert cut.count("x") == ai_tasks.SLIDE_CHARS
-    many = ai_tasks.summarise_request(["y" * ai_tasks.SLIDE_CHARS] * 50)
+    many = ai_tasks.summarize_request(["y" * ai_tasks.SLIDE_CHARS] * 50)
     assert len(many) <= ai_tasks.DECK_CHARS + 100 and many.endswith("more slides are not shown.)")
     assert many.count("<slide>") == ai_tasks.DECK_CHARS // (ai_tasks.SLIDE_CHARS + len("<slide>\n\n</slide>"))
 

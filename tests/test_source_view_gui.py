@@ -399,7 +399,7 @@ def test_the_update_version_caret_offers_each_level_directly(pane, slides):
     assert asked.pop() == path
     menu.triggered.emit("level:minor")
     assert asked == [(path, "minor")]
-    pane._set_revert_menu(pane.current, False)                # nothing to freeze: the levels are greyed out
+    pane._set_revert_menu(pane.current, False)                # nothing to freeze: the levels are grayed out
     again = {entry[1]: entry[6] for entry in pane._version_button._menu._entries if entry[0] == "item"}
     assert again["level:patch"] is False and again["revert"] is True
 
@@ -433,9 +433,9 @@ def test_color_menu_takes_the_decks_theme_colors_and_follows_switches(pane, ctx,
     assert acme["c_secondary_violet"] == "#ba68c8"                  # not redefined: the framework's catalog value
 
     pane.app.state.deck = deck("grayscale")                # the shipped grayscale template
-    grey = color_swatches(popup_menu(pane._open_color_menu))
-    assert grey["c_primary_highlight"] == "#555555"
-    assert all(v[1:3] == v[3:5] == v[5:7] for v in grey.values())
+    gray = color_swatches(popup_menu(pane._open_color_menu))
+    assert gray["c_primary_highlight"] == "#555555"
+    assert all(v[1:3] == v[3:5] == v[5:7] for v in gray.values())
     pane.app.state.deck = None                             # no deck: the default render template
     assert color_swatches(popup_menu(pane._open_color_menu))["c_primary_highlight"] == "#0066cc"
     write_test_file(ctx.root / "SlideMage_template_acme.tex", "\\input{SlideMage_setup}\n\\definecolor{c_primary_highlight}{HTML}{111111}\n")
@@ -532,6 +532,6 @@ def test_custom_color_asks_for_any_color_and_wraps_the_selection_with_its_hex(pa
     monkeypatch.setattr(QColorDialog, "getColor", lambda *a, **k: QColor("#1a2b3c"))
     pane._on_color_chosen(CUSTOM_COLOR)
     assert editor.text() == "a \\textcolor[HTML]{1A2B3C}{word} b"
-    monkeypatch.setattr(QColorDialog, "getColor", lambda *a, **k: QColor())      # cancelled: nothing changes
+    monkeypatch.setattr(QColorDialog, "getColor", lambda *a, **k: QColor())      # canceled: nothing changes
     pane._on_color_chosen(CUSTOM_COLOR)
     assert editor.text() == "a \\textcolor[HTML]{1A2B3C}{word} b"

@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QDialog, QGridLayout, QH
                                QMessageBox, QVBoxLayout)
 
 from .... import alt_blocks, deck_context, library_data, slide_language, slide_similarity
-from ....slide_similarity import Cluster, normalise, uncomment
+from ....slide_similarity import Cluster, normalize, uncomment
 from ...background import run_in_background
 from .shared import load_picture, picture_label, save_library, scroll_column
 from ...kit.flow import FlowLayout
@@ -80,7 +80,7 @@ def prepare_clusters(ctx, clusters, usage, blocks, resolver, language):
                         changes.append((line, "delete" if line.startswith("-") else
                                         "insert" if line.startswith("+") else "equal", False))
                 else:
-                    words = [[w for w in WORD_RE.findall(normalise(text))
+                    words = [[w for w in WORD_RE.findall(normalize(text))
                               if not w.startswith("\\") or w.startswith((r"\(", r"\["))]
                              for text in (sources[0], source)]
                     for operation, a, b, c, d in difflib.SequenceMatcher(None, *words, autojunk=False).get_opcodes():

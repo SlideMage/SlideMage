@@ -58,7 +58,7 @@ MODES = ((EDIT_ASK, "Ask before edits", "each change is shown first"),
          (EDIT_AUTO, "Edit automatically", "applied at once, with Undo"))
 SUGGESTIONS = {
     SCOPE_SLIDE: ("Make this slide more concise", "Suggest a better title", "Add speaker notes to this slide"),
-    SCOPE_DECK: ("Summarise the structure of this deck", "Which slides have LaTeX errors?",
+    SCOPE_DECK: ("Summarize the structure of this deck", "Which slides have LaTeX errors?",
                  "Add a slide after the current one"),
 }
 FIX_SUGGESTION = "Fix the LaTeX errors on this slide"
@@ -587,7 +587,7 @@ class ChatView(Surface):
     def _open_route_menu(self) -> None:
         """The models of the active route, the default marked "default" and the others "this chat only": the local
         ones that can call tools (as of the last time Ollama was asked: when the menu opens, for the next time), or
-        the API models, greyed with the reason without a key."""
+        the API models, grayed with the reason without a key."""
         project = self.state.project
         route = self.route()
         default = ai_profile.model_choice(project, route.route, ai_profile.CHAT)

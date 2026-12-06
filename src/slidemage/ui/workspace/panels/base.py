@@ -3,7 +3,7 @@
 """What every side panel is, and the few pieces its content is built from.
 
 A panel shows one aspect of the focused slide (WorkspaceState.focused_slide in the
-open deck), or of the slide file tab on show in the centre (PanelActions.tab_slide): where it is used, its versions, its visibility. The host
+open deck), or of the slide file tab on show in the center (PanelActions.tab_slide): where it is used, its versions, its visibility. The host
 (side_panels.py) calls `refresh()` when the deck, the slide, the view or the
 language changed, or an edit was made, and only for the panel that is shown, so
 a panel reads what it needs from the project when asked and keeps no copy.
@@ -13,7 +13,7 @@ the host asks every panel to `flush()` before the slide, the deck or the panel c
 a pending edit is saved, never lost, and counts for the close prompt.
 
 To add a panel: a subclass with `key`, `title` and `build()`, listed in
-panels/__init__.py. The content goes into grey boxes (`box()`) whose rows
+panels/__init__.py. The content goes into gray boxes (`box()`) whose rows
 (`row()`) are separated by hairlines; the colors come from kit_qss.
 """
 from __future__ import annotations
@@ -46,9 +46,9 @@ class PanelActions(NamedTuple):
     add_slide: Callable[..., object]                      # SlideList.add_slide
     translate: Callable[..., object]                      # the assistant's Translate task, on its task card (a language: into that)
     add_reference: Callable[[str], object]
-    # (path, row) of the slide file tab on show in the centre (row: CentreColumn._tab_row, None when the deck does not
-    # use the slide or the file is a frozen version); None for the slide tab, a file that is no slide, or no centre yet.
-    # The panels then show that slide instead of the focused one (centre-tabs.md, D9).
+    # (path, row) of the slide file tab on show in the center (row: CenterColumn._tab_row, None when the deck does not
+    # use the slide or the file is a frozen version); None for the slide tab, a file that is no slide, or no center yet.
+    # The panels then show that slide instead of the focused one (center-tabs.md, D9).
     tab_slide: Callable[[], Optional[tuple]] = lambda: None
     slide_renamed: Callable[[str, str], object] = lambda old, new: None   # (old, new id-slug): the slide's tabs follow it
 
@@ -62,7 +62,7 @@ def text(string: str, name: str = q.DETAILS_VALUE) -> QLabel:
 
 
 def box() -> tuple[QFrame, QVBoxLayout]:
-    """A grey rounded box; add rows to the layout."""
+    """A gray rounded box; add rows to the layout."""
     frame = QFrame()
     frame.setObjectName(q.PANEL_BOX)
     layout = QVBoxLayout(frame)
@@ -127,7 +127,7 @@ class SidePanel(Surface):
         return ""
 
     def suffix(self) -> str:
-        """Grey text next to the picker ("in Instructor")."""
+        """Gray text next to the picker ("in Instructor")."""
         return ""
 
     def set_dirty(self, dirty: bool) -> None:
@@ -140,7 +140,7 @@ class SidePanel(Surface):
         panel changes)."""
 
     def place(self, frame: QFrame, caption: str = "") -> None:
-        """Put a finished box into the panel, with a grey line under it, and push the rest up."""
+        """Put a finished box into the panel, with a gray line under it, and push the rest up."""
         self.body.addWidget(frame)
         if caption:
             self.body.addWidget(text(caption, q.PANEL_CAPTION))
@@ -242,6 +242,6 @@ class SidePanel(Surface):
         return path if path is not None and path.is_file() else None
 
     def slide_text(self) -> str:
-        """The text of that file, with the edits of the Source view not yet written (`CentreColumn.slide_text`)."""
+        """The text of that file, with the edits of the Source view not yet written (`CenterColumn.slide_text`)."""
         path = self.slide_path()
         return self.actions.slide_text(path) if path is not None else ""

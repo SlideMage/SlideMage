@@ -71,7 +71,7 @@ def icon_font(px: int) -> QFont:
 
 
 def draw_glyph(glyph: str, color: str, glyph_px: int, canvas_px: int, scale: int) -> QImage:
-    """Draw a Material Icons ligature at physical scale, centred on a transparent square."""
+    """Draw a Material Icons ligature at physical scale, centered on a transparent square."""
     load_fonts()
     image = QImage(canvas_px * scale, canvas_px * scale, QImage.Format.Format_ARGB32)
     image.fill(Qt.GlobalColor.transparent)
@@ -221,7 +221,7 @@ class IconLabel(QLabel):
         self.setText(name)
 
     def set_tone(self, tone: str) -> None:
-        """"error", "ok", "warning", "strong" or "muted" colors the icon; "" is the default grey."""
+        """"error", "ok", "warning", "strong" or "muted" colors the icon; "" is the default gray."""
         set_property(self, "tone", tone)
 
 
@@ -263,7 +263,7 @@ class _EnterPresses:
 
 def choose_color(parent, current: str | None = None, title: str = "Choose a color") -> QColor | None:
     """The one color picker of the app (the theme form's swatches, the Color menu's "Custom color..."): Qt's dialog,
-    starting at `current` (any QColor name; white when None). None when cancelled."""
+    starting at `current` (any QColor name; white when None). None when canceled."""
     chosen = QColorDialog.getColor(QColor(current or "#ffffff"), parent, title)
     return chosen if chosen.isValid() else None
 
@@ -406,7 +406,7 @@ def ignore_unfocused_wheel(window: QWidget) -> None:
 
 
 def section_rule() -> QFrame:
-    """A full-width hairline in the line colour, between the big sections of a sheet tab."""
+    """A full-width hairline in the line color, between the big sections of a sheet tab."""
     rule = QFrame()
     rule.setObjectName(q.SECTION_RULE)
     rule.setFixedHeight(1)
@@ -414,7 +414,7 @@ def section_rule() -> QFrame:
 
 
 def caption(text: str = "", tone: str = "") -> QLabel:
-    """A wrapping line of small grey text under a control; tone "error" turns it red."""
+    """A wrapping line of small gray text under a control; tone "error" turns it red."""
     label = QLabel(text)
     label.setObjectName(q.PANEL_CAPTION)
     label.setWordWrap(True)
@@ -509,7 +509,7 @@ class Page(Surface):
 
 
 class Card(QFrame):
-    """White rounded panel on the grey page. Add content through `layout()`
+    """White rounded panel on the gray page. Add content through `layout()`
     (a QVBoxLayout with the prototype's 12 px padding). `raised` adds the
     Material shadow; leave it off for big panels (see apply_shadow)."""
 
@@ -533,7 +533,7 @@ class SegmentedControl(QFrame):
 
     `icons` maps a key to a Material icon shown before its label. `roving` makes it a radio group for the
     keyboard (the AI switch, the top bar's): only the current segment is in the tab order (else Qt lets Tab land on
-    the first segment, selected or not), ←/→ ask for the neighbouring segment (`changed`, like a click) and Enter
+    the first segment, selected or not), ←/→ ask for the neighboring segment (`changed`, like a click) and Enter
     clicks. Any segment that has the focus shows the ring. Whoever owns
     the control decides what a request means and calls set_current() to settle it."""
 
@@ -656,7 +656,7 @@ class SegmentedControl(QFrame):
             self._fit_button(key)
 
     def set_unavailable(self, key: str, why: str | None, *, clickable: bool = False) -> None:
-        """Mark a segment that cannot be chosen now, with `why` as its tooltip: greyed out and, unless `clickable`,
+        """Mark a segment that cannot be chosen now, with `why` as its tooltip: grayed out and, unless `clickable`,
         disabled (a clickable one still emits `changed`, for the owner to turn into something else). None makes it
         available again (and gives back the tooltip set_labels() gave it)."""
         if why:
@@ -1627,7 +1627,7 @@ class BusyIndicator(QWidget):
 
 
 class Toast(QFrame):
-    """Transient message pinned to the bottom centre of its parent, with
+    """Transient message pinned to the bottom center of its parent, with
     optional action buttons ("Undo", "Open in Source"). Messages with actions
     stay 7 s, plain ones 2.6 s (the prototype's timings). `action_triggered`
     carries the action key; the toast hides itself after an action."""

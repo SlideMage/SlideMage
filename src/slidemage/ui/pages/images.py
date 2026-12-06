@@ -66,7 +66,7 @@ class ImagesPage(ImageRunsMixin, Surface):
 
     def __init__(self, app, state, source) -> None:
         """`app` is the window: it logs, opens a slide in the Source view and holds the Ollama slot; `state` says
-        which deck is open; `source` (the centre column) gives the Source view's buffers: slide_text, unsaved, sync_source."""
+        which deck is open; `source` (the center column) gives the Source view's buffers: slide_text, unsaved, sync_source."""
         super().__init__()
         self.app, self.state, self.source = app, state, source
         self.dirty = False
@@ -165,7 +165,7 @@ class ImagesPage(ImageRunsMixin, Surface):
 
     def _build_slide_column(self) -> Card:
         card = Card()
-        card.setObjectName(q.SURFACE)       # on the centre's card, like the slide views (docs/plans/page-tabs.md)
+        card.setObjectName(q.SURFACE)       # on the center's card, like the slide views (docs/plans/page-tabs.md)
         layout = card.layout()
         layout.setSpacing(SPACE.lg)
         head = QHBoxLayout()

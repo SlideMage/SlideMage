@@ -73,7 +73,7 @@ OVERWRITE = "overwrite"      # Update version: the changes go into the version t
 def prompt_version_level(parent, base: slide_versioning.Version) -> Optional[str]:
     """Update Version's "how significant is the change since `base`?" prompt.
     Returns "major", "minor", "patch", OVERWRITE (the changes replace `base`, which keeps its number), NEW_SLIDE
-    (the changes become a slide of their own, slide_branch.py), or None if the user cancelled."""
+    (the changes become a slide of their own, slide_branch.py), or None if the user canceled."""
     old = f"v{slide_versioning.format_dot(base)}"
     box = QMessageBox(parent)
     box.setWindowTitle("Update version")

@@ -2,17 +2,17 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The workspace's shared state (UI_REDESIGN_PLAN.md, step 3).
 
-One object that the top bar, the slide list, the centre column and the side
+One object that the top bar, the slide list, the center column and the side
 panels all read and write, instead of reaching into each other: the current
 deck, the focused slide, the view being edited (Instructor / During-course /
-After-course), the language on show (one of the project's), the selected slides, what the centre shows
+After-course), the language on show (one of the project's), the selected slides, what the center shows
 (Preview / Split / Source / Details) and whether any source has unsaved edits.
 The AI route (the assistant's Local | Cloud switch and the cloud connection) lives in ai/ai_profile.py; the state
 only mirrors it for the Qt side and tells everything that shows a model, a picker or a conversation when the route
 changed. Each field has a setter and one signal; a setter that would not change the
 value does nothing, so listeners can connect without guarding against loops.
 
-The view and the centre's mode are remembered per deck in the project's app
+The view and the center's mode are remembered per deck in the project's app
 settings (app_settings.py, the same JSON file as the other UI preferences),
 so reopening a deck brings back the view you left it in. The language follows the deck (content languages plan,
 2.3): opening a deck, or a change of its \\decklanguage, sets it to the deck's language, and picking another one is
@@ -73,15 +73,15 @@ class WorkspaceState(QObject):
         self.deck: Optional[Deck] = None
         self.focused_slide: Optional[str] = None
         self.focused_occurrence: tuple | None = None
-        # The deck as the slide list last resolved it (deck_outline.Outline), for the centre, the side panels and the
+        # The deck as the slide list last resolved it (deck_outline.Outline), for the center, the side panels and the
         # Preview to read instead of resolving it again; the list sets it, and a write to a slide file drops it.
         self.outline: Optional[deck_outline.Outline] = None
         self.view = VIEW_INSTRUCTOR
         self.language = self.languages()[0]
         self.selection: tuple[str, ...] = ()
         self.mode = MODES[0]
-        # set_mode() remembers the mode for the deck only while this says True: CentreColumn narrows it to "the
-        # slide tab is on show" (centre-tabs.md, step 3), so a file tab's own mode (D2), shown through `mode` too,
+        # set_mode() remembers the mode for the deck only while this says True: CenterColumn narrows it to "the
+        # slide tab is on show" (center-tabs.md, step 3), so a file tab's own mode (D2), shown through `mode` too,
         # is never remembered as the deck's.
         self.remember_mode: Callable[[], bool] = lambda: True
         # The window's tabs (tab-contexts.md, step 3b): `before_switch` runs just before another deck replaces this one
@@ -89,7 +89,7 @@ class WorkspaceState(QObject):
         # is the work a deck comes back with when it is opened without one; `restoring` is the work being restored while
         # `deck_changed` and its companions are emitted, for the slide list to read.
         self.before_switch: Optional[Callable[[], None]] = None
-        # Runs just before another slide takes the focus (set_focused_slide), with that slide's id: the centre asks
+        # Runs just before another slide takes the focus (set_focused_slide), with that slide's id: the center asks
         # about Update Version for the slide being left, so the answer comes before the new slide is shown.
         self.leave_check: Optional[Callable[[Optional[str]], None]] = None
         self.work_of: Optional[Callable[[Deck], Optional[DeckWork]]] = None

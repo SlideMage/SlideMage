@@ -8,7 +8,7 @@ owner's order -- decks by recency (the open deck first), within a deck the langu
 then the others (the instructor version first), within a version windows of slides around the last one looked at
 (`around`) -- and feeds the scheduler a few
 at a time. A render is one unrestricted latexmk run of the slide in the deck's preamble (every overlay step
-is a page), rasterised by a raster process of its own and stored with the files it read. Units of one deck, view and
+is a page), rasterized by a raster process of its own and stored with the files it read. Units of one deck, view and
 language are rendered several at a time in one document (`render_batch`) and split into the same records.
 
 Free of Qt: the window supplies the gate's input events and the status chip reads `progress`.
@@ -93,7 +93,7 @@ def deck_language_code(ctx: ProjectContext, deck: Deck) -> str:
 
 
 def around(items: list, start: int, window: int) -> list:
-    """`items` in windows of `window` around index `start`: first the window centred on it (start - 7 .. start + 8
+    """`items` in windows of `window` around index `start`: first the window centered on it (start - 7 .. start + 8
     for 16), then alternately the next window before and the next one after, each in deck order. A side that reaches
     the start or end of the list gives its last, shorter window, and the other side then goes on alone."""
     n = len(items)
@@ -122,7 +122,7 @@ def deck_units(ctx: ProjectContext, deck: Deck, view: str, language: str, start_
                context_ready: Optional[Callable[[], bool]] = None, *,
                resolution: deck_language.Resolution | None = None, window: int = DEFAULT_BATCH_SIZE) -> list[render_key.Unit]:
     """The units of `deck` in `view` and `language`: in deck order, or with `start_at` (a bare id: the slide last looked
-    at) in windows of `window` around it (`around`), so the first batch holds it and its neighbours; a call the view
+    at) in windows of `window` around it (`around`), so the first batch holds it and its neighbors; a call the view
     does not typeset, and one whose slide file is missing, have none. A slide
     that needs its deck (a contents or agenda slide, a section divider) is typeset in the deck's last compile, so it
     is a unit only when `context_ready()` says there is one to use; without it (the default) it is left out."""
@@ -217,7 +217,7 @@ class Progress:
         return next((d for d in self.decks if d.deck == name), None)
 
 
-class Cancelled(RuntimeError):
+class Canceled(RuntimeError):
     pass
 
 
@@ -902,7 +902,7 @@ class BackgroundRenderer:
             manifest = self.resolver.build_manifest([str(path) for path in paths])
             response = raster.read_document(pdf, "pdf_images", pages[0] + 1, len(pages), width=STORE_WIDTH)
             if len(response["images"]) != len(pages):
-                skipped["its pages could not be rasterised"] += 1
+                skipped["its pages could not be rasterized"] += 1
                 continue
             evidence = dict(started=record["started"], inventory=record["inventory"], key=key)
             with tempfile.TemporaryDirectory(prefix="slidemage_compile_") as folder:
@@ -952,7 +952,7 @@ class BackgroundRenderer:
                            + (f", error: {str(result.error).strip().splitlines()[0][:200]}"
                               if result.status == 'failed' and str(result.error).strip() else ""))
             if cancel.is_set():
-                raise Cancelled('Preview canceled')
+                raise Canceled('Preview canceled')
         finally:
             watchdog.cancel()
             self._set_working(job.key, False)
@@ -1091,13 +1091,13 @@ class BackgroundRenderer:
             raise _transient("the deck has no compile to typeset the slide in")
         return pdf
 
-    def rasterise(self, pdf: Path, cancel) -> list[bytes]:
+    def rasterize(self, pdf: Path, cancel) -> list[bytes]:
         raster = self._raster or self._shared_raster()
         pages: list[bytes] = []
         start, count = 1, None
         while count is None or start <= count:
             if cancel.is_set():
-                raise Cancelled("Preview canceled")
+                raise Canceled("Preview canceled")
             response = raster.read_document(pdf, "pdf_images", start, RASTER_CHUNK, width=STORE_WIDTH)
             count = response["count"]
             pages += response["images"]

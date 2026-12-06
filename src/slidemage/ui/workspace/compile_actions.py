@@ -39,9 +39,9 @@ def _busy(window, message: str = "A compile run is already in progress.") -> boo
 
 
 def _flush(window):
-    centre = getattr(window, "centre", None)
-    if centre is not None:
-        centre.source.flush_all()
+    center = getattr(window, "center", None)
+    if center is not None:
+        center.source.flush_all()
 
 
 # -- stopping --------------------------------------------------------------------------
@@ -251,7 +251,7 @@ def compile_slides(window, slide_ids: list[str]) -> None:
 
 def compile_jobs(window, jobs: list[CompileJob]) -> bool:
     """Compile `jobs` through the whole flow (prompts, job panel, Log drawer). False when the run
-    did not start: busy, nothing to typeset, a cancelled prompt, or a failed version update."""
+    did not start: busy, nothing to typeset, a canceled prompt, or a failed version update."""
     if _busy(window):
         return False
     options = window.build_options
@@ -297,7 +297,7 @@ def compile_jobs(window, jobs: list[CompileJob]) -> bool:
 
     def work(log: Callable[[str], None], cancel: compiler.CancelToken) -> None:
         results = run_jobs(window.project, jobs, log, cancel=cancel,
-                           resolver=window.centre.preview._renders.renderer(window.project).resolver)
+                           resolver=window.center.preview._renders.renderer(window.project).resolver)
         passed = sum(1 for ok in results.values() if ok)
         log(f"==== Done: {passed} passed, {len(results) - passed} failed ====")
 
@@ -309,7 +309,7 @@ def compile_jobs(window, jobs: list[CompileJob]) -> bool:
 
 
 def _confirm_build(window, result: latex_lint.CheckResult, what: str) -> bool:
-    """The pre-render syntax check of a build: False when it found errors and the user cancelled."""
+    """The pre-render syntax check of a build: False when it found errors and the user canceled."""
     return render_check.confirm_render(
         window, window, result, what, verb="Build",
         show_in_editor=lambda issue: render_check.open_issue_in_editor(window, issue))
@@ -338,9 +338,9 @@ def _confirm_saved_versions(window, jobs: list[CompileJob]) -> bool:
     Compile with edits (this run: CompileJob.current_edits), Update versions first (then compile), or Cancel. The
     checkbox makes the compile choice the setting (issue comment: switch it in the dialog): with edits turns
     RENDER_CHANGES_SETTING_KEY on, last versions keeps it off and stops asking (ASK_SAVED_VERSIONS_SETTING_KEY;
-    the Log still names the slides). False when the user cancelled or a version update failed."""
+    the Log still names the slides). False when the user canceled or a version update failed."""
     ctx = window.project
-    pending = {f.path: f.editor.text() for f in window.centre.source.dirty_files() if not f.unsaved}
+    pending = {f.path: f.editor.text() for f in window.center.source.dirty_files() if not f.unsaved}
     found = _saved_versions(ctx, jobs, pending)
     if not found or not app_settings.get(ctx, slide_versioning.ASK_SAVED_VERSIONS_SETTING_KEY, True):
         _flush(window)
@@ -359,7 +359,7 @@ def _confirm_saved_versions(window, jobs: list[CompileJob]) -> bool:
     if sheet.choice == saved_versions_sheet.UPDATE:
         slugs = list(dict.fromkeys(slug for slugs in found.values() for slug in slugs))
         paths = [ctx.slides_dir / slide_language.current_name(slug) for slug in slugs]
-        return window.centre.revise("compile", paths, jobs=jobs, title="Update version of all changed slides",
+        return window.center.revise("compile", paths, jobs=jobs, title="Update version of all changed slides",
                                     label="before compiling")
     elif sheet.choice == saved_versions_sheet.LAST:
         if sheet.remember:
@@ -380,7 +380,7 @@ def _log_saved_versions(window, found: dict[str, list[str]]) -> None:
 def _confirm_changed_slides(window, decks: list[Deck], what: str) -> bool:
     """A snapshot or an export is a record: warn when a slide a deck calls has changes since its last
     version (a "+" on its version line), so no version stands for what is being recorded. False when the
-    user cancelled; "Update Version of all changed slides" in the ⋮ menu makes them versions first. Only when
+    user canceled; "Update Version of all changed slides" in the ⋮ menu makes them versions first. Only when
     Settings → General compiles decks with those changes: by default the compile takes each slide's last version."""
     if not app_settings.get(window.project, slide_versioning.RENDER_CHANGES_SETTING_KEY, False):
         return True
@@ -414,7 +414,7 @@ def _confirm_unchanged_jobs(window, jobs: list[CompileJob], outputs: dict[str, P
     try:
         with timing.span("compile.unchanged_jobs", jobs=len(jobs)):
             unchanged = compiler.unchanged_jobs(
-                window.project, jobs, outputs, resolver=window.centre.preview._renders.renderer(window.project).resolver)
+                window.project, jobs, outputs, resolver=window.center.preview._renders.renderer(window.project).resolver)
     finally:
         QApplication.restoreOverrideCursor()
     if not unchanged:
@@ -522,7 +522,7 @@ def start_snapshots(
         try:
             results = deck_snapshot.snapshot_decks(
                 decks, options, log, cancel=cancel, delete_old=delete_old, ctx=window.project,
-                resolver=window.centre.preview._renders.renderer(window.project).resolver)
+                resolver=window.center.preview._renders.renderer(window.project).resolver)
         except Exception as exc:  # noqa: BLE001 -- reported, the slot must still be freed
             log(f"*** Deck snapshots failed: {exc} ***")
             results = [deck_snapshot.SnapshotResult(d.name, ok=False, error=str(exc)) for d in decks]
@@ -557,7 +557,7 @@ def export_latex(window, deck: Deck) -> None:
             window, "Replace folder", f"{target.name} already exists in {chosen}. Replace it?",
     ) != QMessageBox.StandardButton.Yes:
         return
-    window.centre.source.flush_all()
+    window.center.source.flush_all()
     lines: list[str] = []       # the widget log is written in done, on the GUI thread
 
     def done(result, error) -> None:
@@ -672,7 +672,7 @@ def update_previews(window) -> None:
     if not _confirm_previews_lint(window, requests):
         return
     workspace = window.assistant.chat.workspace
-    ticket = window.centre.preview._generation
+    ticket = window.center.preview._generation
 
     def work(log, cancel):
         return batch_render.render_batch(
@@ -707,7 +707,7 @@ def rerender_deck_previews(window) -> None:
 def start_deck_previews(window, deck: Deck, requests,
                         on_done: Optional[Callable[[object], None]] = None, *, scope='all') -> None:
     """Refresh exact requests using the pane's shared scheduler on the compile slot."""
-    pane = window.centre.preview
+    pane = window.center.preview
     service, generation = pane._renders, pane._generation
     language = window.state.language
     # Workers may only publish to Qt through the GUI dispatcher.
@@ -723,8 +723,8 @@ def start_deck_previews(window, deck: Deck, requests,
     def done(result):
         from ...compile_status import DONE, FAILED, STOPPED
         row = window.compile.row('deck_previews')
-        cancelled = result is not None and result.details is not None and result.details.count('cancelled')
-        row.state = STOPPED if cancelled else (DONE if result is not None and result else FAILED)
+        canceled = result is not None and result.details is not None and result.details.count('canceled')
+        row.state = STOPPED if canceled else (DONE if result is not None and result else FAILED)
         window.compile.changed.emit()
         window.slide_list._refresh_all_preview_rows()
         if result is not None:

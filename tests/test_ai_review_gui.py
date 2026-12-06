@@ -43,15 +43,15 @@ def item(window, slide_id):
 def test_unreviewed_filter_and_mark_survive_manual_edits_until_reviewed(window):
     mark(window)
     window.state.set_mode("details")
-    assert [c.text() for c in window.centre.details.findChildren(Chip)] == ["Not reviewed"]
+    assert [c.text() for c in window.center.details.findChildren(Chip)] == ["Not reviewed"]
     window.commands.run("slides:unreviewed", window)
     assert not item(window, "abc").isHidden() and item(window, "abd").isHidden()
-    file = window.centre.source.file_for(window.project.root / SLIDE)
+    file = window.center.source.file_for(window.project.root / SLIDE)
     file.editor.replace_all_text(file.editor.text() + "% user edit\n")
     assert ai_review.is_unreviewed(window.project, SLIDE)
-    next(b for b in window.centre.details.findChildren(Button) if b.text() == "Mark reviewed").click()
+    next(b for b in window.center.details.findChildren(Button) if b.text() == "Mark reviewed").click()
     assert not ai_review.unreviewed(window.project)
-    assert window.centre.details.findChildren(Chip) == []
+    assert window.center.details.findChildren(Chip) == []
     assert all(i.isHidden() for i in window.slide_list.tree.slide_items())
 
 
@@ -115,18 +115,18 @@ def test_disk_poll_refreshes_review_marks_and_renders_external_edits(window, mon
         ai_review.mark(window.project, SLIDE, "edit", "external hook")
         sync.poll()
         assert window.slide_list.tree.data_of(item(window, "abc")).unreviewed
-        assert [c.text() for c in window.centre.details.findChildren(Chip)] == ["Not reviewed"]
+        assert [c.text() for c in window.center.details.findChildren(Chip)] == ["Not reviewed"]
         ai_review.mark_reviewed(window.project, [SLIDE])
         sync.poll()
         assert not window.slide_list.tree.data_of(item(window, "abc")).unreviewed
-        assert window.centre.details.findChildren(Chip) == []
+        assert window.center.details.findChildren(Chip) == []
 
         window.state.set_mode("preview")
         window.slide_list.tree.setCurrentItem(item(window, "abd"))
         path = window.project.root / "slides/abd-EN-Second-current.tex"
-        assert window.centre.path == path and window.centre.source.file_for(path) is None
+        assert window.center.path == path and window.center.source.file_for(path) is None
         render = Mock()
-        monkeypatch.setattr(window.centre.preview, "render_after_save", render)
+        monkeypatch.setattr(window.center.preview, "render_after_save", render)
         path.write_text(path.read_text(encoding="utf-8") + "% Claude edit\n", encoding="utf-8")
         sync.poll()
         render.assert_called_once_with()
@@ -142,7 +142,7 @@ def test_pinned_frozen_row_does_not_show_the_current_files_mark(window):
     row = window.slide_list.tree.data_of(item(window, "abc"))
     assert not row.unreviewed
     window.state.set_mode("details")
-    assert not window.centre.details.findChildren(Chip)
+    assert not window.center.details.findChildren(Chip)
 
 
 @pytest.mark.parametrize("task, open_buffer", [
@@ -152,7 +152,7 @@ def test_pinned_frozen_row_does_not_show_the_current_files_mark(window):
 def test_every_headless_text_task_marks_its_actual_target(window, task, open_buffer):
     workspace = GuiWorkspace(window)
     path = window.project.root / SLIDE if open_buffer else window.project.slides_dir / "abd-EN-Second-current.tex"
-    before = window.centre.slide_text(path)
+    before = window.center.slide_text(path)
     capture = _Capture(task, path, path.name.removesuffix("-current.tex"), before, "", before, "", "", path.read_bytes().decode(), window.state.deck.path)
     runner = TaskRunner(window, workspace)
     assert runner._write(capture, before.replace("First point", "New point")) is not None
@@ -165,7 +165,7 @@ def test_every_headless_text_task_marks_its_actual_target(window, task, open_buf
 def test_translation_marks_both_partner_and_changed_source_and_inserted_call(window):
     workspace = GuiWorkspace(window)
     path = window.project.root / SLIDE
-    before = window.centre.slide_text(path)
+    before = window.center.slide_text(path)
     body = slide_ids.body_of(before).replace("Hello", "Hallo")
     capture = _Capture(ai_tasks.TRANSLATE, path, "abc-EN-Hello", before, "", body, "", "DE", path.read_bytes().decode(), window.state.deck.path)
     runner = TaskRunner(window, workspace)
@@ -181,17 +181,17 @@ def test_translation_marks_both_partner_and_changed_source_and_inserted_call(win
 def test_task_conflict_does_not_mark_and_summary_does_not_mark(window):
     workspace = GuiWorkspace(window)
     path = window.project.root / SLIDE
-    before = window.centre.slide_text(path)
+    before = window.center.slide_text(path)
     capture = _Capture(ai_tasks.TITLE, path, "abc-EN-Hello", "old", "", before, "", "", "old", window.state.deck.path)
     runner = TaskRunner(window, workspace)
     assert runner._write(capture, "new") is None
-    capture = _Capture(ai_tasks.SUMMARISE, path, "abc", "", "", "", "", "", "", None)
+    capture = _Capture(ai_tasks.SUMMARIZE, path, "abc", "", "", "", "", "", "", None)
     runner._apply(capture, SimpleNamespace(text="summary", elapsed_s=1))
     assert not ai_review.unreviewed(window.project)
 
 
 def test_claude_syntax_fix_marks_the_buffer_but_local_fix_does_not(window):
-    file = window.centre.source.file_for(window.project.root / SLIDE)
+    file = window.center.source.file_for(window.project.root / SLIDE)
     file.fix_panel._provider = SimpleNamespace(service="Ollama")
     file.fix_panel._on_applied(SimpleNamespace(line=1))
     assert not ai_review.unreviewed(window.project)

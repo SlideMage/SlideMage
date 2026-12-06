@@ -56,7 +56,7 @@ def test_the_action_runs_the_shared_function_on_the_current_deck_through_the_com
     assert window.compile.running
     run.finished()
     (service, requests), = run.calls
-    assert service is window.centre.preview._renders
+    assert service is window.center.preview._renders
     assert all(spec.target.deck is COURSE and spec.options.force for spec in requests)
     assert {spec.view for spec in requests} == (set(batch_render.VIEWS) if scope == 'all' else {window.state.view})
     assert run.needed_for == [COURSE]                                        # only this deck was looked at
@@ -70,7 +70,7 @@ def test_declining_the_question_or_the_syntax_check_starts_nothing(window, run):
     compile_actions.rerender_deck_previews(window)
     assert not window.compile.running and run.calls == []
     run.lint_ok = True
-    run.scope = ("All course views", False)                                  # the view choice cancelled
+    run.scope = ("All course views", False)                                  # the view choice canceled
     compile_actions.rerender_deck_previews(window)
     assert not window.compile.running and run.calls == []
 

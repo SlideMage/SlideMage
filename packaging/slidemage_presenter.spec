@@ -5,7 +5,7 @@
 # dist/SlideMage Presenter.app, the BUNDLE step at the end; release.yml ships the .app there). It is a separate spec, not an option of slidemage.spec: the Presenter's entry
 # point (presenter_app.py) imports only the presentation modules and the kit, so PyInstaller leaves the compiler, the
 # workspace, QtWebEngine and the rest out by itself, and this spec bundles only the data the Presenter reads
-# (some fonts, its icon, the licences). `excludes` is the safety net, and tests/test_presenter_imports.py keeps the
+# (some fonts, its icon, the licenses). `excludes` is the safety net, and tests/test_presenter_imports.py keeps the
 # import graph small.
 # A folder build only, no one-file exe and no splash screen: a one-file exe unpacks itself on every start, which is
 # exactly the slow start the Presenter is meant to avoid, and a folder starts fast enough to need no splash.
@@ -24,7 +24,7 @@ VERSION = re.search(r'^VERSION_NUMBER = "v([^"]*)"', (ROOT / "src" / "slidemage"
 # slidemage/assets/fonts. SlideMage ships all 37 files (12 MB); the Presenter's own windows use only Roboto in
 # weights 400-700 (kit_qss, the presentation UI), Roboto Mono and Material Icons, so it ships the variable fonts
 # (they give every weight and the italics), the static Regular/Medium/Bold for the weights that must not be
-# synthesised (fonts.py), and the licences, not Condensed, Thin, Light, Black or the static italics (about 9 MB).
+# synthesized (fonts.py), and the licenses, not Condensed, Thin, Light, Black or the static italics (about 9 MB).
 FONT_FILES = {"Roboto[ital,wdth,wght].ttf", "Roboto-Regular.ttf", "Roboto-Medium.ttf", "Roboto-Bold.ttf",
               "RobotoMono[wght].ttf", "RobotoMono-Regular.ttf", "RobotoMono-Medium.ttf", "RobotoMono-Bold.ttf",
               "MaterialIcons-Regular.ttf"}
@@ -69,7 +69,7 @@ a = Analysis(
     datas=[
         *FONT_DATAS,
         *ICON_DATAS,
-        # The licences, as in slidemage.spec (app_info.license_text), for everyone who gets the folder.
+        # The licenses, as in slidemage.spec (app_info.license_text), for everyone who gets the folder.
         (str(ROOT / "LICENSE"), "slidemage/legal"),
         (str(ROOT / "THIRD_PARTY_NOTICES.md"), "slidemage/legal"),
         (str(ROOT / "LICENSES"), "slidemage/legal/LICENSES"),

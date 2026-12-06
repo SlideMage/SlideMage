@@ -15,7 +15,7 @@ from slidemage.project import ProjectContext
 from slidemage import ai_review, deck_editor, deck_scan, preview_requests, slide_add
 from slidemage.ai import resolver
 from slidemage.ai.ai_profile import Route, TRANSLATION
-from slidemage.ai.providers import Cancelled, ChatReply, ProviderError
+from slidemage.ai.providers import Canceled, ChatReply, ProviderError
 from slidemage.ui.dialogs import add_slide
 from slidemage.ui.dialogs.add_slide import AddSlideSheet
 from slidemage.ui.workspace.state import WorkspaceState
@@ -34,7 +34,7 @@ class FakeWindow(QWidget):
         self.project = project
         self.dirty: set = set()
         self.edits, self.opened, self.slots = [], [], []
-        self.centre = SimpleNamespace(unsaved=lambda path: path in self.dirty,
+        self.center = SimpleNamespace(unsaved=lambda path: path in self.dirty,
                                       preview=SimpleNamespace(_renders=preview_requests.RenderService()))
         self.state = WorkspaceState(project, self)
 
@@ -64,7 +64,7 @@ class Translator:
         if self.hold is not None:
             self.hold.set()
             if self.aborted.wait(5):
-                raise Cancelled("Aborted.")
+                raise Canceled("Aborted.")
         if isinstance(self.reply, Exception):
             raise self.reply
         return ChatReply(text=self.reply)
@@ -96,7 +96,7 @@ def make(project, qapp):
         window = FakeWindow(ProjectContext.at(project.slides.parent))
         deck = next(d for d in deck_scan.scan_decks(window.project) if d.name == "course")
         insert_at, indent = deck_editor.append_position(deck)
-        sheet = AddSlideSheet(window, deck, insert_at, indent, where="at the end of the deck", is_dirty=window.centre.unsaved, **start)
+        sheet = AddSlideSheet(window, deck, insert_at, indent, where="at the end of the deck", is_dirty=window.center.unsaved, **start)
         keep.append((window, sheet))
         sheet.show()
         if sheet._picker_work is not None:
@@ -107,7 +107,7 @@ def make(project, qapp):
     yield make
     for window, sheet in keep:
         sheet.close()
-        window.centre.preview._renders.close()
+        window.center.preview._renders.close()
         window.deleteLater()
         sheet.deleteLater()
     QCoreApplication.sendPostedEvents(None, 0)
@@ -185,7 +185,7 @@ def test_an_existing_slide_is_found_by_id_or_title_and_added_live(make, project)
     sheet, window = make(source="existing")
     assert sheet.listbox.count() == 3 and not sheet.ok.isEnabled()
     assert all(sheet.listbox.item(i).icon().isNull() for i in range(sheet.listbox.count()))
-    renderer = window.centre.preview._renders.renderer(window.project)
+    renderer = window.center.preview._renders.renderer(window.project)
     target = preview_target.for_path(window.project, project.slides / "xyz-EN-Other-current.tex")
     unit = render_key.unit_for(target, "instructor", "EN")
     pdf = project.slides.parent / "reference.pdf"

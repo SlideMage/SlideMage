@@ -92,14 +92,14 @@ def test_check_files_groups_words_with_where_they_occur(ctx, checker):
     assert progress[0] == (0, 5) and progress[-1] == (5, 5)
 
 
-def test_check_files_stops_when_cancelled(ctx, checker):
+def test_check_files_stops_when_canceled(ctx, checker):
     import threading
 
     paths = [_write(ctx.slides_dir / f"a{i}-EN-X-current.tex", "teh\n") for i in range(3)]
     cancel = threading.Event()
     cancel.set()
     result = deck_check.check_files(SpellingSession(checker, ctx.root), ctx, paths, cancel=cancel)
-    assert result.cancelled and result.files == 0
+    assert result.canceled and result.files == 0
 
 
 class FakeWindow:
@@ -109,7 +109,7 @@ class FakeWindow:
         self.session = SpellingSession(checker, ctx.root)
         self.rechecked = 0
         self.opened = []
-        self.centre = SimpleNamespace(source=SimpleNamespace(recheck_spelling=self._recheck))
+        self.center = SimpleNamespace(source=SimpleNamespace(recheck_spelling=self._recheck))
 
     def _recheck(self):
         self.rechecked += 1

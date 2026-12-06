@@ -69,7 +69,7 @@ class _Swatch(ColorSwatchButton):
 
 class _Cell(Surface):
     """One color value in the picked mode: a swatch with what it comes to, the field with what the theme writes (empty:
-    it follows, and the field's grey text says what), a tag saying where the value comes from, Reset when the mode sets
+    it follows, and the field's gray text says what), a tag saying where the value comes from, Reset when the mode sets
     it itself, and a strip of small swatches, one per mode, so differences between the modes show at a glance."""
 
     def __init__(self, form: "ThemeForm", read: Callable[[], tuple[Optional[str], str, Optional[str]]],
@@ -109,7 +109,7 @@ class _Cell(Surface):
             row.addWidget(self.edit)
             self.edit.setEnabled(enabled)
         self.edit.editingFinished.connect(self._commit)
-        # The name of the color the swatch shows (c_primary_highlight, not only its label or hex), small and grey.
+        # The name of the color the swatch shows (c_primary_highlight, not only its label or hex), small and gray.
         self.color_name = caption("")
         self.color_name.setWordWrap(False)
         self.color_name.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)

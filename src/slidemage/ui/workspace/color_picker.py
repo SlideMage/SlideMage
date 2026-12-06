@@ -35,7 +35,7 @@ def color_at(image: QImage, x: int, y: int) -> Optional[QColor]:
 
 class ColorPickerOverlay(QWidget):
     picked = Signal(str)       # "#RRGGBB"
-    cancelled = Signal()
+    canceled = Signal()
 
     def __init__(self, screen, pixmap: QPixmap) -> None:
         super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
@@ -88,7 +88,7 @@ class ColorPickerOverlay(QWidget):
         self.releaseKeyboard()
         self.close()
         if color is None:
-            self.cancelled.emit()
+            self.canceled.emit()
         else:
             self.picked.emit(hex_of(color))
 
@@ -122,11 +122,11 @@ class ColorPickerOverlay(QWidget):
         painter.drawImage(box, self._image, source)
         painter.setPen(QPen(QColor("#FFFFFF"), 1))
         painter.drawRect(box)
-        centre = QRect(box.x() + half * LOUPE_ZOOM, box.y() + half * LOUPE_ZOOM, LOUPE_ZOOM, LOUPE_ZOOM)
+        center = QRect(box.x() + half * LOUPE_ZOOM, box.y() + half * LOUPE_ZOOM, LOUPE_ZOOM, LOUPE_ZOOM)
         painter.setPen(QPen(QColor("#000000"), 2))
-        painter.drawRect(centre.adjusted(-1, -1, 1, 1))
+        painter.drawRect(center.adjusted(-1, -1, 1, 1))
         painter.setPen(QPen(QColor("#FFFFFF"), 1))
-        painter.drawRect(centre)
+        painter.drawRect(center)
         # the readout under the magnifier: a swatch and the hex
         label = QRect(x, y + size, size, 26)
         painter.fillRect(label, QColor("#202020"))
@@ -142,13 +142,13 @@ class ColorPickerOverlay(QWidget):
 
 def pick_color(on_done: Callable[[Optional[str]], None]) -> Optional[ColorPickerOverlay]:
     """Photograph the screen under the pointer and let the user click a pixel; `on_done` gets "#RRGGBB", or None
-    when cancelled. Returns the overlay (kept alive by the caller until it ends)."""
+    when canceled. Returns the overlay (kept alive by the caller until it ends)."""
     screen = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
     if screen is None:
         on_done(None)
         return None
     overlay = ColorPickerOverlay(screen, screen.grabWindow(0))
     overlay.picked.connect(on_done)
-    overlay.cancelled.connect(lambda: on_done(None))
+    overlay.canceled.connect(lambda: on_done(None))
     overlay.showFullScreen()
     return overlay

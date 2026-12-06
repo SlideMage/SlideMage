@@ -34,7 +34,7 @@ def deck(name: str, archived: bool = False):
 
 
 def press_on_exec(monkeypatch, label: str, seen: list | None = None):
-    """Make every QMessageBox.exec() 'click' the button labelled `label`."""
+    """Make every QMessageBox.exec() 'click' the button labeled `label`."""
     def fake_exec(box):
         if seen is not None:
             seen.append((box.text(), [b.text() for b in box.buttons()]))
@@ -84,7 +84,7 @@ def test_unchanged_versions_are_compiled_only_after_asking(ctx, qapp, monkeypatc
     win = QWidget()
     win.log = lambda line: None
     win.project = None
-    win.centre = SimpleNamespace(preview=SimpleNamespace(_renders=SimpleNamespace(
+    win.center = SimpleNamespace(preview=SimpleNamespace(_renders=SimpleNamespace(
         renderer=lambda _ctx: SimpleNamespace(resolver=None))))
     result = compile_actions._confirm_unchanged_jobs(win, jobs, {})
     assert [j.jobname for j in result] == expected
@@ -170,7 +170,7 @@ def run_window(monkeypatch, settings, running=False, ctx=EXAMPLE_PROJECT):
     started: list = []
     win = SimpleNamespace(
         project=ctx,
-        centre=SimpleNamespace(source=SimpleNamespace(flush_all=lambda: None),
+        center=SimpleNamespace(source=SimpleNamespace(flush_all=lambda: None),
                                preview=SimpleNamespace(_renders=SimpleNamespace(
             renderer=lambda _ctx: SimpleNamespace(resolver=None)))),
         build_options=SimpleNamespace(
@@ -207,7 +207,7 @@ def test_run_asks_about_old_snapshots_and_passes_the_answer_on(qapp, monkeypatch
         "snapshot~t-B", "verify~t-B", "snapshot~t-B-presenter", "verify~t-B-presenter"}
 
 
-def test_run_cancelled_at_the_old_snapshot_question(qapp, monkeypatch, settings, tmp_path):
+def test_run_canceled_at_the_old_snapshot_question(qapp, monkeypatch, settings, tmp_path):
     win, started = run_window(monkeypatch, settings)
     old = [ExistingSnapshot(tmp_path / "x", "t-A", "", True, 1)]
     monkeypatch.setattr(deck_snapshot, "find_snapshots", lambda names, root: old)

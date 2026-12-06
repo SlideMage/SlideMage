@@ -10,7 +10,7 @@ import pytest
 
 from slidemage import app_settings, deck_scan
 from slidemage.ai import ai_profile
-from slidemage.plugins import catalogue, loader, upgrade
+from slidemage.plugins import catalog, loader, upgrade
 from slidemage.project import ProjectContext
 
 
@@ -72,14 +72,14 @@ def test_a_deck_with_a_course_link_means_campusonline(ctx, monkeypatch):
 
 
 def entries(*ids):
-    return [catalogue.parse({"schema": 1, "generated": "x", "plugins_page": "https://e.org/", "plugins": [
+    return [catalog.parse({"schema": 1, "generated": "x", "plugins_page": "https://e.org/", "plugins": [
         {"id": i, "name": i, "summary": "s", "homepage": "https://e.org/", "source": "https://e.org/",
          "icon": None, "license": "MIT", "maintainer": "m", "recommended": False, "needs": [], "network": [],
          "releases": [{"version": "1.0.0", "api_version": 1, "requires_slidemage": ">=8.0", "url": "https://e.org/x",
                        "sha256": "0" * 64, "size": 1, "published": "2026-10-26"}]}]}).plugins[0] for i in ids]
 
 
-def test_preselect_picks_the_catalogue_plugins_in_use():
+def test_preselect_picks_the_catalog_plugins_in_use():
     plugins = entries("claude", "ollama", "campusonline", "other")
     assert upgrade.preselect(plugins, {"claude": "why", "campusonline": "why", "gone": "why"}) == {
         "claude", "campusonline"}

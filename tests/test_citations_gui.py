@@ -94,10 +94,10 @@ def test_the_row_says_where_it_came_from_and_remove_deletes_it(tab, package, mon
     assert citations.installed() == [] and tab.citation_rows == {}
 
 
-# --- the catalogue's citation formats ------------------------------------------------------------------------------
+# --- the catalog's citation formats ------------------------------------------------------------------------------
 
 
-def _catalogue_entry(package, **changes):
+def _catalog_entry(package, **changes):
     import hashlib
     raw = package.read_bytes()
     release = {"version": "1.0.0", "requires_slidemage": ">=0.13.0", "sha256": hashlib.sha256(raw).hexdigest(),
@@ -108,9 +108,9 @@ def _catalogue_entry(package, **changes):
     return entry
 
 
-def _with_catalogue(tab, entries):
-    from slidemage.plugins.catalogue import parse
-    tab.catalogue = parse({"schema": 1, "generated": "2026-11-06T00:00:00Z", "plugins_page": "https://x.org/",
+def _with_catalog(tab, entries):
+    from slidemage.plugins.catalog import parse
+    tab.catalog = parse({"schema": 1, "generated": "2026-11-06T00:00:00Z", "plugins_page": "https://x.org/",
                            "plugins": [], "citations": entries})
     tab.refresh()
 
@@ -126,9 +126,9 @@ def _run_now(tab, monkeypatch):
     monkeypatch.setattr(tab, "_start", start)
 
 
-def test_the_catalogues_formats_are_listed_until_installed(tab, package, monkeypatch):
+def test_the_catalogs_formats_are_listed_until_installed(tab, package, monkeypatch):
     assert tab.available_citations == {} and "not been loaded" in tab.citation_available_note.text()
-    _with_catalogue(tab, [_catalogue_entry(package)])
+    _with_catalog(tab, [_catalog_entry(package)])
     assert list(tab.available_citations) == ["sample"] and tab.available_citations["sample"].installable
     monkeypatch.setattr(installer, "download", lambda url, dest, **kw: shutil.copy(package, dest))
     _run_now(tab, monkeypatch)
@@ -138,8 +138,8 @@ def test_the_catalogues_formats_are_listed_until_installed(tab, package, monkeyp
     assert "installed" in tab.citation_available_note.text()
 
 
-def test_a_download_that_does_not_match_the_catalogues_hash_installs_nothing(tab, package, monkeypatch):
-    _with_catalogue(tab, [_catalogue_entry(package, sha256="0" * 64)])
+def test_a_download_that_does_not_match_the_catalogs_hash_installs_nothing(tab, package, monkeypatch):
+    _with_catalog(tab, [_catalog_entry(package, sha256="0" * 64)])
     monkeypatch.setattr(installer, "download", lambda url, dest, **kw: shutil.copy(package, dest))
     _run_now(tab, monkeypatch)
     tab.available_citations["sample"].install_button.click()
@@ -148,6 +148,6 @@ def test_a_download_that_does_not_match_the_catalogues_hash_installs_nothing(tab
 
 
 def test_a_format_no_release_of_which_fits_cannot_be_installed_and_the_house_format_is_not_offered(tab, package):
-    _with_catalogue(tab, [_catalogue_entry(package, requires_slidemage=">=1.99.0"),
-                          {**_catalogue_entry(package), "id": "default"}])
+    _with_catalog(tab, [_catalog_entry(package, requires_slidemage=">=1.99.0"),
+                          {**_catalog_entry(package), "id": "default"}])
     assert list(tab.available_citations) == ["sample"] and not tab.available_citations["sample"].installable

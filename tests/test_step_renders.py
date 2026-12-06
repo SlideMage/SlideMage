@@ -96,7 +96,7 @@ def test_preempting_stops_a_running_background_job_and_runs_it_again_later():
     busy.set()
     recorder.queue.preempt()
     time.sleep(0.4)
-    assert recorder.done == []                      # cancelled, not reported, waiting for the Preview to be idle
+    assert recorder.done == []                      # canceled, not reported, waiting for the Preview to be idle
     busy.clear()
     done = recorder.wait(1)
     assert done == [(("bg",), [b"again.pdf"], "")] and len(runs) == 2

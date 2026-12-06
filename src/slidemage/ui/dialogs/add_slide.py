@@ -409,7 +409,7 @@ class AddSlideSheet(ModalSheet):
         if self._picker_ready or self._picker_work is not None:
             return
         ctx, deck, language = self.app.project, self.deck, self.app.state.language
-        renders = self.app.centre.preview._renders
+        renders = self.app.center.preview._renders
 
         def load(cancel):
             slides = slide_add.project_slides(ctx)

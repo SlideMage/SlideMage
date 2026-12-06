@@ -842,7 +842,7 @@ def test_async_thumbnail_refresh_coalesces_edits_without_narrowing_a_full_pass(m
     listing._background_thumbnails = True
     a, b = (window.project.slides_dir / f"a{i:02d}-EN-Slide{i}-current.tex" for i in range(2))
     text = "\\begin{standardframe}{Whole}\n\\end{standardframe}\n"
-    window.centre = SimpleNamespace(source=SimpleNamespace(buffer=lambda path: text if path == a else None))
+    window.center = SimpleNamespace(source=SimpleNamespace(buffer=lambda path: text if path == a else None))
     assert listing._thumbnail_source(a) == text and listing._thumbnail_source(b) is None
     started, release = Event(), Event()
     calls = []

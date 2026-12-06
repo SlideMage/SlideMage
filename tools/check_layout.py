@@ -10,7 +10,7 @@ in the slide comments and the preamble uses -- 41.58 Top Margin etc.):
           ordinary title bar
   coltop  every column starts there too: a text line with nothing above it in its own
           horizontal range sits on the Top Margin (text beside a taller figure in
-          vertically centred minipages fails this)
+          vertically centered minipages fails this)
   left    no body content left of the Left Margin (12.55 in the SlideMage template: the title text's left edge)
   right   no body content right of the Right Margin (the logo's right edge), except
           things deliberately flush with the page edge (side images, strips)
@@ -24,10 +24,10 @@ in the slide comments and the preamble uses -- 41.58 Top Margin etc.):
   titlepad  on a title frame the last subtitle line stands \\SMTitleframeBottomPad above the box's bottom edge,
           measured from the bottom of its line box (the hook's value comes from the PDF)
 
-A slide can exempt itself from a check -- a deliberate exception, e.g. a figure centred
+A slide can exempt itself from a check -- a deliberate exception, e.g. a figure centered
 between title bar and footer -- with a comment line in its own slide file:
 
-  %% layout-check: skip top -- figure is centred vertically (direct instruction)
+  %% layout-check: skip top -- figure is centered vertically (direct instruction)
 
 (several checks comma-separated, or "all"). Exempted findings are counted, not listed.
 
@@ -69,7 +69,7 @@ FOOTER_TEXT_MAX_SIZE = 6.5  # a footer's text without a frame number to measure:
 FIRA_ASCENDER = 0.935    # Fira Sans ascender / em: a text line's top is baseline - this x size (the fallback: SMFontAscender)
 TITLE_BAR_BOTTOM = 25.23    # the visible bottom edge of the SlideMage template's title bar, bp (the fallback: SMTitleBarBottom)
 TITLE_BAR_TOLERANCE = 5.0   # a frame whose title bar ends this far from it has a title bar of another kind
-# Fonts of displayed maths (and of the symbols in it): a line set only in these is not body text.
+# Fonts of displayed math (and of the symbols in it): a line set only in these is not body text.
 MATH_FONT_RE = re.compile(r"^(?:[A-Z]{6}\+)?(?:LMRoman|LMMath|CM(?:R|MI|SY|EX|BX|SS|TT|M)|MSAM|MSBM|EUFM|EUSM|rsfs|STIX|Cambria)")
 
 ID_RE = re.compile(r"slide id: (\w+)")
@@ -223,7 +223,7 @@ class Page:
         self.footnotes: list[fitz.Rect] = []
         self.vertical: list[fitz.Rect] = []                  # rotated text lines
         # horizontal text lines: (rect, baseline y, largest font size, glyph-box top,
-        # set in a body font -- not only maths fonts)
+        # set in a body font -- not only math fonts)
         self.baselines: list[tuple[fitz.Rect, float, float, float, bool]] = []
         self.has_strip = False                               # \progressstrip under the bar
         top, bottom = self.bar_bottom + 0.3, self.footer_top - 0.3
@@ -337,7 +337,7 @@ class Page:
         """Every column starts on the Top Margin: a text line with nothing starting
         above it in its own horizontal range (it opens a column; a frame or box
         around it counts as above) must sit on the Top Margin.
-        Catches text set beside a taller figure in vertically *centred* minipages
+        Catches text set beside a taller figure in vertically *centered* minipages
         (LaTeX's default [c] alignment) -- the figure is on the margin, so `top`
         is satisfied, but the text column starts lower (m2k, 2026-10-01). Measured
         on the slide's last overlay page (all reveals shown)."""
@@ -359,7 +359,7 @@ class Page:
         for r, lab in sorted(texts, key=lambda t: t[0].y0):
             b, _, raw, _ = base_of[id(r)]
             if r.y0 <= self.top_margin + max(tol, 3.0) or raw <= self.top_margin + max(tol, 3.0):
-                continue      # on the margin (raw: tall maths -- brackets, fractions -- reaching it)
+                continue      # on the margin (raw: tall math -- brackets, fractions -- reaching it)
             if r.y0 <= first + 0.5:
                 continue      # the first content of the slide: that is `top`'s finding
             # a row of a grid: another line elsewhere shares its baseline (a table
@@ -368,8 +368,8 @@ class Page:
                    for q, b2, _, _, _ in page.baselines):
                 continue
             # a label inside a diagram or picture
-            centre = fitz.Point((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2)
-            if any(q.contains(centre) for q in graphics):
+            center = fitz.Point((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2)
+            if any(q.contains(center) for q in graphics):
                 continue
             above = [q for k, q, _ in page.items
                      if q is not r and q.y0 < r.y0 - 0.5 and q.y1 > self.top_margin - 5

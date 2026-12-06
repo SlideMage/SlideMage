@@ -58,7 +58,7 @@ class SlideCanvas(QWidget):
     # -- geometry ---------------------------------------------------------------------
 
     def target(self) -> QRect:
-        """The slide's rectangle inside the widget: as large as fits, centred (or at the top)."""
+        """The slide's rectangle inside the widget: as large as fits, centered (or at the top)."""
         width, height = self.width(), self.height()
         aspect = self.deck.aspect
         w = min(width, int(height * aspect))
@@ -147,7 +147,7 @@ class SlideCanvas(QWidget):
         painter.drawPath(path)
 
     def _laser(self, painter: QPainter, rect: QRect, pointer: Point) -> None:
-        centre = QPointF(rect.x() + pointer[0] * rect.width(), rect.y() + pointer[1] * rect.height())
+        center = QPointF(rect.x() + pointer[0] * rect.width(), rect.y() + pointer[1] * rect.height())
         size, color = ((self.settings.laser_size, self.settings.laser_color) if self.settings is not None
                        else (self.laser_size, self.laser_color))
         radius = max(3.0, size * rect.height())
@@ -156,14 +156,14 @@ class SlideCanvas(QWidget):
         halo.setAlpha(0)
         glow = QColor(color)
         glow.setAlpha(110)
-        gradient = QRadialGradient(centre, radius * 2.2)
+        gradient = QRadialGradient(center, radius * 2.2)
         gradient.setColorAt(0.0, glow)
         gradient.setColorAt(1.0, halo)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(gradient)
-        painter.drawEllipse(centre, radius * 2.2, radius * 2.2)
+        painter.drawEllipse(center, radius * 2.2, radius * 2.2)
         painter.setBrush(color)
-        painter.drawEllipse(centre, radius, radius)
+        painter.drawEllipse(center, radius, radius)
 
     def _badge(self, painter: QPainter) -> Optional[QRect]:
         """What the projector shows, when it is not the slide; the box it took, for the name tag beside it."""

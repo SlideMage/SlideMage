@@ -37,7 +37,7 @@ class FakeApp:
         self.unsaved: set[Path] = set()     # slide files with unsaved edits in the Source view
         self.synced: list[Path] = []
         self.opened: list[Path] = []
-        self.centre = SimpleNamespace(unsaved=lambda path: path in self.unsaved, sync_source=self.synced.append,
+        self.center = SimpleNamespace(unsaved=lambda path: path in self.unsaved, sync_source=self.synced.append,
                                       slide_text=lambda path: path.read_text(encoding="utf-8"))
 
     def log(self, _line):
@@ -81,7 +81,7 @@ def make_page(monkeypatch, qapp, tmp_path, ctx, fake_routes):
 
         monkeypatch.setattr(alt_images, "update_store", update_store)
         app = FakeApp(ctx)
-        page = images.ImagesPage(app, WorkspaceState(ctx), app.centre)
+        page = images.ImagesPage(app, WorkspaceState(ctx), app.center)
         page.reload()
         page.store, page.first, page.second = store, first, second
         return page

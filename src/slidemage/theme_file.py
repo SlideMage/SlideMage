@@ -4,7 +4,7 @@ r"""Read a theme (a SlideMage_template_<key>.tex) setting by setting, and change
 (docs/plans/theme-editor.md, section 3.1, stage C1a). The file stays the truth: a theme is hand-written and commented,
 so nothing here regenerates it.
 
-* Recognise, edit in place. Each setting is one command of the catalog (latex/SlideMage_setup.tex): \setlength,
+* Recognize, edit in place. Each setting is one command of the catalog (latex/SlideMage_setup.tex): \setlength,
   \renewcommand, \definecolor / \colorlet, the color-mode data lines \SMDeclareMode, \SMSetColor, \SMSetRole, the
   optional-feature commands, \newcommand{\SMLayoutProfile} before the setup file, and the header lines
   `% SlideMage template name:` and `% SlideMage modes:`. Changing a value rewrites only that value: the command,
@@ -243,7 +243,7 @@ class ThemeFile:
         return list(dict.fromkeys(names))
 
     def beyond(self) -> list[int]:
-        """0-based lines with live code the form does not edit: not a recognised, editable setting, nor the
+        """0-based lines with live code the form does not edit: not a recognized, editable setting, nor the
         \\input of the setup file or the base, nor the marked block's markers."""
         code = masked_same_length(self.text)
         covered: set[int] = set()

@@ -11,7 +11,7 @@ import urllib.error
 import pytest
 
 from slidemage import cli, presenter_app, tls_trust, updater
-from slidemage.plugins import catalogue, installer
+from slidemage.plugins import catalog, installer
 
 CERTIFICATE_ERROR = ("<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get "
                      "issuer certificate (_ssl.c:1010)>")
@@ -101,7 +101,7 @@ def test_every_network_path_shows_the_readable_message(monkeypatch, tmp_path, ca
         package_sources._get_json("https://api.github.com/x", "o/r", 1)
     with pytest.raises(package_sources.SourceError, match=said):
         package_sources._download("https://api.github.com/x", tmp_path / "f", "o/r", 10, 1)
-    with pytest.raises(catalogue.CatalogueError, match="slidemage.org"):
-        catalogue.fetch()
+    with pytest.raises(catalog.CatalogError, match="slidemage.org"):
+        catalog.fetch()
     with pytest.raises(installer.InstallError, match="objects.githubusercontent.com"):
         installer.download("https://objects.githubusercontent.com/f", tmp_path / "g")

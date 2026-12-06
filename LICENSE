@@ -1,11 +1,11 @@
 SlideMage
 Copyright (c) 2026 Stefan Palan, Jürgen Fleiß
 
-This repository holds material under three licences. The full texts are in
-the LICENSES/ folder (one SPDX identifier per file name); the licence of
+This repository holds material under three licenses. The full texts are in
+the LICENSES/ folder (one SPDX identifier per file name); the license of
 every file is also given in its header or in REUSE.toml.
 
-  Part                                   Paths                                              Licence
+  Part                                   Paths                                              License
   -------------------------------------  -------------------------------------------------  ------------------
   The SlideMage application              src/, tools/, packaging/, tests/, pyproject.toml   GPL-3.0-or-later
   The SlideMage LaTeX framework          latex/ (SlideMage_*.tex, *.lua, logos)             LPPL-1.3c+
@@ -23,21 +23,21 @@ SlideMage framework, the documentation and the example project are provided
 "as is", without warranty of any kind, express or implied, including the
 implied warranties of merchantability and fitness for a particular purpose,
 and the copyright holders are not liable for any damage arising from their
-use. The licence texts state this in full: GPL-3.0 sections 15 and 16, the
+use. The license texts state this in full: GPL-3.0 sections 15 and 16, the
 LPPL 1.3c's "No Warranty" section and CC BY-SA 4.0 section 5.
 
 The slides and PDFs that people make with SlideMage are not covered by any of
-these licences.
+these licenses.
 
-The released executable bundles third-party software under its own licences,
+The released executable bundles third-party software under its own licenses,
 listed in THIRD_PARTY_NOTICES.md (among them PyMuPDF, AGPL-3.0, and Qt for
 Python, LGPL-3.0). The complete corresponding source of every release is
 attached to it as a source archive and is in this repository.
 
-Releases published before the licence change (up to and including v8.30.0)
+Releases published before the license change (up to and including v8.30.0)
 were published under CC BY-SA 4.0 and stay available under it for whoever
 has them. Individual course slides, media files and other real course content
 built on top of this framework -- where present in a given copy of this
 project -- may carry their own separate sourcing/attribution (see that copy's
 media/alt-text.json "source" field per image) and are not necessarily covered
-by these licences.
+by these licenses.

@@ -91,7 +91,7 @@ def deck_sheet(window, tmp_path, monkeypatch):
 def add_slide_sheet(window, tmp_path, monkeypatch):
     deck = next(d for d in deck_scan.scan_decks(window.project) if not d.archived)
     insert_at, indent = deck_editor.append_position(deck)
-    return AddSlideSheet(window, deck, insert_at, indent, is_dirty=window.centre.unsaved)
+    return AddSlideSheet(window, deck, insert_at, indent, is_dirty=window.center.unsaved)
 
 
 def tuning_sheet(window, tmp_path, monkeypatch):

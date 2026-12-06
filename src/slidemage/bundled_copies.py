@@ -109,8 +109,8 @@ def _file_hash(path: Path, rel: str) -> str:
     (extension_sync.py), which differs from computer to computer and is not the user's edit."""
     if rel != MANUAL_DECK.as_posix():
         return sha256_file(path)
-    from .extension_sync import normalised_deck
-    return hashlib.sha256(normalised_deck(path.read_bytes())).hexdigest()
+    from .extension_sync import normalized_deck
+    return hashlib.sha256(normalized_deck(path.read_bytes())).hexdigest()
 
 
 def _hashes(root: Path, relpaths: list[str]) -> dict[str, str]:

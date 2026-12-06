@@ -11,7 +11,7 @@ The view reports edits that could not be saved ("dirty") and Ctrl+S ("saved"), a
 signals, for what is not its own: rendering the buffer, restoring a frozen
 version, making a version (Update Version), showing another file.
 
-A file with a tab of its own in the centre (a deck's source, SlideMage.bib, a slide's file), and the file of the slide
+A file with a tab of its own in the center (a deck's source, SlideMage.bib, a slide's file), and the file of the slide
 tab, is *held* (hold(), unhold(), release()): it is not dropped when it goes out of view, so its buffer, undo history
 and cursor stay while another tab is shown. Holds are counted, one per tab that needs the file: the same slide in
 the slide tab and in a file tab is one buffer, and it goes only when the last of them lets go. A held file is
@@ -423,7 +423,7 @@ class SourcePane(Surface):
     def buffer(self, path: Optional[Path] = None) -> Optional[str]:
         """The whole text of the file shown, if it is a slide. With `path`: of
         that file if it is open here (the current file is not necessarily the previewed slide: the
-        Source view is not updated while the centre is in Preview mode)."""
+        Source view is not updated while the center is in Preview mode)."""
         file = self._current if path is None else self._files.get(path)
         return file.editor.text() if file is not None and file.is_slide else None
 

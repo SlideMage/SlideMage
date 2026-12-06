@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Theme packages (docs/THEME_PACKAGE.md): a template packaged on its own, installed in config_dir()/themes/<key>/.
 
-A catalogue "theme" is what the framework calls a template (SlideMage_template_<key>.tex, its schemes/scheme_<key>/
+A catalog "theme" is what the framework calls a template (SlideMage_template_<key>.tex, its schemes/scheme_<key>/
 folder and at most its own layout profile file), never the beamer theme beamerthemeSlideMage.sty, which is
 framework. A theme runs no Python, so its manifest theme.toml has no api_version, needs or network.
 
@@ -47,7 +47,7 @@ LAYOUT_RE = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
 REQUIRED_FILES = ("README.md", "CHANGELOG.md", "LICENSE")
 HELP_NAME = latex_help.HELP_FILE_NAME      # optional: hover help for the theme's own commands (THEME_PACKAGE.md)
 OPTIONAL_FILES = ("preview.png", HELP_NAME)
-OPTIONAL_DIRS = ("LICENSES",)       # REUSE-style licence texts
+OPTIONAL_DIRS = ("LICENSES",)       # REUSE-style license texts
 # TeX finds these on TEXINPUTS; only the template and the layout profile may be one.
 TEX_CODE_SUFFIXES = frozenset({".tex", ".sty", ".cls", ".lua", ".def", ".cfg", ".fd", ".clo", ".ltx", ".dtx", ".ins"})
 BUNDLED_PROFILES = ("fira", "lmsans", "lmroman")

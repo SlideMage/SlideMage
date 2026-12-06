@@ -221,7 +221,7 @@ def test_a_build_with_errors_waits_for_build_anyway(env, monkeypatch):
 
     monkeypatch.setattr(render_check.RenderCheckSheet, "exec", exec_)
     build(env, "instructor")
-    assert env.ran == [] and not env.window.compiling                     # cancelled
+    assert env.ran == [] and not env.window.compiling                     # canceled
     build(env, "instructor")
     env.finished()
     assert env.ran == ["course-instructor"]                              # "Build anyway"
@@ -411,8 +411,8 @@ def test_update_versions_first_compiles_only_if_every_update_succeeds(ctx, saved
     deck_file.write_text(r"\documentclass{beamer}\begin{document}" + "".join(rf"\slide{{{s}}}" for s in slugs))
     deck = deck_scan.read_deck(deck_file)
     window = saved.window
-    renderer = window.centre.preview._renders.renderer(window.project)
-    monkeypatch.setattr(window.centre.preview._renders, "renderer", lambda _ctx: renderer)
+    renderer = window.center.preview._renders.renderer(window.project)
+    monkeypatch.setattr(window.center.preview._renders, "renderer", lambda _ctx: renderer)
     monkeypatch.setattr(window, "project", ctx)
     monkeypatch.setattr(window.state, "project", ctx)
     monkeypatch.setattr(window, "after_version_updates", lambda paths: None)

@@ -71,8 +71,8 @@ SOURCE_SPEC = ("source", "Source (citation or attribution)", "", 48, "e.g. Own i
 SOURCE_KEYS = ("source", "source_tr")
 
 
-def labelled_edit(spec: tuple[str, str, str, int, str], value: str) -> tuple[QPlainTextEdit, Field]:
-    """The text box of a field `spec` showing `value`, and the labelled field around it."""
+def labeled_edit(spec: tuple[str, str, str, int, str], value: str) -> tuple[QPlainTextEdit, Field]:
+    """The text box of a field `spec` showing `value`, and the labeled field around it."""
     _key, label, tip, height, placeholder = spec
     edit = QPlainTextEdit(value)
     edit.setFixedHeight(height)
@@ -257,7 +257,7 @@ class ImageForm(Surface):
         column.setSpacing(SPACE.lg)
         for spec in specs:
             key = spec[0]
-            edit, field = labelled_edit(spec, self.baseline[key])
+            edit, field = labeled_edit(spec, self.baseline[key])
             edit.textChanged.connect(self.edited)   # connected after the text is set: showing is no edit
             column.addWidget(field)
             self.fields[key] = edit

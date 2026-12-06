@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
 # SPDX-License-Identifier: GPL-3.0-or-later
-# ruff: noqa: F811 -- the fixtures of test_centre_gui are imported and used by name
+# ruff: noqa: F811 -- the fixtures of test_center_gui are imported and used by name
 """The reveal-step bar: the widget on its own, and in the Preview (renders are faked; the PDFs are real)."""
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from slidemage.step_renders import FOREGROUND
 from slidemage.ui.kit.theme import ThemeManager
 from slidemage.ui.workspace import preview_view
 from slidemage.ui.workspace.reveal_bar import RevealBar, RowSpec, StepTrack
-from test_centre_gui import FRAME, centre, deck, project  # noqa: F401 -- fixtures
+from test_center_gui import FRAME, center, deck, project  # noqa: F401 -- fixtures
 
 
 def plan(n, included, **kwargs):
@@ -216,26 +216,26 @@ def wait_for(condition, seconds=15):
     assert condition()
 
 
-def render_slide(centre, slide="aaa"):
-    preview = centre.preview
-    centre.state.set_focused_slide(slide)
+def render_slide(center, slide="aaa"):
+    preview = center.preview
+    center.state.set_focused_slide(slide)
     preview.render_now()
     wait_for(lambda: not preview._busy and preview._reveal.isVisibleTo(preview))
     return preview._reveal
 
 
-def centre_color(centre):
-    pixmap = centre.preview._page.pixmap
+def center_color(center):
+    pixmap = center.preview._page.pixmap
     image = pixmap.toImage()
     color = image.pixelColor(image.width() // 2, image.height() // 2)
     return (round(color.red() / 255), round(color.green() / 255), round(color.blue() / 255))
 
 
-def test_a_plain_slide_reuses_its_render_and_remembers_the_selected_step(centre, steps_renders):
-    preview = centre.preview
-    bar = render_slide(centre)
+def test_a_plain_slide_reuses_its_render_and_remembers_the_selected_step(center, steps_renders):
+    preview = center.preview
+    bar = render_slide(center)
     assert bar.track.stops == [1, 2, 3, 4] and bar.step == 4
-    assert bar.label.full_text() == "Step 4 of 4" and centre_color(centre) == COLORS[-1]
+    assert bar.label.full_text() == "Step 4 of 4" and center_color(center) == COLORS[-1]
     assert bar.deck_only.isHidden() and bar.track.state_of(2) == "plain"
     bar.set_expanded(True)
     wait_for(lambda: bar._rows_widgets and all(not track.counting for _, track in bar._rows_widgets.values()))
@@ -246,46 +246,46 @@ def test_a_plain_slide_reuses_its_render_and_remembers_the_selected_step(centre,
     left = next(shortcut for shortcut in preview.findChildren(QShortcut)
                 if shortcut.key().toString() == "Alt+Left")
     left.activated.emit()
-    assert bar.step == 3 and centre_color(centre) == COLORS[2]
+    assert bar.step == 3 and center_color(center) == COLORS[2]
     bar.track.selected.emit(2)
-    assert centre_color(centre) == COLORS[1]
-    centre.state.set_focused_slide("bbb")
+    assert center_color(center) == COLORS[1]
+    center.state.set_focused_slide("bbb")
     assert bar.isHidden()
-    centre.state.set_focused_slide("aaa")
+    center.state.set_focused_slide("aaa")
     assert bar.step == 2
-    centre.state.set_view("during-course")
+    center.state.set_view("during-course")
     assert bar.isHidden()
 
 
-def use_steps_deck(centre, steps):
-    deck = centre.state.deck
+def use_steps_deck(center, steps):
+    deck = center.state.deck
     text = (deck.text.split(r"\begin{document}")[0] + "\\begin{document}\n\\section{Part}\n"
             f"\\slidestep{{aaa-EN-One}}[instructor]{{{steps}}}\n\\end{{document}}\n")
     deck.path.write_text(text, encoding="utf-8", newline="")
-    centre.state.set_deck(replace(deck, text=text, chapters=parse_chapters(text)))
+    center.state.set_deck(replace(deck, text=text, chapters=parse_chapters(text)))
 
 
-def test_the_page_of_a_slidestep_call_is_the_step_not_the_decks_last_included_one(centre, steps_renders):
-    use_steps_deck(centre, "1,3")
-    bar = render_slide(centre)
+def test_the_page_of_a_slidestep_call_is_the_step_not_the_decks_last_included_one(center, steps_renders):
+    use_steps_deck(center, "1,3")
+    bar = render_slide(center)
     assert [kwargs.get("all_steps") for _kind, _id, _args, kwargs in renders_of_first_slide(steps_renders)] == [False, True]
-    assert bar.step == 4 and centre_color(centre) == COLORS[3]                 # the slide's true last step
+    assert bar.step == 4 and center_color(center) == COLORS[3]                 # the slide's true last step
     assert [bar.track.state_of(s) for s in (1, 2, 3, 4)] == ["included", "excluded", "included", "excluded"]
     assert bar.label.full_text() == "Step 4 of 4 · not in Instructor"
     bar.deck_only.setChecked(True)
     assert bar.track.stops == [1, 3]
     bar.move(-1)
-    assert bar.step == 3 and centre_color(centre) == COLORS[2]
+    assert bar.step == 3 and center_color(center) == COLORS[2]
     bar.move(-1)
     assert bar.step == 1 and bar.label.full_text() == "Step 1 of 4 · in Instructor"
 
 
-def test_expanding_a_version_dependent_slide_counts_its_editable_rows(centre, steps_renders, project, deck):
+def test_expanding_a_version_dependent_slide_counts_its_editable_rows(center, steps_renders, project, deck):
     (project / "aaa-EN-One-current.tex").write_text(
         "\\setSlideVersion{1-1-0}\n" + FRAME % "First" + "\\conditionalpause\n", encoding="utf-8")
     deck.path.write_text(deck.text, encoding="utf-8", newline="")
-    centre.preview.edit_deck = lambda *a, **k: True
-    bar = render_slide(centre)
+    center.preview.edit_deck = lambda *a, **k: True
+    bar = render_slide(center)
     bar.set_expanded(True)
     wait_for(lambda: bar._rows_widgets and all(not track.counting for _note, track in bar._rows_widgets.values()), 30)
     assert {v: t.stops for v, (_n, t) in bar._rows_widgets.items()} == {
@@ -296,31 +296,31 @@ def test_expanding_a_version_dependent_slide_counts_its_editable_rows(centre, st
     note, track = bar._rows_widgets["during-course"]
     assert track.edit_mode and note.full_text().startswith("Numbered per version")
     bar._rows_widgets["after-course"][1].selected.emit(2)
-    assert centre.state.view == "after-course"
+    assert center.state.view == "after-course"
 
 
-def test_while_idle_the_neighbouring_slides_get_their_steps_counted_too(centre, steps_renders):
-    centre.state.set_focused_slide("aaa")
-    preview = centre.preview
+def test_while_idle_the_neighboring_slides_get_their_steps_counted_too(center, steps_renders):
+    center.state.set_focused_slide("aaa")
+    preview = center.preview
     assert preview._reveal.isHidden()
-    wait_for(lambda: len(preview.model.steps.pages) == 3, 40)             # aaa and its two neighbours, bbb and ccc
+    wait_for(lambda: len(preview.model.steps.pages) == 3, 40)             # aaa and its two neighbors, bbb and ccc
     counted = sorted({call[1] for call in steps_renders})
     assert counted == ["aaa-EN-One", "bbb-EN-Two", "ccc-DE-Drei"]
     assert all(call[3].get("all_steps") for call in steps_renders)
     assert preview._reveal.step == 4
-    centre.state.set_focused_slide("bbb")
+    center.state.set_focused_slide("bbb")
     wait_for(lambda: preview._reveal.isVisibleTo(preview) and preview._reveal.track.stops == [1, 2, 3, 4], 40)
 
 
-def test_a_failing_background_render_is_not_asked_for_again(centre, steps_renders, monkeypatch):
+def test_a_failing_background_render_is_not_asked_for_again(center, steps_renders, monkeypatch):
     def broken(target, *args, **kwargs):
         steps_renders.append(("broken", target.id_slug, args, kwargs))
         raise RuntimeError("no TeX")
 
     monkeypatch.setattr(preview_target, "render", broken)
     monkeypatch.setattr(preview_target, "render_text", broken)     # saved renders take this path too
-    centre.state.set_focused_slide("aaa")
-    preview = centre.preview
+    center.state.set_focused_slide("aaa")
+    preview = center.preview
     wait_for(lambda: len(preview.model.steps.failed) == 3, 40)
     count = len(steps_renders)
     for _ in range(40):
@@ -330,20 +330,20 @@ def test_a_failing_background_render_is_not_asked_for_again(centre, steps_render
 
 
 @pytest.fixture
-def editing(centre, deck, steps_renders):
+def editing(center, deck, steps_renders):
     """Record what Preview would write through the deck editor."""
     deck.path.write_text(deck.text, encoding="utf-8", newline="")
     edits = []
 
     def fake_edit(failed, summary, change, cleanup=None):
-        current = centre.state.deck
+        current = center.state.deck
         new = change(current.path, current.text)
         edits.append((summary, new, cleanup))
         return new != current.text
 
-    centre.preview.edit_deck = fake_edit
-    render_slide(centre).set_expanded(True)
-    return centre.preview, edits
+    center.preview.edit_deck = fake_edit
+    render_slide(center).set_expanded(True)
+    return center.preview, edits
 
 
 def row_track(preview, view):
@@ -361,24 +361,24 @@ def test_ticks_of_a_plain_slide_are_editable_and_a_click_rewrites_the_deck(editi
     assert callable(cleanup)
 
 
-def test_the_last_step_of_a_version_cannot_be_ticked_off(centre, steps_renders):
-    use_steps_deck(centre, "2")
+def test_the_last_step_of_a_version_cannot_be_ticked_off(center, steps_renders):
+    use_steps_deck(center, "2")
     told, edits = [], []
-    centre.preview.app.toast = SimpleNamespace(show_message=told.append)
-    centre.preview.edit_deck = lambda *args, **kwargs: edits.append(args) or True
-    render_slide(centre).set_expanded(True)
-    centre.preview._reveal.tick_toggled.emit("instructor", 2)
+    center.preview.app.toast = SimpleNamespace(show_message=told.append)
+    center.preview.edit_deck = lambda *args, **kwargs: edits.append(args) or True
+    render_slide(center).set_expanded(True)
+    center.preview._reveal.tick_toggled.emit("instructor", 2)
     assert edits == [] and told and "at least one step" in told[0]
-    centre.preview._reveal.tick_toggled.emit("instructor", 3)             # adding a step is fine
+    center.preview._reveal.tick_toggled.emit("instructor", 3)             # adding a step is fine
     assert len(edits) == 1
 
 
-def test_a_pinned_call_has_nothing_to_edit_and_says_why(centre, deck, steps_renders):
+def test_a_pinned_call_has_nothing_to_edit_and_says_why(center, deck, steps_renders):
     deck.path.write_text(deck.text, encoding="utf-8", newline="")
-    centre.preview.edit_deck = lambda *a, **k: pytest.fail("a pinned call must not be edited")
-    bar = render_slide(centre, "bbb")
+    center.preview.edit_deck = lambda *a, **k: pytest.fail("a pinned call must not be edited")
+    bar = render_slide(center, "bbb")
     bar.set_expanded(True)
-    track = row_track(centre.preview, "instructor")
+    track = row_track(center.preview, "instructor")
     assert not track.edit_mode and "pinned" in bar._rows_widgets["instructor"][0].full_text()
     bar.tick_toggled.emit("instructor", 1)                      # even a stray signal does nothing
 
@@ -420,8 +420,8 @@ def pausing(project):
         (project / f"{name}-current.tex").write_text(FRAME % "First" + "\\pause\nMore\n", encoding="utf-8")
 
 
-def test_selecting_a_b_and_c_in_a_row_counts_only_c(centre, steps_renders, pausing, monkeypatch):
-    preview = centre.preview
+def test_selecting_a_b_and_c_in_a_row_counts_only_c(center, steps_renders, pausing, monkeypatch):
+    preview = center.preview
     # Long enough that the three selections fall inside it on a slow CI runner (300 ms ran out between two on the
     # Windows runners, 2026-11-30); the end still comes well within the 40 s wait below.
     preview._settle.setInterval(3000)
@@ -436,7 +436,7 @@ def test_selecting_a_b_and_c_in_a_row_counts_only_c(centre, steps_renders, pausi
 
     monkeypatch.setattr(preview, "_request_steps", request)
     for slide in ("aaa", "bbb", "ccc"):
-        centre.state.set_focused_slide(slide)
+        center.state.set_focused_slide(slide)
         if slide == "aaa":
             assert preview._reveal.isVisibleTo(preview)
         QApplication.processEvents()
@@ -446,8 +446,8 @@ def test_selecting_a_b_and_c_in_a_row_counts_only_c(centre, steps_renders, pausi
     wait_for(lambda: preview._reveal.track.stops == [1, 2, 3, 4], 40)
 
 
-def test_the_stored_steps_are_read_and_decoded_off_the_gui_thread(centre, steps_renders, pausing, monkeypatch):
-    loads, preview = [], centre.preview
+def test_the_stored_steps_are_read_and_decoded_off_the_gui_thread(center, steps_renders, pausing, monkeypatch):
+    loads, preview = [], center.preview
 
     class Counting(preview_view.QPixmap):
         def loadFromData(self, *args, **kwargs):
@@ -473,10 +473,10 @@ def test_the_stored_steps_are_read_and_decoded_off_the_gui_thread(centre, steps_
 
     monkeypatch.setattr(render_lookup, "select", select)
     preview.app.background = SimpleNamespace(renderer=SimpleNamespace(resolver=resolver, store=store))
-    centre.state.set_focused_slide("aaa")
+    center.state.set_focused_slide("aaa")
     bar = preview._reveal
     wait_for(lambda: bar.track.stops == [1, 2, 3, 4], 40)
     wait_for(lambda: preview._page.pixmap is not None, 40)           # no slide page: the step bar's page is shown
     assert not any(loads) and not steps_renders
     assert calls and not any(calls)
-    assert centre_color(centre) == COLORS[-1]
+    assert center_color(center) == COLORS[-1]

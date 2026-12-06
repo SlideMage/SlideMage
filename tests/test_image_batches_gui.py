@@ -14,7 +14,7 @@ from slidemage import alt_draft, alt_images
 from slidemage.ai import ai_profile, resolver
 from slidemage.ai.ai_profile import IMAGE_DESCRIPTION, Route, TRANSLATION
 from fake_routes import FakeProvider
-from slidemage.batch_result import CANCELLED, DONE, FAILED, KEPT
+from slidemage.batch_result import CANCELED, DONE, FAILED, KEPT
 from slidemage.ui.kit import kit_qss as q
 from slidemage.ui.kit.widgets import Button
 from slidemage.ui.pages import image_runs
@@ -86,12 +86,12 @@ def test_a_batch_settles_every_image_and_keeps_what_a_person_wrote_meanwhile(ctx
     assert summary.outcomes[THIRD].kind == KEPT and alt_images.load_store(ctx)[THIRD].long == ""
 
 
-def test_a_request_ended_by_the_stop_is_cancelled_not_failed(ctx, stored):
+def test_a_request_ended_by_the_stop_is_canceled_not_failed(ctx, stored):
     stop = threading.Event()
     backend = Backend({FIRST: alt_draft.DraftResult(error="aborted"), SECOND: GOOD},
                        before={FIRST: stop.set})
     summary = alt_draft.run_batch(ctx, stored[:2], backend, should_stop=stop.is_set)
-    assert {image: outcome.kind for image, outcome in summary.outcomes.items()} == {FIRST: CANCELLED}
+    assert {image: outcome.kind for image, outcome in summary.outcomes.items()} == {FIRST: CANCELED}
     assert summary.stopped_early and summary.failed == 0 and summary.attempted == 1
 
 
@@ -203,7 +203,7 @@ def test_the_panel_lists_each_image_after_a_run_and_retry_runs_only_the_failed(m
     assert view.title.text() == "Image descriptions · partly done" and view.route.text() == "fake-1"
     assert rows(view) == [("first.png", "Drafted · needs review"), ("second.png", "Failed · overloaded"),
                           ("third.png", "You edited it during the run · your text kept"),
-                          ("fourth.png", "Cancelled · not sent")]
+                          ("fourth.png", "Canceled · not sent")]
     assert page.store[THIRD].long == "MY OWN TEXT"
     assert view.result.failed == [SECOND] and view.retry is not None
     # Retry failed: a new batch of the failed image only, on the route active now, asked about again
@@ -269,8 +269,8 @@ def test_stop_and_switch_cancels_the_pending_images_and_the_panel_says_so(make_p
     work.stop()  # Stop and switch
     assert page._job is None
     assert page.results.title.text() == "Image descriptions · partly done"
-    assert rows(page.results) == [("first.png", "Drafted · needs review"), ("second.png", "Cancelled · not sent"),
-                                  ("third.png", "Cancelled · not sent")]
+    assert rows(page.results) == [("first.png", "Drafted · needs review"), ("second.png", "Canceled · not sent"),
+                                  ("third.png", "Canceled · not sent")]
     assert page.results.retry is None
     assert wait_for(lambda: page.app.slots == ["took", "gave"])
 
@@ -341,7 +341,7 @@ def test_an_image_task_of_the_assistant_ends_in_the_same_panel_and_retry_runs_th
     assert area.tasks.result is None and area._stack.currentWidget() is not area._results_page
 
 
-def test_a_stopped_image_task_shows_its_cancelled_images(fake, monkeypatch):
+def test_a_stopped_image_task_shows_its_canceled_images(fake, monkeypatch):
     env = fake.env
     area = env.window.assistant
     with_pictures(fake, a={}, b={})
@@ -356,7 +356,7 @@ def test_a_stopped_image_task_shows_its_cancelled_images(fake, monkeypatch):
     wait_until(lambda: bool(backend.attempted))
     area.task_row.stop_button.click()
     settled(env)
-    assert rows(area.image_results) == [("a.png", "Cancelled · not sent"), ("b.png", "Cancelled · not sent")]
+    assert rows(area.image_results) == [("a.png", "Canceled · not sent"), ("b.png", "Canceled · not sent")]
     assert area.image_results.retry is None and area.image_results.title.text() == "Image descriptions · partly done"
 
 

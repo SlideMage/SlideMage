@@ -190,8 +190,8 @@ FIELDS: tuple[Field, ...] = (
     *(_f(f"SMItemizeLevelOpenSpaceRatio{level}", "spacing", "number", f"Space before a level {level} list", 3)
       for level in ("I", "II", "III")),
     _f("SMTallItemBaseRatio", "spacing", "number", "Extra space of \\tallitem", 3),
-    _f("SMLabelItemItemsep", "spacing", "length", "Labelled lists: item spacing", 3),
-    _f("SMLabelItemGap", "spacing", "length", "Labelled lists: label to text", 3),
+    _f("SMLabelItemItemsep", "spacing", "length", "Labeled lists: item spacing", 3),
+    _f("SMLabelItemGap", "spacing", "length", "Labeled lists: label to text", 3),
     _f("SMEnumerateNestedSlotExtra", "spacing", "length", "Nested enumerate: numeral clearance", 3),
     _f("SMEnumerateNestedLabelGap", "spacing", "length", "Nested enumerate: numeral to text", 3),
     _f("SMEnumerateTextExtra", "spacing", "length", "Enumerate text indent", 3),
@@ -245,7 +245,7 @@ _NEWLENGTH_RE = re.compile(r"\\newlength\{\\(SM[A-Za-z]+)\}")
 _MACRO_RE = re.compile(r"\\(newcommand|providecommand)\{\\(SM[A-Za-z]+)\}(?:\[\d\])?(?=\{)")
 _COLOR_RE = re.compile(r"\\definecolor\{(c_[a-z_]+)\}\{HTML\}(?=\{)")
 _OPTIONAL_RE = re.compile(r"^%\s{2,}(SM[A-Za-z]+Color)\s+(.+?)\s*$", re.M)
-_ROLE_COLOR_RE = re.compile(r"\\SM@rolecolour\{(\w+)\}\{[^}]*\}\{([^{}]*(?:\{[^}]*\})?[^{}]*)\}")
+_ROLE_COLOR_RE = re.compile(r"\\SM@rolecolor\{(\w+)\}\{[^}]*\}\{([^{}]*(?:\{[^}]*\})?[^{}]*)\}")
 _ROLE_HOOK_RE = re.compile(r"\\SM@rolehook\{(\w+)\}\\(SM@?[A-Za-z]+)")
 _FEATURE_RE = re.compile(r"^%\s+\\(SM[A-Za-z]+)\{", re.M)
 # Macros of the setup file that are no hook: its bookkeeping, the removed and renamed names (error macros) and the

@@ -50,7 +50,7 @@ BumpLevel = Literal["major", "minor", "patch"]
 DEFAULT_BASELINE: Version = (1, 0, 0)
 
 # app_settings key (Settings -> General, off by default): leaving a slide that was edited and carries a
-# "+" asks whether to make it a version now (CentreColumn._offer_version).
+# "+" asks whether to make it a version now (CenterColumn._offer_version).
 ASK_ON_LEAVE_SETTING_KEY = "ask_update_version_on_leave"
 # app_settings key (Settings -> General, off by default): a deck compile typesets a slide that carries a "+" as it
 # is now. Off, it typesets the slide's last version, the frozen file of the version on its "+" line
