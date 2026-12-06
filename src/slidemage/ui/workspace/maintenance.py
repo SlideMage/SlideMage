@@ -32,7 +32,8 @@ from typing import Optional
 from PySide6.QtCore import QObject, QTimer
 from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
 
-from ... import alt_images, app_settings, bundled_copies, compat, housekeeping, open_path, project, project_access
+from ... import alt_images, app_settings, bundled_copies, compat, extension_sync, housekeeping, open_path, project
+from ... import busy, manual_renders, project_access
 from ... import slide_preview, slide_rename, timing, updater
 from ... import citation_sources, diagnostics, theme_sources, view_themes
 from ... import version as version_mod
@@ -60,6 +61,11 @@ STARTUP_UPDATE_CHECK_DELAY_MS = 3000
 # the window is up -- a local comparison, no network.
 BUNDLED_COPIES_CHECK_DELAY_MS = 1500
 RENDER_SWEEP_DELAY_MS = 8000
+# The pictures of the themes' and citation formats' manual slides (manual_renders.py): first look a little after the
+# start, so the window is up and the start-up checks are done; while a compile, an export, an AI job or a presentation
+# runs, look again after MANUAL_RENDER_RETRY_MS.
+MANUAL_RENDER_DELAY_MS = 12000
+MANUAL_RENDER_RETRY_MS = 30000
 # After the update offers and the project checks, so its question does not come first on a fresh computer.
 TEX_NEEDS_CHECK_DELAY_MS = 7000
 # The first-start plugin sheet opens once the window has settled, after the checks that may ask something.
@@ -343,6 +349,64 @@ def schedule_bundled_copies_check(window) -> None:
     # (slide_preview.sweep_renders), off the GUI thread; the preview's render
     # worker sweeps again after every render.
     QTimer.singleShot(RENDER_SWEEP_DELAY_MS, partial(sweep_old_renders, window))
+    schedule_manual_renders(window, MANUAL_RENDER_DELAY_MS, prune=True)
+
+
+def schedule_manual_renders(window, delay_ms: int = 0, prune: bool = False) -> None:
+    """Render the pictures of installed themes' and citation formats' manual slides that this computer has not made
+    yet (manual_renders.py; decision 9.3 of docs/plans/extension-manual-slides.md: in the background, so the manual
+    is normally ready when it is opened). One at a time; each finished one is copied into the open project at once.
+    `prune` also removes cache folders of versions no longer installed (once, at start)."""
+    if prune:
+        window._manual_render_prune = True
+    if getattr(window, "_manual_render_queued", False):
+        return
+    window._manual_render_queued = True
+    QTimer.singleShot(delay_ms, partial(_next_manual_render, window))
+
+
+def _next_manual_render(window) -> None:
+    window._manual_render_queued = False
+    if getattr(window, "_manual_render_running", False):
+        return
+    if busy.is_busy() or getattr(window, "presentation", None) is not None:
+        schedule_manual_renders(window, MANUAL_RENDER_RETRY_MS)
+        return
+    window._manual_render_running = True
+    prune = getattr(window, "_manual_render_prune", False)
+    window._manual_render_prune = False
+
+    def work() -> tuple:
+        extensions = extension_sync.installed_extensions()
+        if prune:
+            manual_renders.prune(extensions)
+        todo = manual_renders.needed(extensions)
+        rendered = None
+        if todo:
+            rendered = todo[0]
+            manual_renders.render(rendered)
+        project_ctx = getattr(window, "project", None)
+        changed = manual_renders.sync_project(project_ctx.root, extensions) if project_ctx is not None else []
+        return rendered, len(todo) > 1, changed
+
+    def done(result, error) -> None:
+        window._manual_render_running = False
+        if error is not None:
+            window.log(f"*** Manual samples: {error} ***")
+            return
+        rendered, more, changed = result
+        if rendered is not None:
+            if manual_renders.state(rendered) == "failed":
+                window.log(f"Manual: the sample of {rendered.label} could not be made: "
+                           f"{manual_renders.failure_reason(rendered)}")
+            else:
+                window.log(f"Manual: made the sample pictures of {rendered.label}.")
+        if changed:
+            window.reload_decks()
+        if more:
+            schedule_manual_renders(window, 0)
+
+    run_in_background(work, done, parent=window)
 
 
 @_logged
@@ -363,16 +427,109 @@ def check_bundled_copies(window) -> None:
     """Compares the copies on a worker (it hashes every file; nobody waits, so no indicator), then asks."""
     app_version = version_mod.VERSION_NUMBER
 
-    def work() -> list:
-        return [] if bundled_copies.is_dismissed(window.project.root, app_version) else bundled_parts(window)
+    def work() -> tuple:
+        root = window.project.root
+        parts = [] if bundled_copies.is_dismissed(root, app_version) else bundled_parts(window)
+        # The manual slides of installed extensions follow them (extension_sync.py); never dismissed. Planned after
+        # the manual, so the manual's own update is applied first.
+        extensions = extension_sync.installed_extensions()
+        parts += extension_sync.plan(root, extensions)
+        stale = extension_sync.region_stale(root)
+        return parts, stale, extension_sync.block_clashes(root, extensions) if extension_sync.has_manual(root) else []
 
-    def done(parts, error) -> None:
+    def done(result, error) -> None:
         if error is not None:
             window.log(f"Couldn't compare the project's framework/manual copies: {error}")
-        elif parts:
-            offer_bundled_parts(window, parts, app_version)
+            return
+        parts, stale, clashes = result
+        for line in clashes:
+            window.log(f"Manual: {line}")
+        quiet = bundled_copies.silent_parts(parts or [])
+        if quiet or stale:
+            apply_bundled_parts_quietly(window, quiet)
+        # Only a framework adopted without a baseline is still asked about; adding the manual to a project without
+        # it is Help -> Add the manual (no offer at start since the manual became read-only, user 2026-12-06).
+        asked = [p for p in parts or [] if p not in quiet and not p.new_install]
+        if asked:
+            offer_bundled_parts(window, asked, app_version)
 
     run_in_background(work, done, parent=window)
+
+
+def sync_extension_slides(window) -> None:
+    """After a plugin, theme or citation format was installed, updated or removed: its manual slides follow at once
+    in the open project (other projects when they are next opened). Asks nothing; does nothing without a manual."""
+    if getattr(window, "project", None) is None:
+        return
+
+    def work() -> tuple:
+        root = window.project.root
+        return extension_sync.plan(root), extension_sync.region_stale(root)
+
+    def done(result, error) -> None:
+        if error is not None:
+            window.log(f"Couldn't bring the manual's extension slides up to date: {error}")
+            return
+        parts, stale = result
+        if parts or stale:
+            apply_bundled_parts_quietly(window, parts)
+
+    run_in_background(work, done, parent=window)
+
+
+def apply_bundled_parts_quietly(window, parts: list) -> None:
+    """Update the manual and the framework copies without asking (the manual is read-only, user 2026-12-06):
+    manual slides changed outside SlideMage are first copied to slides of the user's own, every replaced file is
+    backed up, and the log gets what happened. Only a failure is shown."""
+    def work() -> tuple:
+        outcomes = []
+        for part in parts:
+            try:
+                rescued = bundled_copies.rescue_changed_manual(window.project, part)
+                backup = bundled_copies.apply_update(window.project, part, version_mod.VERSION_NUMBER)
+                outcomes.append((part, backup, rescued, None))
+            except (OSError, ValueError, alt_images.NewerStoreError) as exc:
+                outcomes.append((part, None, [], exc))
+        try:        # Part C of the manual deck, also when no part changed (a deck without its markers yet)
+            region = extension_sync.write_region(window.project)
+            # the pictures this computer already rendered (another project, an earlier start) come along at once
+            manual_renders.sync_project(window.project.root, extension_sync.installed_extensions())
+        except (OSError, ValueError) as exc:
+            region = [f"*** Manual: Part C (your extensions) could not be written: {exc} ***"]
+        return outcomes, region
+
+    def done(result, error) -> None:
+        if error is not None:
+            window.log(f"*** framework/manual update failed: {error} ***")
+            return
+        outcomes, region = result
+        for line in region:
+            window.log(line)
+        rescued_any = []
+        for part, backup, rescued, exc in outcomes or []:
+            if isinstance(exc, alt_images.NewerStoreError):
+                QMessageBox.warning(window, "Manual not updated", f"{part.label}: {exc}")
+                continue
+            if exc is not None:
+                window.log(f"*** {part.label} update failed: {exc} ***")
+                QMessageBox.warning(window, "Update failed", f"{part.label}: {exc}")
+                continue
+            lines = bundled_copies.summary_lines(part)
+            for line in lines + rescued:
+                window.log(f"Updated -- {line}")
+            if part.update or part.remove:
+                window.log(f"  backup: {backup}")
+            rescued_any += rescued
+            if extension_sync.is_extension_part(part.name) and lines and (part.add or part.remove):
+                # "Manual: added 3 slides of the Ollama plugin 1.1.0": one line, no dialog (plan 5.3)
+                window.toast.show_message(lines[0], error=False, timeout_ms=6000)
+        if rescued_any:
+            # The one case worth telling: an edit of a manual slide now lives in a slide of the user's own.
+            QMessageBox.information(window, "Your changes to manual slides", "\n\n".join(
+                ["The SlideMage manual can no longer be changed; SlideMage keeps it up to date."] + rescued_any))
+        window.reload_decks()
+
+    run_in_background(work, done, parent=window, busy_reason="updating the manual")
 
 
 def offer_bundled_parts(window, parts: list, app_version: str) -> None:

@@ -38,6 +38,7 @@ from ... import (
 )
 from ...deck_scan import is_generated_wrapper
 from ...slide_language import bare_id
+from ...slide_protection import manual_reason
 from .. import layout_settings
 from ..kit.tokens import SPACE
 from ..kit import kit_qss as q
@@ -135,8 +136,10 @@ class SourceFile(Surface):
         self.editor.set_text(self.text)
         self.editor.modified_changed.connect(self.modified_changed)
         self.editor.escape_pressed.connect(self._abort_ai_fix)
-        # A frozen snapshot is a historical record: read-only until unlocked.
-        self.editor.set_read_only(self.is_slide and not self.is_current_slide)
+        # A frozen snapshot is a historical record: read-only until unlocked. A file of the SlideMage manual is
+        # read-only for good (SlideMage keeps it up to date; Duplicate makes an own copy).
+        self.manual_reason = manual_reason(app.project, path)
+        self.editor.set_read_only(bool(self.manual_reason) or (self.is_slide and not self.is_current_slide))
 
         self.find_bar = FindBar(self.editor, permanent=self.is_bib)      # the .bib is searched and edited in place: always shown
         self.fold_button = Button("", "ghost", compact=True)
@@ -498,6 +501,8 @@ class SourceFile(Surface):
     # -- helpers the toolbar calls ------------------------------------------------------
 
     def unlock(self) -> None:
+        if self.manual_reason:
+            return
         self.editor.set_read_only(False)
         self._update_status()
         self._schedule_autosave()

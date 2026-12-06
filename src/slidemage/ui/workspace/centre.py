@@ -37,6 +37,7 @@ from PySide6.QtWidgets import (
     QCheckBox, QFrame, QHBoxLayout, QMessageBox, QSplitter, QSplitterHandle, QVBoxLayout, QWidget)
 
 from ... import app_settings, fileio, deck_editor, deck_language, deck_outline, languages, open_path, preview_build, slide_branch, slide_language, slide_source, slide_usage, slide_versioning
+from ... import slide_protection
 from ...ai.tools.slidemage import slide_target
 from ...preview_target import PreviewTarget, for_call, for_path
 from ...slide_language import MULT, bare_id, current_path_for_bare_id, own_language
@@ -721,6 +722,9 @@ class CentreColumn(QFrame):
             if not match:
                 return False
             paths = (selected.with_name(slide_language.current_name(selected.name[:match.start()])), selected)
+        if reason := next(filter(None, (slide_protection.manual_reason(project, p) for p in paths)), None):
+            QMessageBox.information(self.app, title, reason)
+            return False
         while self.require_clean(dict.fromkeys((*paths, *(job.deck.path for job in jobs)))):
             try:
                 cap = slide_versioning.capture(project, action, paths, jobs=jobs)

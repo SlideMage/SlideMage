@@ -122,11 +122,15 @@ def plan_id_slug_rename(ctx: ProjectContext, id_slug: str, new_id_slug: str) -> 
 
 def plan_id_rename(ctx: ProjectContext, old_id: str, new_id: str, reserved: bool = False) -> SlideEdit:
     """<old id> -> <new id> for every slide file, deck call, \\hyperlink, store entry and slide_ids.csv."""
-    check = slide_ids.reserved_id_reason if reserved else slide_ids.regular_id_reason
-    reason = check(new_id)
+    if not reserved:
+        reason = slide_ids.regular_id_reason(new_id)
+    elif new_id[:1] in slide_ids.EXTENSION_FIRST_DIGITS:
+        reason = slide_ids.extension_id_reason(new_id)
+    else:
+        reason = slide_ids.reserved_id_reason(new_id)
     if reason:
         raise ValueError(f"{new_id!r} is not a legal slide id: {reason}")
-    first_ok = new_id[:1] in (slide_ids.RESERVED_FIRST_DIGITS if reserved else slide_ids.ID_ALPHABET)
+    first_ok = new_id[:1] in (slide_ids.MANUAL_FIRST_DIGITS if reserved else slide_ids.ID_ALPHABET)
     if len(new_id) != slide_ids.ID_LENGTH or not first_ok or not all(c in slide_ids.ID_ALPHABET for c in new_id[1:]):
         raise ValueError(f"{new_id!r} must be {slide_ids.ID_LENGTH} characters from {slide_ids.ID_ALPHABET!r}")
     taken = slide_ids.existing_ids_from_csv(ctx) | slide_ids.existing_ids_from_disk(ctx)

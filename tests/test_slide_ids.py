@@ -31,6 +31,19 @@ def test_reserved_id_form():
     assert slide_ids.reserved_id_reason("1ex")  # never "e" second
 
 
+def test_extension_id_form_and_blocks():
+    assert slide_ids.extension_id_reason("3ba") is None
+    assert slide_ids.extension_id_reason("9k7", block="9k") is None
+    assert "block" in slide_ids.extension_id_reason("3ca", block="3b")
+    assert slide_ids.extension_id_reason("1ab")  # core manual, not an extension
+    assert slide_ids.extension_id_reason("3e5")  # scientific notation
+    assert slide_ids.extension_id_reason("3bl")  # "l" is not in the alphabet
+    assert slide_ids.block_reason("3b") is None
+    assert slide_ids.block_reason("2b") and slide_ids.block_reason("3e") and slide_ids.block_reason("3")
+    assert all(slide_ids.is_manual_id(i) for i in ("1ab", "2k7", "3ba", "9zz"))
+    assert not slide_ids.is_manual_id("ab3")
+
+
 def test_minted_reserved_ids(ctx, project):
     for _ in range(12):
         new_id = slide_ids.mint_slide_id(ctx, reserved="1")

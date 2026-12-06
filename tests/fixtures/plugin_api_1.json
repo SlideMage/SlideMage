@@ -943,6 +943,18 @@
             "required": true
           }
         ],
+        "read_only_reason": [
+          {
+            "name": "self",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          },
+          {
+            "name": "path",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          }
+        ],
         "read_snapshot": [
           {
             "name": "self",

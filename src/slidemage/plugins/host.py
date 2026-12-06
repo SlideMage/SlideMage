@@ -24,7 +24,7 @@ from ..deck_scan import Deck as CoreDeck
 from ..fileio import StaleFileError as CoreStaleFileError
 from ..fileio import Edits, JsonStore, PartialWriteError, read_text_exact, write_texts
 from ..project import ProjectContext
-from ..slide_protection import protected_problem, slide_kind
+from ..slide_protection import manual_reason, protected_problem, slide_kind
 from .credentials import PluginCredentials
 from .manifest import Manifest
 from . import slide_reader
@@ -250,6 +250,8 @@ class PluginHost(Registrar):
         if slide_kind(self.ctx, path) != "current":
             raise plugin_api.EditRefusedError(
                 f"{path.name} is a frozen version of a slide, a record that is not edited: edit its -current.tex file.")
+        if reason := manual_reason(self.ctx, path):
+            raise plugin_api.EditRefusedError(reason)
         workspace = self._edit_workspace()
         via_buffer = workspace.is_open(path)
         raw = workspace.buffer_snapshot(path)[0] if via_buffer else read_text_exact(path)

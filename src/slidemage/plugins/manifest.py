@@ -12,6 +12,7 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .. import manual_slides
 from ..tex_needs import NO_NEEDS, Needs, NeedsError, read_manifest_needs
 from ..version import base_version, to_zero_x
 
@@ -27,7 +28,7 @@ RESERVED_IDS = frozenset({
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
 # Every top-level key of plugin.toml (checked: none may end up inside a table, tex_needs.swallowed_key).
 TOP_KEYS = ("id", "name", "version", "api_version", "requires_slidemage", "summary", "author", "homepage", "license",
-            "needs", "network")
+            "needs", "network", *manual_slides.KEYS)
 _COMPARISON = r"(>=|<=|==|<|>)\s*\d+(\.\d+){0,2}"
 REQUIRES_RE = re.compile(rf"^{_COMPARISON}(\s*,\s*{_COMPARISON})*$")
 _COMPARISON_PARTS_RE = re.compile(r"(>=|<=|==|<|>)\s*(\d+(?:\.\d+){0,2})")
@@ -51,6 +52,7 @@ class Manifest:
     needs: tuple[str, ...] = field(default_factory=tuple)
     network: tuple[str, ...] = field(default_factory=tuple)
     tex_needs: Needs = NO_NEEDS         # needs_tex and needs_programs (tex_needs.py)
+    manual: manual_slides.ManualSpec | None = None     # its manual slides (manual_slides.py)
 
 
 def package_name(plugin_id: str) -> str:
@@ -155,6 +157,10 @@ def parse_manifest(text: str) -> Manifest:
     homepage = _text(data, "homepage", 1)
     if not re.match(r"^https?://\S+$", homepage):
         raise ManifestError("homepage must be an http(s) address")
+    try:
+        manual = manual_slides.read_spec(data)
+    except manual_slides.ManualError as e:
+        raise ManifestError(str(e)) from None
     return Manifest(
         id=plugin_id,
         name=_text(data, "name", 1, 40),
@@ -168,4 +174,5 @@ def parse_manifest(text: str) -> Manifest:
         needs=_lines(data, "needs"),
         network=_lines(data, "network"),
         tex_needs=tex_needs,
+        manual=manual,
     )

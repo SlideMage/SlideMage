@@ -22,7 +22,7 @@ from PySide6.QtWidgets import QHBoxLayout, QWidget
 from ... import page_words, preview_raster_client, theme_colors
 from ...plugin_api import PageWord, PreviewPage
 from ...plugins import session
-from ...slide_protection import slide_kind
+from ...slide_protection import manual_reason, slide_kind
 from ..kit.tokens import SPACE
 from ..kit.widgets import IconButton
 
@@ -68,6 +68,8 @@ def page_of(pane, sizes: dict[Path, tuple], colors: Callable[[str], dict[str, st
     raw = shown.words if shown.words is not None else measured[shown.index][1] if measured is not None else None
     if slide_kind(target.context, shown.source.resolve()) != "current":
         reason = PINNED
+    elif manual := manual_reason(target.context, shown.source.resolve()):
+        reason = manual
     elif pane.shows_partner():
         reason = PARTNER
     elif target.needs_context:

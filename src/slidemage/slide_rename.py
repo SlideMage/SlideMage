@@ -167,6 +167,14 @@ def compute_new_slug(id_slug: str, new_slug: str, codes: tuple[str, ...]) -> str
     return f"{bare_id}-{language}-{new_slug}" if language else f"{bare_id}-{new_slug}"
 
 
+def _refuse_manual(ctx: ProjectContext, bare: str, what: str) -> None:
+    """A slide of the read-only SlideMage manual is neither renamed nor deleted (slide_protection.manual_reason)."""
+    from .slide_protection import manual_editable, manual_ids
+    if bare.casefold() in manual_ids(ctx) and not manual_editable(ctx.root):
+        raise ValueError(f"{bare} is part of the SlideMage manual, which SlideMage keeps up to date: it cannot be "
+                         f"{what}. Duplicate the slide to make your own copy.")
+
+
 def rename_slide_slug(ctx: ProjectContext, id_slug: str, new_slug: str, warnings: Optional[list[str]] = None) -> str:
     """Give a slide a new descriptive slug, keeping its bare id (and
     language segment, if any) unchanged -- for the "Rename slide" button
@@ -176,6 +184,7 @@ def rename_slide_slug(ctx: ProjectContext, id_slug: str, new_slug: str, warnings
     job). Same move + reference-rewrite + header-regen machinery as both
     of those. Returns the new id-slug (unchanged from id_slug if it
     already had this exact slug)."""
+    _refuse_manual(ctx, id_slug.split('-', 1)[0], 'renamed')
     return _apply_id_slug_rename(ctx, id_slug, compute_new_slug(id_slug, new_slug, languages.project_languages(ctx).codes),
                                  warnings)
 
@@ -341,6 +350,7 @@ def rename_slide_id(ctx: ProjectContext, old_id: str, new_id: str, reserved: boo
 
     Returns {old id-slug: new id-slug} for every renamed slide.
     """
+    _refuse_manual(ctx, old_id, 'renamed')
     result = slide_edit.apply(slide_edit.plan_id_rename(ctx, old_id, new_id, reserved))
     if warnings is not None:
         warnings.extend(result.warnings)
@@ -385,6 +395,7 @@ def delete_slide_id(ctx: ProjectContext, id_slug: str, remove_deck_references: b
     this function itself deletes unconditionally, no confirmation of its
     own. Returns {"files_removed": n, "deck_references_removed": n} for
     the caller's own confirmation/log message."""
+    _refuse_manual(ctx, id_slug.split('-', 1)[0], 'deleted')
     result = slide_edit.apply(slide_edit.plan_delete(ctx, id_slug, remove_deck_references))
     if warnings is not None:
         warnings.extend(result.warnings)

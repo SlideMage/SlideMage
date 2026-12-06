@@ -41,6 +41,13 @@ ID_LENGTH = 3
 ID_FIRST_ALPHABET = "".join(c for c in ID_ALPHABET if c.isalpha())
 # First digits of the reserved ids: 1 = SlideMage manual, 2 = demo slides.
 RESERVED_FIRST_DIGITS = "12"
+# First digits of extension manual slides (2026-12-06, docs/plans/extension-manual-slides.md, 4.3): a plugin, theme
+# or citation format ships its manual slides with ids from its own block, the digit and a letter ("3b" -> 3ba, 3bb,
+# ...). SlideMage never mints these; the block is reserved in the website's catalogue.
+EXTENSION_FIRST_DIGITS = "3456789"
+# Every id starting with one of these belongs to the SlideMage manual (core, demo or extension slides): read-only in
+# a project (slide_protection.manual_reason).
+MANUAL_FIRST_DIGITS = RESERVED_FIRST_DIGITS + EXTENSION_FIRST_DIGITS
 
 ALL_NUMERIC_RE = re.compile(r"^[0-9]+$")
 # An id must never be readable as a number or another special value by any tool that
@@ -100,10 +107,46 @@ def reserved_id_reason(slide_id: str) -> Optional[str]:
         return reason
     if slide_id[:1] not in RESERVED_FIRST_DIGITS:
         return f"a manual/demo slide id starts with one of {RESERVED_FIRST_DIGITS!r}"
+    return _second_place_reason(slide_id, "a manual/demo slide id")
+
+
+def _second_place_reason(slide_id: str, what: str) -> Optional[str]:
     if not slide_id[1:2].isalpha() or slide_id[1:2] == "e":
         # never "e": "1e5" would read as scientific notation
-        return "a manual/demo slide id has a letter other than 'e' in second place"
+        return f"{what} has a letter other than 'e' in second place"
     return None
+
+
+def extension_id_reason(slide_id: str, block: Optional[str] = None) -> Optional[str]:
+    """Why `slide_id` must not be given to an extension's manual slide (form: a digit from EXTENSION_FIRST_DIGITS,
+    a letter other than "e", one more id character), or None. With `block` (the extension's two characters, see
+    block_reason()) the id must also start with it."""
+    reason = illegal_id_reason(slide_id)
+    if reason:
+        return reason
+    if len(slide_id) != ID_LENGTH or not all(c in ID_ALPHABET for c in slide_id[1:]):
+        return f"must be {ID_LENGTH} characters from {ID_ALPHABET!r}"
+    if slide_id[:1] not in EXTENSION_FIRST_DIGITS:
+        return f"an extension slide id starts with one of {EXTENSION_FIRST_DIGITS!r}"
+    reason = _second_place_reason(slide_id, "an extension slide id")
+    if reason:
+        return reason
+    if block is not None and not slide_id.startswith(block):
+        return f"is not in the extension's id block {block!r}"
+    return None
+
+
+def block_reason(block: str) -> Optional[str]:
+    """Why `block` is not an extension id block (a digit from EXTENSION_FIRST_DIGITS and a letter other than "e"),
+    or None."""
+    if not isinstance(block, str) or len(block) != 2 or block[:1] not in EXTENSION_FIRST_DIGITS:
+        return f"an id block is two characters: one of {EXTENSION_FIRST_DIGITS!r}, then a letter"
+    return _second_place_reason(block + "a", "an id block")
+
+
+def is_manual_id(slide_id: str) -> bool:
+    """Whether `slide_id` is the id of a SlideMage manual slide (core, demo or extension): starts with a digit."""
+    return slide_id[:1] in MANUAL_FIRST_DIGITS
 # Matches SPslide(refresh=TRUE)'s own "^([^-]+)-.*\\.tex$": the ID is
 # everything before the first hyphen, for both ID-slug-current.tex and
 # ID-slug-vX-Y-Z.tex.
