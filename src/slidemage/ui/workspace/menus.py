@@ -199,7 +199,7 @@ MENU_BAR = (
     ("&AI", (("", ("ai:local", "ai:cloud")),
              ("", (Submenu("This slide", ("slide:readable", "task:slide:*")), Submenu("This deck", ("task:deck:*",)))),
              ("", ("ai:setup",)))),
-    ("&Help", (("", ("open_manual", "shortcuts")),
+    ("&Help", (("", ("open_manual", "add_manual", "shortcuts")),
                ("", ("version_history", "check_updates", "plugins", "project_compat")),
                ("", (Submenu("Debug", ("debug_log", "debug_report", "open_logs")),)))),
 )

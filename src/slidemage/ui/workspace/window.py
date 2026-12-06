@@ -799,6 +799,12 @@ class WorkspaceWindow(QMainWindow):
         """A citation package was installed or updated: re-render the previews."""
         maintenance.on_citation_installed(self, key)
 
+    def extensions_changed(self) -> None:
+        """A plugin, theme or citation format was installed, updated or removed: its manual slides follow
+        (maintenance.sync_extension_slides; Settings -> Extensions calls this after every change of its lists)."""
+        maintenance.sync_extension_slides(self)
+        maintenance.schedule_manual_renders(self, 2000)     # a new theme or citation format: its sample pictures
+
     def open_extensions(self) -> None:
         """Help → Extensions…: Settings on its Extensions tab."""
         self.open_settings(PLUGINS)

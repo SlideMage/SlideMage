@@ -105,6 +105,69 @@ Target only your own object names in QSS; the kit's internal object names and se
 public API. `host.theme_color("info")` is deprecated: use `host.theme().info` instead. The old call
 continues to work quietly.
 
+## Manual slides
+
+Every plugin, theme and citation format explains itself in the SlideMage manual: a few slides of its own that
+SlideMage adds to the user's manual when the extension is installed, updates with it and removes with it. They appear in
+Part C, "Your extensions", one chapter per kind ("Your plugins", "Your themes", "Your citation formats"), extensions
+in name order. **A release needs them** (from SlideMage 1.3): the packing tools and the catalogue refuse a new release
+without manual slides; releases already published stay installable as they are.
+
+**Files.** Next to `plugin.toml` (or `theme.toml`, `citation.toml`):
+
+```
+manual/
+  slides/<id>-EN-<Title>-current.tex    one file per slide; a German partner <id>-DE-<Title>-current.tex may join it
+  snippets/<id>-<n>.tex                 code panels (\SMCodeFile), if a slide shows code
+  media/<picture>                       .pdf .png .jpg .jpeg .svg; copied to media/extensions/<kind>-<key>/
+  media/alt-text.json                   optional image descriptions, keyed by the project path
+                                        ("media/extensions/plugin-ollama/models.png")
+```
+
+and in the manifest, above any `[table]` header:
+
+```toml
+manual_block = "3b"                                  # your id block
+manual_slides = ["3ba-EN-Ollama-Local-AI-Models",    # deck order; file names without -current.tex
+                 "3bb-EN-Ollama-Setup"]
+```
+
+- **Ids.** An extension's slide ids are a digit 3 to 9, a letter, then one more id character; the first two are your
+  **block** (32 slides). Reserve a block in the website repository's `catalogue/manual-id-blocks.toml` before the first
+  release, also for a private extension that is not in the catalogue. Never reuse an id for a different slide.
+- **Rules** (checked when packing and installing; a broken one refuses the package and says which): only the three
+  folders; every slide in `manual/slides/` listed in `manual_slides` and every listed one present; no frozen versions
+  (`-v1-0-0.tex`); a slide uses only the framework's commands (it is typeset in the manual's template, not in yours) and
+  no `\input` of files outside `manual/`; it starts with `%% Included in decks: slidemage-manual` / `%%` and
+  `\setSlideVersion{1-0-0}`. Pictures are written from the project root: `\includegraphics{media/extensions/plugin-ollama/models.png}`.
+  `frames-*.pdf`, `colors-*.tex`, `sample.pdf` and `failed.tex` at the top of `media/` are SlideMage's own names.
+- **Starting.** `python tools/make_theme_package.py <folder> --scaffold-manual 4c` (and `make_citation_package.py`, and
+  the plugin template's `build.py`) writes first slides to fill in and prints the two manifest lines.
+- **Themes and citation formats** do not describe their look in words: the framework's `\SMThemeFrames{<key>}[1,2,3]`,
+  `\SMThemeColors{<key>}` and `\SMCitationSample{<key>}[1]` show pictures that SlideMage renders on each computer, in the
+  background, from the installed package (the theme sample deck in each color mode, the theme's colors, and a citation
+  sample deck: what you type and what you get for `\cite`, `\parencite`, `\textcite`, `\footcite` and the rest, page 2
+  the reference list). Until a picture is there, a grey box says it is being prepared; the slide fills in by itself.
+  See [THEME_PACKAGE.md](THEME_PACKAGE.md#manual-slides) and [CITATION_PACKAGE.md](CITATION_PACKAGE.md#manual-slides).
+
+**What SlideMage does with them.** Each project whose manual is there (`decks/slidemage-manual.tex`) gets the slides of
+the version that is installed: at project start, and at once after an install, update or removal in Settings →
+Extensions. The files go to the project's `slides/`, `snippets/` and `media/extensions/<kind>-<key>/`; the ids go into
+`slide_ids.csv`; the manual deck lists them between the lines `% >>> SlideMage extensions` and
+`% <<< SlideMage extensions`, which SlideMage rewrites. Replaced and removed files are backed up to
+`.slidemage/backups/`. A slide whose id the project already uses for a slide of its own is left out, and of two
+extensions with the same block only the one the project already has (else the first by kind and key) gets its slides
+in. No dialog: one status line says what happened.
+
+**They are read-only for the user**, like every manual slide: the Source view, your plugin's edits
+(`host.edit_slide_text` raises `EditRefusedError`), the AI chat and rename all refuse; **Duplicate slide** makes the
+user's own copy. A plugin with its own edit path asks `HookContext.read_only_reason(path)` (SlideMage 1.3 and later),
+which gives the sentence to show, or `None`.
+
+**Writing them.** Work in a project of your own with the slides in its `slides/` and a deck that lists them; to edit
+manual slides there, start SlideMage with the environment variable `SLIDEMAGE_EDIT_MANUAL=1` (in the SlideMage
+repository's `example/` folder the manual is editable anyway). Copy the finished files into your package's `manual/`.
+
 ## TeX packages and programs your plugin needs
 
 A plugin's Python can import only the standard library, PySide6 and `slidemage.plugin_api`, all inside the app, so

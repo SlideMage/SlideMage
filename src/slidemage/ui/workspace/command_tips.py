@@ -124,6 +124,7 @@ TIPS: dict[str, str] = {
     "open_logs": "Open the folder with SlideMage's log files.",
     "exit": "Close SlideMage.",
     "open_manual": "Open the SlideMage manual as a deck.",
+    "add_manual": "Copy the SlideMage manual into this project: its deck, slides, code snippets and images. SlideMage keeps it up to date.",
     "shortcuts": "The list of keyboard shortcuts.",
     # AI
     "ai:local": "Use the AI models that run on this computer.",

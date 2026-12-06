@@ -53,8 +53,8 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
                                QInputDialog, QLabel, QLineEdit, QMessageBox, QPlainTextEdit,
                                QScrollArea, QVBoxLayout, QWidget)
 
-from ... import (citation_sources, citations, deck_snapshot, open_path, packages, slide_templates, theme_export,
-                 theme_source_folder, theme_sources, themes, updater)
+from ... import (citation_sources, citations, deck_snapshot, extension_sync, manual_renders, open_path, packages,
+                 slide_templates, theme_export, theme_source_folder, theme_sources, themes, updater)
 from ...plugins import catalogue, installer, loader, session, sources as plugin_sources, updates
 from ...plugins.catalogue import (Catalogue, CatalogueCitation, CataloguePlugin, CatalogueError, CatalogueTooNew,
                                   CitationRelease, Release)
@@ -717,6 +717,8 @@ class ThemeRow(_ListRow):
             layout.addLayout(line)
         if theme.problem:
             layout.addWidget(caption(_sentence(f"not usable: {theme.problem}"), "error"))
+        else:
+            _add_manual_sample_line(self, tab, "theme", theme)
 
 
 class PersonalThemeRow(_ListRow):
@@ -792,6 +794,27 @@ class CitationRow(_ListRow):
                 layout.addWidget(self.check_error_label)
         if item.problem:
             layout.addWidget(caption(_sentence(f"not usable: {item.problem}"), "error"))
+        else:
+            _add_manual_sample_line(self, tab, "citation", item)
+
+
+def _add_manual_sample_line(row: _ListRow, tab: PluginsTab, kind: str, item) -> None:
+    """Under an installed theme or citation format with manual slides whose sample pictures could not be made
+    (manual_renders.py): the reason and Try again. Nothing while they are fine or still to be made."""
+    manifest = item.manifest
+    if manifest is None or getattr(manifest, "manual", None) is None:
+        return
+    ext = extension_sync.Extension(kind, manifest.id, manifest.name, manifest.version, item.folder, manifest.manual)
+    if manual_renders.state(ext) != "failed":
+        return
+    row.manual_sample_label = caption(f"The sample pictures for its manual slides could not be made: "
+                                      f"{manual_renders.failure_reason(ext)}", "error")
+    row.manual_retry_button = Button("Try again", "ghost", compact=True)
+    row.manual_retry_button.clicked.connect(partial(tab.retry_manual_sample, ext))
+    line = QHBoxLayout()
+    line.addWidget(row.manual_sample_label, 1)
+    line.addWidget(row.manual_retry_button)
+    row.layout().addLayout(line)
 
 
 class AvailableCitationRow(_ListRow):
@@ -988,7 +1011,34 @@ class PluginsTab(Page):
         self.banner.setVisible(pending)
         self._set_busy(self._job is not None)
 
+    def _extensions_changed(self) -> None:
+        """The lists were rebuilt, as after every install, update and removal: the open project's manual follows the
+        installed extensions' manual slides (window.extensions_changed). Once per turn of the event loop; a no-op
+        when nothing changed."""
+        if getattr(self, "_manual_sync_pending", False):
+            return
+        notify = getattr(self.app, "extensions_changed", None)
+        if notify is None:
+            return
+        self._manual_sync_pending = True
+
+        def run() -> None:
+            self._manual_sync_pending = False
+            notify()
+
+        QTimer.singleShot(0, run)
+
+    def retry_manual_sample(self, ext) -> None:
+        """Try again: forget the failure and let the window render the sample pictures again."""
+        manual_renders.forget_failure(ext)
+        self._say(f"Making the sample pictures of {ext.label} again, in the background.")
+        notify = getattr(self.app, "extensions_changed", None)
+        if notify is not None:
+            notify()
+        self.refresh_themes() if ext.kind == "theme" else self.refresh_citations()
+
     def refresh_themes(self) -> None:
+        self._extensions_changed()
         clear_layout(self._themes_box)
         self.theme_rows.clear()
         for theme in themes.installed():
@@ -1355,6 +1405,7 @@ class PluginsTab(Page):
     # -- citation formats
 
     def refresh_citations(self) -> None:
+        self._extensions_changed()
         clear_layout(self._citations_box)
         self.citation_rows.clear()
         self.refresh_tex_notes()

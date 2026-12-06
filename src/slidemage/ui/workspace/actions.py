@@ -436,6 +436,10 @@ def build_registry(mac: bool = sys.platform == "darwin") -> CommandRegistry:
     add("exit", "Exit SlideMage", PROJECT, lambda w: w.close(), hint="Alt+F4")
     add("open_manual", "SlideMage manual", PROJECT, lambda w: w.state.set_deck(_manual_deck(w)), icon="menu_book",
         shortcut="F1", enabled=lambda w: _manual_deck(w) is not None)
+    # Since the manual is read-only and updated without asking, a project without it is no longer offered it at
+    # every start (user 2026-12-06): this entry adds it.
+    add("add_manual", "Add the SlideMage manual", PROJECT, maintenance.on_add_manual, icon="menu_book",
+        visible=lambda w: _manual_deck(w) is None)
     add("shortcuts", "Keyboard shortcuts…", PROJECT, _show_shortcuts, icon="keyboard")
 
     # AI: the assistant's Local | Cloud switch, through its request flow (popovers included) ---------------

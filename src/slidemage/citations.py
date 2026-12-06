@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path, PurePosixPath
 
-from . import packages, project
+from . import manual_slides, packages, project
 from .packages import os as os, shutil as shutil, uuid as uuid, zipfile as zipfile
 from .plugins import installer
 from .plugins.manifest import REQUIRES_RE, VERSION_RE, ManifestError, _text, matches
@@ -46,7 +46,8 @@ KEY_RE = re.compile(r"^[a-z][a-z0-9-]{1,31}$")
 REQUIRED_FILES = ("README.md", "CHANGELOG.md", "LICENSE")
 OPTIONAL_FILES = ("preview.png",)
 OPTIONAL_DIRS = ("LICENSES",)       # REUSE-style licence texts
-TOP_KEYS = ("id", "name", "version", "requires_slidemage", "summary", "author", "homepage", "license")
+TOP_KEYS = ("id", "name", "version", "requires_slidemage", "summary", "author", "homepage", "license",
+            *manual_slides.KEYS)
 # Extra TeX files of a format (biblatex style files it loads): named after the format, never a stock style's name.
 EXTRA_SUFFIXES = frozenset({".tex", ".bbx", ".cbx", ".dbx", ".lbx"})
 TEX_CODE_SUFFIXES = frozenset({".tex", ".sty", ".cls", ".lua", ".def", ".cfg", ".fd", ".clo", ".ltx", ".dtx", ".ins",
@@ -68,6 +69,7 @@ class CitationManifest:
     homepage: str
     license: str
     tex_needs: Needs = NO_NEEDS         # needs_tex (tex_needs.py); a citation format has no needs_programs
+    manual: manual_slides.ManualSpec | None = None     # its manual slides (manual_slides.py)
 
     @property
     def format_file(self) -> str:
@@ -121,10 +123,14 @@ def parse_manifest(text: str) -> CitationManifest:
             if unwanted in data:
                 raise ManifestError(f"{unwanted} does not belong in a citation package "
                                     "(it runs no Python and has no layout)")
+        try:
+            manual = manual_slides.read_spec(data)
+        except manual_slides.ManualError as e:
+            raise ManifestError(str(e)) from None
         return CitationManifest(
             id=key, name=_text(data, "name", 1, 40), version=version, requires_slidemage=requires,
             summary=_text(data, "summary", 1, 120), author=_text(data, "author", 1), homepage=homepage,
-            license=_text(data, "license", 1), tex_needs=tex_needs)
+            license=_text(data, "license", 1), tex_needs=tex_needs, manual=manual)
     except ManifestError as e:
         raise CitationError(f"{MANIFEST_NAME}: {e}") from None
 
@@ -155,6 +161,8 @@ def check_names(names: list[str], manifest: CitationManifest) -> None:
         if not name or name.startswith("/") or "\\" in name or ".." in path.parts or re.match(r"^[A-Za-z]:", name):
             raise CitationError(f"The package contains a path outside the package: {name!r}.")
         top = path.parts[0]
+        if top == manual_slides.MANUAL_DIR:
+            continue                    # manual_slides.check_names() below
         if len(path.parts) == 1 and not name.endswith("/"):
             if top not in allowed_top and not _is_extra(top, manifest.id):
                 raise CitationError(f"The package contains a file that is not part of a citation package "
@@ -169,6 +177,10 @@ def check_names(names: list[str], manifest: CitationManifest) -> None:
     for required in (manifest.format_file, *REQUIRED_FILES):
         if required not in files:
             raise CitationError(f"The package has no {required}.")
+    try:
+        manual_slides.check_names(names, manifest.manual)
+    except manual_slides.ManualError as e:
+        raise CitationError(str(e)) from None
     for name in files:
         if PurePosixPath(name).suffix.lower() in installer.FORBIDDEN_SUFFIXES:
             raise CitationError(f"The package contains a compiled file, which is not allowed: {name!r}.")

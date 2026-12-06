@@ -100,7 +100,25 @@ python tools/make_citation_package.py path/to/slidemage-citation-apa --out dist
 ```
 
 checks the folder with the installer's rules and writes both files; the same folder always gives the same bytes
-(files in name order, a fixed date), so the checksum is reproducible.
+(files in name order, a fixed date), so the checksum is reproducible. It refuses a format without manual slides
+(below).
+
+## Manual slides
+
+A release brings at least one slide for the SlideMage manual (Part C, "Your citation formats") that shows how to cite
+with the format and what the citations look like. The files, manifest keys, id blocks and what SlideMage does with
+them are in [PLUGIN_GUIDE.md](PLUGIN_GUIDE.md#manual-slides).
+
+```bash
+python tools/make_citation_package.py path/to/slidemage-citation-apa --scaffold-manual 5a
+```
+
+writes two slides to fill in (`Citation format: <name>` with `\SMCitationSample{<key>}[1]`, `<name>: the reference
+list` with `[2]`) and prints the `manual_block` / `manual_slides` lines for `citation.toml`. The picture is the citation
+sample deck (`src/slidemage/assets/citation_sample/`), which SlideMage compiles on each computer with the installed
+format: page 1 puts each command as typed (`\cite`, `\parencite`, `\textcite`, a page range, several sources, four
+authors, `\citeauthor`, `\citeyear`, `\footcite`) beside its result, page 2 is the reference list of the same five
+invented sources. Add a slide of your own for what the format needs explained (notes, ibid., a house rule).
 
 ## Installing, and where TeX finds it
 

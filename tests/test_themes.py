@@ -110,6 +110,11 @@ def test_the_grayscale_template_and_its_profile_are_bundled():
 
 
 def test_pack_cli_writes_a_reproducible_archive_and_checksum(theme_folder, tmp_path):
+    # A release needs manual slides (manual_slides.release_problem): the CLI refuses the fixture without them.
+    (theme_folder / "manual" / "slides").mkdir(parents=True)
+    (theme_folder / "manual" / "slides" / "4aa-EN-Sample-Theme-current.tex").write_text("%%\n", encoding="utf-8")
+    edit_toml(theme_folder, 'layout = "fira"', 'layout = "fira"\nmanual_block = "4a"\n'
+                                               'manual_slides = ["4aa-EN-Sample-Theme"]')
     result = subprocess.run([sys.executable, str(REPO / "tools" / "make_theme_package.py"), str(theme_folder),
                              "--out", str(tmp_path / "dist"), "--app-version", "v10.16.0"],
                             capture_output=True, text=True, check=True)
@@ -120,7 +125,8 @@ def test_pack_cli_writes_a_reproducible_archive_and_checksum(theme_folder, tmp_p
         f"{hashlib.sha256(data).hexdigest()}  {package.name}\n")
     with zipfile.ZipFile(package) as archive:
         names = archive.namelist()
-    assert names[0] == "theme.toml" and sorted(names) == sorted(fixture_members())
+    members = {p.relative_to(theme_folder).as_posix() for p in theme_folder.rglob("*") if p.is_file()}
+    assert names[0] == "theme.toml" and sorted(names) == sorted(members)
     (theme_folder / ".git").mkdir()
     (theme_folder / ".git" / "HEAD").write_text("ref", encoding="utf-8")
     assert make_theme_package.pack(theme_folder, tmp_path / "again").read_bytes() == data

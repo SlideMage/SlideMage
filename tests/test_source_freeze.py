@@ -15,6 +15,9 @@ from conftest import EXAMPLE, build_window
 def test_deck_source_stays_open_after_include_removal_and_saves_on_close(qapp, monkeypatch, tmp_path):
     errors = []
     monkeypatch.setattr(sys, "excepthook", lambda *args: errors.append(args))
+    # The manual deck is read-only outside the repository's example/ (slide_protection.manual_reason); this test is
+    # about editing a deck's source, so the author's switch is on.
+    monkeypatch.setenv("SLIDEMAGE_EDIT_MANUAL", "1")
     root = tmp_path / "example"
     shutil.copytree(EXAMPLE, root)
     window = build_window(monkeypatch, ProjectContext.at(root))

@@ -27,7 +27,7 @@ from pathlib import Path
 from ... import ai_review, alt_images, slide_source, slide_versioning
 from ...fileio import StaleFileError, write_texts
 from ...project import ProjectContext
-from ...slide_protection import protected_problem, slide_kind
+from ...slide_protection import manual_reason, protected_problem, slide_kind
 from ..agent_types import EDIT_ASK, EditApplied, EditProposed, EditRejected
 from ..workspace import Workspace
 from .base import ToolContext, ToolError, tool
@@ -39,9 +39,12 @@ _log = logging.getLogger(__name__)
 
 
 def not_frozen(ctx: ProjectContext, path: Path) -> None:
+    """Refuse a frozen version of a slide, and every file of the read-only SlideMage manual."""
     if slide_kind(ctx, path) == "frozen":
         raise ToolError(f"{path.name} is a frozen version of a slide: a historical record, read-only. "
                         "Edit the slide's -current.tex file instead.")
+    if reason := manual_reason(ctx, path):
+        raise ToolError(reason)
 
 
 def _editable(ctx: ToolContext, arg: str) -> Path:

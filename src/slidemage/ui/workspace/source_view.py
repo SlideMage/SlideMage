@@ -100,6 +100,8 @@ class SourcePane(Surface):
         layout.addWidget(self._jump_bar)
         self._frozen_bar = self._build_frozen_bar()
         layout.addWidget(self._frozen_bar)
+        self._manual_bar = self._build_manual_bar()
+        layout.addWidget(self._manual_bar)
         self._stack = CurrentPageStack()
         self._stack.setObjectName(q.SURFACE)
         self._empty = QLabel()
@@ -216,6 +218,18 @@ class SourcePane(Surface):
             button.clicked.connect(lambda _=False, ltr=letter: self._jump_to_letter(ltr))
             grid.addWidget(button, i // half, i % half)
         grid.setColumnStretch(half, 1)
+        bar.setVisible(False)
+        return bar
+
+    def _build_manual_bar(self) -> QWidget:
+        """Above a file of the read-only SlideMage manual: why it cannot be edited."""
+        bar = Surface()
+        row = QHBoxLayout(bar)
+        row.setContentsMargins(SPACE.lg, SPACE.xs, SPACE.lg, SPACE.xs)
+        self._manual_label = QLabel()
+        self._manual_label.setObjectName(q.SOURCE_NOTE)
+        self._manual_label.setWordWrap(True)
+        row.addWidget(self._manual_label, 1)
         bar.setVisible(False)
         return bar
 
@@ -540,8 +554,11 @@ class SourcePane(Surface):
         self._save_button.setVisible(has and not file.is_slide and not autosave_on())
         self._save_button.setEnabled(has and file.dirty and not read_only)
         self._tools_button.setEnabled(has)
-        frozen = has and file.is_slide and not file.is_current_slide
+        manual = file.manual_reason if has else None
+        frozen = has and file.is_slide and not file.is_current_slide and not manual
         self._frozen_bar.setVisible(frozen)
+        self._manual_bar.setVisible(bool(manual))
+        self._manual_label.setText(manual or "")
         self._unlock_button.setEnabled(read_only)
         self._jump_bar.setVisible(has and file.is_bib)
 

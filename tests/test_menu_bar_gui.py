@@ -86,9 +86,9 @@ def test_the_menus_in_order_with_their_separators_and_only_items_under_a_heading
     assert names(filled_menu(ctx, "Project")) == [
         "images", "library", "log", "|", "edit_bib", "edit_test_slides", "|", "housekeeping"]
     assert names(filled_menu(ctx, "Present")) == ["present", "present_here"]
-    assert names(filled_menu(ctx, "Help")) == [
-        "open_manual", "shortcuts", "|", "version_history", "check_updates", "plugins", "project_compat", "|",
-        "submenu:debug"]
+    assert names(filled_menu(ctx, "Help")) == [     # add_manual: the project has no manual
+        "open_manual", "add_manual", "shortcuts", "|", "version_history", "check_updates", "plugins", "project_compat",
+        "|", "submenu:debug"]
     assert [a.objectName() for a in menu_actions(filled_menu(ctx, "Help"))["submenu:debug"].menu().actions()] == [
         "debug_log", "debug_report", "open_logs"]
     deck = menu_actions(filled_menu(ctx, "Deck"))

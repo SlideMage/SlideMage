@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .. import ai_review, alt_images, fileio, project, timing
 from ..project import ProjectContext
-from ..slide_protection import slide_kind
+from ..slide_protection import manual_reason, slide_kind
 
 
 class HookContext:
@@ -21,6 +21,9 @@ class HookContext:
 
     def slide_kind(self, path: Path) -> str | None:
         return slide_kind(self._ctx, path)
+
+    def read_only_reason(self, path: Path) -> str | None:
+        return manual_reason(self._ctx, path)
 
     def read_text(self, path: Path) -> str:
         return fileio.read_text_exact(path)

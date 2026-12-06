@@ -452,6 +452,7 @@ def add_slide(ctx: ToolContext, args: dict) -> str:
         if (source.parent != ctx.project.slides_dir.resolve()
                 or not source.name.endswith(slide_language.CURRENT_SUFFIX) or not source.is_file()):
             raise ToolError(f"'{args['translation_of']}' is not a slide. list_slides shows the ids.")
+        not_frozen(ctx.project, source)       # a manual slide gets no new language partner
         if slide_language.own_language(source_id_slug, languages.project_languages(ctx.project).codes) == language:
             raise ToolError(f"{source_id_slug} is already {language}; pass the target language.")
         if ctx.workspace.is_dirty(source):
@@ -579,6 +580,7 @@ def create_slide(ctx: ToolContext, args: dict) -> tuple[str, list[bytes]]:
         source = slide_or_file(ctx, args["translation_of"])
         if source.parent != ctx.project.slides_dir.resolve() or not source.name.endswith(slide_language.CURRENT_SUFFIX) or not source.is_file():
             raise ToolError("translation_of must name a live slide.")
+        not_frozen(ctx.project, source)       # a manual slide gets no new language partner
         source_id_slug = source.name.removesuffix(slide_language.CURRENT_SUFFIX)
         if slide_language.own_language(source_id_slug, languages.project_languages(ctx.project).codes) == language:
             raise ToolError(f"{source_id_slug} is already {language}; pass the target language.")

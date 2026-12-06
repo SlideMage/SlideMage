@@ -122,7 +122,26 @@ python tools/make_theme_package.py path/to/slidemage-theme-sample --out dist
 
 checks the folder with the installer's rules and writes both files; the same folder always gives the same bytes
 (files in name order, a fixed date), so the checksum is reproducible. `--app-version` checks `requires_slidemage`
-against another SlideMage than the checkout's.
+against another SlideMage than the checkout's. It refuses a theme without manual slides (below); SlideMage's own
+**Export** of a personal theme does not need them.
+
+## Manual slides
+
+A theme release brings its own slides for the SlideMage manual (Part C, "Your themes"): the files, manifest keys, id
+blocks and what SlideMage does with them are in [PLUGIN_GUIDE.md](PLUGIN_GUIDE.md#manual-slides). A theme shows itself
+rather than describing its look:
+
+```bash
+python tools/make_theme_package.py path/to/slidemage-theme-sample --scaffold-manual 4c
+```
+
+writes three slides to fill in (`Theme: <name>` with `\SMThemeFrames{<key>}[1,2,3]`, `<name>: more frames` with
+`[4,5,6,7]`, `<name>: colors` with `\SMThemeColors{<key>}`) and prints the `manual_block` / `manual_slides` lines for
+`theme.toml`. The pictures are rendered by SlideMage on each computer from the installed theme: the theme sample deck
+once per color mode (`\SMThemeFrames{<key>}[<pages>][<mode>]`, mode `base` by default, else a mode the theme declares)
+and its role colors and palette (`\SMThemeColors{<key>}[<mode>]`). Pages: 1 title frame, 2 title bar, lists and
+footnotes, 3 blocks, 4 code, 5 highlight, 6 standout, 7 quote frame. `\SMShowcaseTileWidth` (`0.31\linewidth`) and
+`\SMSwatchWidth` (`0.24\linewidth`) can be redefined on a slide.
 
 ## Installing
 

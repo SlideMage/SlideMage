@@ -34,7 +34,7 @@ import zipfile
 from http.client import HTTPException
 from pathlib import Path, PurePosixPath
 
-from .. import fileio, tls_trust
+from .. import fileio, manual_slides, tls_trust
 from ..fileio import replace_with_retry, swap_into_place     # swap_into_place lived here: re-exported
 from ..plugin_api import SUPPORTED_API_VERSIONS
 from ..version import VERSION_NUMBER
@@ -206,6 +206,10 @@ def _check_plugin(folder: Path, app_version: str) -> Manifest:
         raise InstallError(f"The plugin's {MANIFEST_NAME} is not valid: {e}") from None
     if not (folder / package_name(manifest.id) / "__init__.py").is_file():
         raise InstallError(f"The plugin has no package folder {package_name(manifest.id)}/ with an __init__.py.")
+    try:
+        manual_slides.check_names(manual_slides.folder_names(folder), manifest.manual)
+    except manual_slides.ManualError as e:
+        raise InstallError(f"The plugin's manual slides: {e}") from None
     check_compatible(manifest, app_version)
     return manifest
 

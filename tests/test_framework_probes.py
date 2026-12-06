@@ -26,6 +26,12 @@ def test_framework_probes_are_covered_by_the_inventory():
             where = f'{path.name}: {source.count(chr(10), 0, probe.start()) + 1}'
             rest = source[probe.end():]
             if kind.startswith('\\'):
+                if rest.startswith(r'{\SM@ShowcaseDir{'):
+                    # The manual's showcase macros: rendered samples under media/extensions/<kind>-<key>/.
+                    assert kind == r'\IfFileExists', where
+                    assert fnmatchcase('media/extensions/theme-x/frames-base.pdf', 'media/extensions/*'), where
+                    assert 'media/extensions/*' in PROBES, where
+                    continue
                 argument = re.match(r'\s*\{([^{}]*)\}', rest)
                 assert argument, where
                 name = argument[1]
@@ -87,4 +93,5 @@ def test_framework_probes_are_covered_by_the_inventory():
                 parts = Path(name).parts
                 assert parts[0] not in {'slides', 'media', 'snippets'} and not skipped.intersection(parts), (where, name)
                 assert len(parts) == 1 and any(fnmatchcase(name, pattern) for pattern in PROBES), (where, name)
-    assert counts == {r'\IfFileExists': 4, r'\InputIfFileExists': 2, 'kpse.find_file': 7, 'io.open': 3}
+    # \IfFileExists: 4 of the framework's own, 4 of the manual's showcase macros (media/extensions/)
+    assert counts == {r'\IfFileExists': 8, r'\InputIfFileExists': 2, 'kpse.find_file': 7, 'io.open': 3}

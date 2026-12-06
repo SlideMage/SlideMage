@@ -401,6 +401,12 @@ class HookContext(Protocol):
         """Classify a slide path as current or frozen, or return None for other files."""
         ...
 
+    def read_only_reason(self, path: Path) -> str | None:
+        """Why `path` must not be changed at all, ready to show (a slide or the deck of the SlideMage manual, which
+        SlideMage keeps up to date), or None. Refuse every write to such a file.
+        Since SlideMage 1.3."""
+        ...
+
     def read_text(self, path: Path) -> str:
         """Read UTF-8 text preserving line endings; raises on unreadable files."""
         ...
