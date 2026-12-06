@@ -126,3 +126,31 @@ def test_the_default_citation_format_renders(tmp_path, monkeypatch):
     assert manual_renders.render(ext), manual_renders.failure_reason(ext)
     assert (manual_renders.cache_dir(ext) / manual_renders.SAMPLE_PDF).stat().st_size > 1000
     assert not (manual_renders.cache_dir(ext) / "work").exists()
+
+
+def test_a_tex_install_forgets_the_failed_renders(tmp_path):
+    failed, fine = theme(tmp_path, key="failed"), theme(tmp_path, key="fine")
+    plugin = Extension("plugin", "ollama", "Ollama", "1.0.0", tmp_path, ManualSpec("3b", ("3ba-EN-X",)))
+    write(manual_renders.cache_dir(failed) / manual_renders.FAILED, json.dumps({"reason": "no package"}))
+    finish(fine, {"frames-base.pdf": "pdf"})
+    assert manual_renders.forget_failures([failed, fine, plugin]) == [failed]
+    assert manual_renders.state(failed) is None and manual_renders.state(fine) == "done"
+    assert manual_renders.forget_failures([failed, fine]) == []
+
+
+def test_render_samples_again_after_a_tex_install(tmp_path, monkeypatch, qapp):
+    from slidemage import extension_sync
+    from slidemage.ui import tex_needs_ui
+    from slidemage.ui.workspace import maintenance
+
+    ext = theme(tmp_path)
+    monkeypatch.setattr(extension_sync, "installed_extensions", lambda: [ext])
+    scheduled = []
+    monkeypatch.setattr(maintenance, "schedule_manual_renders", lambda window, delay_ms=0: scheduled.append(window))
+    window = type("Window", (), {"project": None, "extensions_changed": lambda self: None,
+                                 "window": lambda self: self})()
+    tex_needs_ui.render_samples_again(window)                      # nothing failed: nothing to do
+    assert scheduled == []
+    write(manual_renders.cache_dir(ext) / manual_renders.FAILED, json.dumps({"reason": "no package"}))
+    tex_needs_ui.render_samples_again(window)
+    assert scheduled == [window] and manual_renders.state(ext) is None

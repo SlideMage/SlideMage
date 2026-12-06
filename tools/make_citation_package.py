@@ -6,7 +6,8 @@
 
 The folder holds citation.toml, SlideMage_citation_<key>.tex, README.md, CHANGELOG.md, LICENSE and, as the format has
 them, extra TeX files named SlideMage_citation_<key>_*, preview.png and LICENSES/; what starts with a dot (.git/,
-.github/, .gitignore) is left out. It is checked with the rules SlideMage's "Install from file…" applies
+.github/, .gitignore) is left out, and so, in a git checkout, is what git ignores (a dist/ of earlier
+builds). It is checked with the rules SlideMage's "Install from file…" applies
 (slidemage.citations.check_folder), so a package this writes installs. Written to <dir>: <key>-<version>.smcite (a
 zip, citation.toml at its top) and <key>-<version>.smcite.sha256 in the `sha256sum` format. Files are stored in name
 order with a fixed date, so the same folder gives the same bytes and the same checksum.

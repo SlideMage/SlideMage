@@ -480,9 +480,22 @@ class _ListRow(Card):
         self.layout().addWidget(title_line(left, buttons))
 
     manifest = None                     # the installed package's manifest, for the TeX needs check
+    owner = ""                          # extension_sync.Extension.owner ("plugin-ollama"), for the block clash note
+    block_note_label: QLabel | None = None
     tex_note: QWidget | None = None
     tex_label: QLabel | None = None
     tex_button: Button | None = None
+
+    def set_block_note(self, text: str) -> None:
+        """Say why the package's manual slides are left out (another installed extension has their id block);
+        "" removes the note."""
+        if self.block_note_label is not None:
+            self.layout().removeWidget(self.block_note_label)
+            self.block_note_label.deleteLater()
+            self.block_note_label = None
+        if text:
+            self.block_note_label = caption(text, "error")
+            self.layout().addWidget(self.block_note_label)
 
     def set_tex_missing(self, text: str, install: Callable[[], None] | None) -> None:
         """Say which of the package's TeX needs this computer lacks ("" removes the note); `install` offers them."""
@@ -512,6 +525,7 @@ class InstalledRow(_ListRow):
         self.manifest = manifest
         source = plugin.source if plugin else found.source
         self.plugin_id = plugin.id if plugin else found.id
+        self.owner = f"plugin-{self.plugin_id}"
         self.enable_check: QCheckBox | None = None
         self.remove_button: Button | None = None
         self.update_button: Button | None = None
@@ -623,6 +637,7 @@ class ThemeRow(_ListRow):
     def __init__(self, tab: PluginsTab, theme: themes.InstalledTheme) -> None:
         super().__init__()
         self.key = theme.key
+        self.owner = f"theme-{theme.key}"
         layout = self.layout()
         manifest = theme.manifest
         self.manifest = manifest if not theme.problem else None
@@ -755,6 +770,7 @@ class CitationRow(_ListRow):
     def __init__(self, tab: PluginsTab, item: citations.InstalledCitation) -> None:
         super().__init__()
         self.key = item.key
+        self.owner = f"citation-{item.key}"
         layout = self.layout()
         manifest = item.manifest
         self.manifest = manifest if not item.problem else None
@@ -1063,6 +1079,7 @@ class PluginsTab(Page):
                                                "own (.smtheme)."))
         self.refresh_personal_themes()
         self.refresh_tex_notes()
+        self.refresh_block_notes()
 
     def refresh_personal_themes(self) -> None:
         """The templates in the project folder (the ones the deck settings offer from there), marked as personal."""
@@ -1427,6 +1444,7 @@ class PluginsTab(Page):
         clear_layout(self._citations_box)
         self.citation_rows.clear()
         self.refresh_tex_notes()
+        self.refresh_block_notes()
         for item in citations.installed():
             self.citation_rows[item.key] = CitationRow(self, item)
             self._citations_box.addWidget(self.citation_rows[item.key])
@@ -1609,6 +1627,28 @@ class PluginsTab(Page):
         """After `manifest`'s package was installed: offer what it needs and this computer lacks."""
         tex_needs_ui.after_install(self, manifest, partial(self._say, line=self._line_for(manifest)), kind_of(manifest),
                                    then=self.refresh_tex_notes)
+
+    def refresh_block_notes(self) -> None:
+        """Note on each installed row whose manual slides another extension's id block keeps out of the manual
+        (extension_sync.block_clash_notes). Each list refresh asks, so it waits for the event loop and runs once."""
+        if getattr(self, "_block_notes_pending", False):
+            return
+        self._block_notes_pending = True
+        QTimer.singleShot(0, self._apply_block_notes)
+
+    def _apply_block_notes(self) -> None:
+        self._block_notes_pending = False
+        project = getattr(self.app, "project", None)
+        try:
+            notes = extension_sync.block_clash_notes(project.root if project is not None else None)
+        except OSError as exc:
+            log.warning("Manual block check failed: %s", exc)
+            return
+        for target in (*self.rows.values(), *self.theme_rows.values(), *self.citation_rows.values()):
+            try:
+                target.set_block_note(notes.get(target.owner, ""))
+            except RuntimeError:            # the row was deleted by a later refresh
+                pass
 
     def refresh_tex_notes(self) -> None:
         """Check the installed rows' TeX needs off the GUI thread and note on each row what is missing. Each list
