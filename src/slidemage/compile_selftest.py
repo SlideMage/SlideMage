@@ -19,6 +19,7 @@ import sys
 import tempfile
 import threading
 from pathlib import Path
+from typing import Optional
 
 # (deck name, template, layout profile or None for the template's own, the font the PDF must embed). One deck per
 # bundled layout profile (latex/SlideMage_layout_*.tex) and per bundled template (latex/SlideMage_template_*.tex), and
@@ -61,8 +62,9 @@ def deck_text(template: str, layout: str | None, bundled_fira: bool = False) -> 
     )
 
 
-def _compile(ctx, deck, font: str, log) -> tuple[bool, str]:
-    """(passed, the first TeX error or the reason) for one deck, through compiler.run_job."""
+def compile_deck(ctx, deck, log) -> tuple[bool, str, Optional[Path]]:
+    """(passed, the first TeX error or the reason, the PDF) for one deck, through compiler.run_job, as the window
+    compiles it. Also used by package_selftest.py."""
     from . import compiler
 
     lines: list[str] = []
@@ -79,12 +81,20 @@ def _compile(ctx, deck, font: str, log) -> tuple[bool, str]:
 
     job = compiler.CompileJob(deck, None, None)
     if not compiler.run_job(ctx, job, collect, on_relocated=finished):
-        return False, compiler.first_tex_error("\n".join(lines)) or (lines[-1] if lines else "latexmk failed")
+        return False, compiler.first_tex_error("\n".join(lines)) or (lines[-1] if lines else "latexmk failed"), None
     if not relocated.wait(DECK_SECONDS):
-        return False, "the PDF was not published in time"
+        return False, "the PDF was not published in time", None
     ok, pdf = outcome[0]
     if not ok or not pdf.is_file():
-        return False, f"no PDF at {pdf}"
+        return False, f"no PDF at {pdf}", None
+    return True, "", pdf
+
+
+def _compile(ctx, deck, font: str, log) -> tuple[bool, str]:
+    """(passed, the first TeX error or the reason) for one deck, through compiler.run_job."""
+    passed, reason, pdf = compile_deck(ctx, deck, log)
+    if not passed:
+        return False, reason
     # A citation biber did not resolve still gives a PDF, with the key in bold instead of the reference.
     import pymupdf
 

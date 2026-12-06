@@ -1,0 +1,72 @@
+name: Package compile check
+
+# A reusable workflow for the theme and citation format repositories (SlideMage/slidemage-theme-*,
+# SlideMage/slidemage-citation-*): it compiles the package on a minimal TeX Live that holds only what SlideMage itself
+# needs (src/slidemage/assets/tex-requirements.toml) and what the package declares in needs_tex, so a TeX package the
+# package uses but does not declare fails here instead of on a user's computer. The check itself is
+# `python -m slidemage.package_selftest <folder>` (the same as `slidemage --self-test --compile --package <folder>`):
+# the manual's sample decks (every color mode of a theme; a citation format with biber) and the package's manual slides.
+#
+# A caller, .github/workflows/compile.yml in the package repository:
+#
+#   name: Compile
+#   on:
+#     pull_request:
+#     push:
+#       branches: [main]
+#     workflow_dispatch:
+#   jobs:
+#     compile:
+#       uses: SlideMage/SlideMage/.github/workflows/package-compile.yml@main
+on:
+  workflow_call:
+    inputs:
+      slidemage-ref:
+        description: The SlideMage branch, tag or commit whose framework and check are used.
+        type: string
+        default: main
+      package-dir:
+        description: The package folder inside the calling repository.
+        type: string
+        default: .
+
+jobs:
+  compile:
+    name: Compile on a minimal TeX Live
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: package
+      - uses: actions/checkout@v4
+        with:
+          repository: SlideMage/SlideMage
+          ref: ${{ inputs.slidemage-ref }}
+          path: slidemage
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+      # The versions uv.lock pins, as in SlideMage's own CI. The check imports no Qt, but the package's dependencies
+      # are installed as a whole.
+      - name: Install SlideMage
+        working-directory: slidemage
+        run: |
+          uv export --frozen --no-emit-project --no-hashes -o locked.txt
+          pip install -r locked.txt
+          pip install --no-deps -e .
+      - name: What TeX Live needs
+        id: needs
+        run: |
+          names=$(python -m slidemage.package_selftest --tlmgr-packages "package/${{ inputs.package-dir }}")
+          echo "$names"
+          { echo "packages<<EOF"; echo "scheme-basic"; echo "$names" | tr ' ' '\n'; echo "EOF"; } >> "$GITHUB_OUTPUT"
+      # scheme-basic: the LaTeX kernel and what every LuaLaTeX installation has (tex-requirements.toml leaves those
+      # out); everything else only from the lists above.
+      - uses: teatimeguest/setup-texlive-action@v3
+        with:
+          packages: ${{ steps.needs.outputs.packages }}
+          cache: true
+      - name: Compile the package
+        run: python -m slidemage.package_selftest "package/${{ inputs.package-dir }}" -v

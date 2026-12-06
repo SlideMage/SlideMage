@@ -21,6 +21,8 @@ PLUGINS_FLAG = "--plugins"   # after SELF_TEST_FLAG: the plugin host's self-test
 # After SELF_TEST_FLAG: compile a deck per bundled layout and template with this computer's TeX (compile_selftest.py),
 # the installers' last step. Optional after it: -v (the compile log) and --keep (keep the temporary project).
 COMPILE_FLAG = "--compile"
+# After COMPILE_FLAG: --package <folder> compiles a theme or citation format package instead (package_selftest.py).
+PACKAGE_FLAG = "--package"
 
 
 def _prepare_gui(project_root: Path | None) -> None:
@@ -128,9 +130,18 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(selftest.run())
     if (sys.argv[1:] if argv is None else argv)[:2] == [SELF_TEST_FLAG, COMPILE_FLAG]:
         splash.close()
+        rest = (sys.argv[1:] if argv is None else argv)[2:]
+        if PACKAGE_FLAG in rest:
+            # A theme or citation format package folder instead (package_selftest.py; the package repositories' CI)
+            from . import package_selftest
+
+            folder = rest[rest.index(PACKAGE_FLAG) + 1:rest.index(PACKAGE_FLAG) + 2]
+            if not folder:
+                print("SlideMage: --package wants a package folder", file=sys.stderr)
+                sys.exit(package_selftest.EXIT_NOT_A_PACKAGE)
+            sys.exit(package_selftest.run(Path(folder[0]), verbose="-v" in rest, keep="--keep" in rest))
         from . import compile_selftest
 
-        rest = (sys.argv[1:] if argv is None else argv)[2:]
         sys.exit(compile_selftest.run(verbose="-v" in rest, keep="--keep" in rest))
     if (sys.argv[1:] if argv is None else argv)[:1] == [SELF_TEST_FLAG]:
         splash.close()
