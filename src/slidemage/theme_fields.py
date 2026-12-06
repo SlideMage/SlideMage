@@ -190,8 +190,8 @@ FIELDS: tuple[Field, ...] = (
     *(_f(f"SMItemizeLevelOpenSpaceRatio{level}", "spacing", "number", f"Space before a level {level} list", 3)
       for level in ("I", "II", "III")),
     _f("SMTallItemBaseRatio", "spacing", "number", "Extra space of \\tallitem", 3),
-    _f("SMLabelItemItemsep", "spacing", "length", "Labelled lists: item spacing", 3),
-    _f("SMLabelItemGap", "spacing", "length", "Labelled lists: label to text", 3),
+    _f("SMLabelItemItemsep", "spacing", "length", "Labeled lists: item spacing", 3),
+    _f("SMLabelItemGap", "spacing", "length", "Labeled lists: label to text", 3),
     _f("SMEnumerateNestedSlotExtra", "spacing", "length", "Nested enumerate: numeral clearance", 3),
     _f("SMEnumerateNestedLabelGap", "spacing", "length", "Nested enumerate: numeral to text", 3),
     _f("SMEnumerateTextExtra", "spacing", "length", "Enumerate text indent", 3),

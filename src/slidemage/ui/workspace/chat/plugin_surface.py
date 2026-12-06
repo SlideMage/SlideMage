@@ -39,11 +39,11 @@ class ChatSurfaceContext:
         return ai_profile.route_for(self._state.project, route_id, task, choice)
 
     def focus_details(self):
-        state, centre = self._state, self._app.centre
-        slide = centre.path
+        state, center = self._state, self._app.center
+        slide = center.path
         deck = state.deck.path if state.deck is not None and not state.deck.is_test_deck else None
-        return plugin_api.ChatFocus(centre.shown_slide[0], slide, deck, state.view, state.language,
-                                    slide is not None and centre.is_dirty(slide))
+        return plugin_api.ChatFocus(center.shown_slide[0], slide, deck, state.view, state.language,
+                                    slide is not None and center.is_dirty(slide))
 
     def build_tools(self, host, scope, cancel):
         workspace = self._workspace._workspace

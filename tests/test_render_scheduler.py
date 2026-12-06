@@ -9,7 +9,7 @@ import time
 from slidemage.render_scheduler import P_FOREGROUND, P_IDLE, RenderScheduler
 
 
-class Cancelled(RuntimeError):
+class Canceled(RuntimeError):
     pass
 
 
@@ -24,7 +24,7 @@ def make(**kwargs):
         if step:
             step(job)
         if cancel.is_set():
-            raise Cancelled("Preview canceled")
+            raise Canceled("Preview canceled")
         if job.key in box.get("fail", ()):
             raise RuntimeError("boom")
 
@@ -61,7 +61,7 @@ def test_a_better_class_cancels_the_running_idle_job_which_is_put_back():
     s.submit("idle-1", None, P_IDLE)
     s.submit("idle-2", None, P_IDLE, (5,))
     s.submit("idle-3", None, P_IDLE, (1,))
-    assert s.run_next()                         # idle-1 starts, the slider asks for a slot, idle-1 is cancelled
+    assert s.run_next()                         # idle-1 starts, the slider asks for a slot, idle-1 is canceled
     assert s.failed == 0 and not s.errors       # not a failure
     drain(s)
     assert [k for k, _ in s.ran] == ["idle-1", "slider-1", "idle-1", "idle-3", "idle-2"]
@@ -250,7 +250,7 @@ def test_a_stop_from_the_window_does_not_wait_for_the_process_to_be_killed(monke
     s = make()
     token = CancelToken()
     token._set_process(Mock(poll=lambda: None))
-    s._running["idle-1"] = SimpleNamespace(key="idle-1", priority=P_IDLE, cancelled_for_requeue=False, cancel=token)
+    s._running["idle-1"] = SimpleNamespace(key="idle-1", priority=P_IDLE, canceled_for_requeue=False, cancel=token)
     started = time.monotonic()
     assert s.interrupt(P_IDLE) == 1
     assert time.monotonic() - started < 0.2 and token.is_set() and not killed.is_set()

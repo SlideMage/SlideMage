@@ -180,7 +180,7 @@ class ToolCard(QFrame):
 class DiffCard(QFrame):
     """An edit of a file as a diff. States: "proposed" (just announced), "asking" (Apply / Reject
     wait for the user), "working" (Apply was clicked), "applied" (with Undo, when it can be undone), "rejected"
-    (refused, or could not be applied) and "undone" (greyed). "Compare rendered" (hidden until the owner of the card
+    (refused, or could not be applied) and "undone" (grayed). "Compare rendered" (hidden until the owner of the card
     shows it: it fits an edit of a slide) is offered in every state."""
 
     apply_clicked = Signal()

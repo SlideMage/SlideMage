@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The two things around an image batch that name its route (workspace v6 handoff, section 5): the question asked
-before it starts, and the results panel shown when it ends, is stopped or is cancelled by a switch of the route.
+before it starts, and the results panel shown when it ends, is stopped or is canceled by a switch of the route.
 
 The results panel lists every image of the batch with what became of it and offers Retry failed. One widget serves
 both entry points: the Images page shows it under its job card, the assistant in the place of the conversation (with
@@ -15,7 +15,7 @@ from PySide6.QtWidgets import QCheckBox, QFrame, QHBoxLayout, QLabel, QMessageBo
 
 from ..kit.tokens import SPACE
 from ...ai.ai_profile import Route
-from ...batch_result import CANCELLED, DONE, DRAFT, FAILED, KEPT, TRANSLATE, BatchResult, display_name
+from ...batch_result import CANCELED, DONE, DRAFT, FAILED, KEPT, TRANSLATE, BatchResult, display_name
 from ..kit import kit_qss as q
 from ..kit.flow import FlowLayout
 from ..kit.widgets import Button, IconLabel, Surface, announce, clear_layout, set_property
@@ -29,7 +29,7 @@ NOTES = {DRAFT: "Reviewed descriptions are never overwritten.",
 SAVED = ("Each image is written to disk as it finishes, so you can stop any time and resume later: the queue is "
          "recomputed from the files.")
 LOOK = {DONE: ("check_circle", "ok"), KEPT: ("warning", "warning"), FAILED: ("error", "error"),
-        CANCELLED: ("remove_circle_outline", "muted")}     # the icon and the tone of an outcome
+        CANCELED: ("remove_circle_outline", "muted")}     # the icon and the tone of an outcome
 MAX_LIST_HEIGHT = 240
 
 

@@ -375,8 +375,8 @@ def download_failed(output: str) -> bool:
 
 
 def install(manager: Manager, on_line: Callable[[str], None] | None = None,
-            cancelled: Callable[[], bool] | None = None, timeout: float = 3600) -> tuple[bool, str]:
-    """Run manager.argv; (succeeded, its last lines). `on_line` gets each line of output as it comes; `cancelled`
+            canceled: Callable[[], bool] | None = None, timeout: float = 3600) -> tuple[bool, str]:
+    """Run manager.argv; (succeeded, its last lines). `on_line` gets each line of output as it comes; `canceled`
     is asked between lines and stops the process when it answers True. Clears the cache in any case."""
     if not manager.can_install:
         return False, "SlideMage cannot install these packages itself."
@@ -399,13 +399,13 @@ def install(manager: Manager, on_line: Callable[[str], None] | None = None,
             tail = (tail + [line])[-20:]
             if on_line is not None and line:
                 on_line(line)
-            if cancelled is not None and cancelled():
+            if canceled is not None and canceled():
                 process.kill()
                 break
         code = process.wait()
     finally:
         timer.cancel()
         forget()
-    if cancelled is not None and cancelled():
-        return False, "Cancelled."
+    if canceled is not None and canceled():
+        return False, "Canceled."
     return code == 0, "\n".join(tail)

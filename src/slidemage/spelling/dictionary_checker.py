@@ -21,8 +21,8 @@ import threading
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, Optional
 
-from . import catalogue, dictionaries, settings
-from .catalogue import Dictionary
+from . import catalog, dictionaries, settings
+from .catalog import Dictionary
 from .checker import Report, SpellingUnavailable, sentence_start as _cap, checkable, normalized
 
 log = logging.getLogger("slidemage.spelling")
@@ -39,10 +39,10 @@ class DictionaryChecker:
                  entries: Optional[dict[str, Dictionary]] = None):
         """`base` is the dictionary folder (default: the per-user one), `variant(language)` gives the variant a
         language is checked in (read at every call, so a changed setting applies at once), `entries` replaces the
-        catalogue (tests)."""
+        catalog (tests)."""
         self._base = base
         self._variant = variant
-        self._entries = catalogue.CATALOGUE if entries is None else entries
+        self._entries = catalog.CATALOG if entries is None else entries
         self._loaded: dict[str, Any] = {}
         self._known: dict[tuple[str, str], bool] = {}
         self._lock = threading.Lock()
@@ -53,9 +53,9 @@ class DictionaryChecker:
 
     def dictionary_for(self, language: str) -> Optional[Dictionary]:
         language = language.lower()
-        entry = self._entries.get(catalogue.key_for(language, self._variant(language)))
+        entry = self._entries.get(catalog.key_for(language, self._variant(language)))
         if entry is None:
-            entry = self._entries.get(language)      # a catalogue without variants for it (tests)
+            entry = self._entries.get(language)      # a catalog without variants for it (tests)
         return entry if entry is not None and entry.language == language else None
 
     def needs_download(self, language: str) -> bool:

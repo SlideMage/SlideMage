@@ -84,13 +84,13 @@ class ImportPresentationSheet(ModalSheet):
             return
         source = Path(self.file_edit.text())
         ctx = self.app.project
-        if self.app.centre.is_dirty(deck.path):
+        if self.app.center.is_dirty(deck.path):
             QMessageBox.critical(self, "Import", f"{deck.path.name} has unsaved edits. Save them before importing.")
             return
         workspace = self.app.assistant.workspace
 
         def is_dirty(path: Path) -> bool:
-            return workspace.on_gui(lambda: self.app.centre.is_dirty(path), True)
+            return workspace.on_gui(lambda: self.app.center.is_dirty(path), True)
         language = self.language.current() or languages.project_languages(ctx).codes[0]
         self._set_running(True)
         self.busy.start(f"Reading {source.name}…")

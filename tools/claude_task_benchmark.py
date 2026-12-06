@@ -217,7 +217,7 @@ def run_ui(claude, work: Path, paths: dict[str, Path], clean: dict[str, str], br
     window.show()
     window.state.set_deck(next(d for d in window.decks if d.name == "slidemage-manual"))
     window.state.set_mode("split")
-    preview, centre = window.centre.preview, window.centre
+    preview, center = window.center.preview, window.center
     runner = TaskRunner(window, claude, GuiWorkspace(window))
     marks: dict[str, object] = {}                                   # what the signals saw since the click
     outcomes: list = []
@@ -237,7 +237,7 @@ def run_ui(claude, work: Path, paths: dict[str, Path], clean: dict[str, str], br
     def show(path: Path, text: str) -> None:
         """Open the slide with `text` in the buffer (typed, not saved) and let the preview rest."""
         window.open_slide_editor(path)
-        centre.source.current.editor.replace_all_text(text)
+        center.source.current.editor.replace_all_text(text)
         wait(lambda: False, 1.5)
         wait(lambda: not preview._busy, 120)
 
@@ -272,7 +272,7 @@ def run_ui(claude, work: Path, paths: dict[str, Path], clean: dict[str, str], br
             known = set(path.parent.glob("*-current.tex"))
             show(path, broken[slide] if task_name == "fix_latex" else clean[slide])
             row = click(task_name, slide[:3], task, lambda: bubbles(window))
-            after = centre.slide_text(path)
+            after = center.slide_text(path)
             if task_name == "translate":
                 if partners := set(path.parent.glob("*-current.tex")) - known:
                     partner = next(iter(partners))
@@ -308,7 +308,7 @@ def run_ui(claude, work: Path, paths: dict[str, Path], clean: dict[str, str], br
         show(path, broken[slide])
     row = click("fix_batch", f"{len(paths)} slides", claude_tasks.FIX_LATEX, lambda: deck_bubbles(window), preview_expected=False)
     row.notes.append(f"the slides' processes took {sum(o.elapsed_s for o in outcomes):.1f} s together")
-    row.notes.append(f"{sum(centre.slide_text(p) == clean[s] for s, p in paths.items())} of {len(paths)} exactly the original")
+    row.notes.append(f"{sum(center.slide_text(p) == clean[s] for s, p in paths.items())} of {len(paths)} exactly the original")
     rows.append(row)
     runner.shutdown()
     window.hide()
@@ -344,7 +344,7 @@ def runner_report(rows: list[Row], version: str) -> list[str]:
         status = Counter(o.status for o in outs)
         valid = seconds([o.elapsed_s for o in outs])
         out.append(f"| {setup} | {task} | {status['done']} | {status['nothing to change']} "
-                   f"| {status['failed'] + status['cancelled']} | {sum(o.attempts > 1 for o in outs)} "
+                   f"| {status['failed'] + status['canceled']} | {sum(o.attempts > 1 for o in outs)} "
                    f"| {seconds([o.first_s for o in outs if o.first_s is not None])[0]} | {valid[0]} | {valid[1]} "
                    f"| {seconds([r.file_s for r in group if r.file_s is not None])[0]} "
                    f"| {sum(o.turns for o in outs) / len(outs):.1f} "

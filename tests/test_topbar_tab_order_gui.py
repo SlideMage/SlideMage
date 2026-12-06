@@ -71,7 +71,7 @@ def test_tab_walks_the_bar_in_visual_order_and_back(open_window, width, density,
     assert tab(len(order) - 1, back=True) == order[-2::-1]
 
 
-def test_bar_continues_into_the_centre_before_the_side_panels(open_window):
+def test_bar_continues_into_the_center_before_the_side_panels(open_window):
     window = open_window
     window.state.set_mode("details")
     QApplication.processEvents()
@@ -82,10 +82,10 @@ def test_bar_continues_into_the_centre_before_the_side_panels(open_window):
         reached.append(stop)
         if window.side_panels.isAncestorOf(stop):
             break
-    centre = [i for i, w in enumerate(reached) if window.centre.isAncestorOf(w)]
+    center = [i for i, w in enumerate(reached) if window.center.isAncestorOf(w)]
     side = [i for i, w in enumerate(reached) if window.side_panels.isAncestorOf(w)]
     slides = [i for i, w in enumerate(reached) if window.slide_list.isAncestorOf(w)]
-    assert slides and centre and side and max(slides) < min(centre) and max(centre) < min(side)
+    assert slides and center and side and max(slides) < min(center) and max(center) < min(side)
 
 
 def test_deck_switcher_menu_opens_on_the_current_deck_and_picks_with_the_keyboard(window):

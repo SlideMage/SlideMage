@@ -22,7 +22,7 @@ PAD_X, PAD_Y = 1.5, 1.0     # points of room around text, lines and small shapes
 JOIN_GAP = 3.0              # points: boxes on one line no further apart become one (a word space)
 MIN_SIDE = 0.5              # points: a thinner rest of a covered box is dropped
 _LEVELS = (0x10, 0x50, 0x90, 0xD0)
-# Colors far from each other (64 per channel) and from greys, so a probe color says whose it is.
+# Colors far from each other (64 per channel) and from grays, so a probe color says whose it is.
 PROBES: tuple[str, ...] = tuple(f"{r:02X}{g:02X}{b:02X}" for r in _LEVELS for g in _LEVELS for b in _LEVELS
                                 if len({r, g, b}) > 1)
 EXTRA_HOOKS = ("SMHighlightTitleTextColor",)     # a color hook that is no role of the mode layer
@@ -117,7 +117,7 @@ class UsageMap:
 
 
 def _name_of(color, by_rgb: dict[tuple, int]) -> int:
-    """The 1-based index of the probe a PDF color (floats, grey or RGB) is, or 0. The PDF holds the color as it was
+    """The 1-based index of the probe a PDF color (floats, gray or RGB) is, or 0. The PDF holds the color as it was
     set, so only rounding separates it from the probe."""
     if color is None:
         return 0

@@ -223,7 +223,7 @@ class DeckSettingsSheet(ModalSheet):
             edit = QLineEdit(settings.deck_labels.get(version, ""))
             edit.setPlaceholderText(deck_settings.DECK_LABELS[version][1])
             edit.setToolTip(f"What the footer says in the {title.lower()}, e.g. \"speaker deck\" for a research talk. "
-                            "Empty: the default shown in grey.")
+                            "Empty: the default shown in gray.")
             self.deck_label_edits[version] = edit
             label_fields.append(Field(title, edit))
         layout.addWidget(columns(*label_fields))

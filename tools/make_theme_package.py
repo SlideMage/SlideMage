@@ -38,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
                         help=f"the SlideMage version requires_slidemage must accept (default {VERSION_NUMBER})")
     parser.add_argument("--scaffold-manual", metavar="BLOCK",
                         help="write first manual slides with ids of BLOCK (such as 4c, reserved in the website's "
-                             "catalogue/manual-id-blocks.toml) into manual/slides/ and print the theme.toml lines; "
+                             "catalog/manual-id-blocks.toml) into manual/slides/ and print the theme.toml lines; "
                              "packs nothing")
     args = parser.parse_args(argv)
     if args.scaffold_manual:

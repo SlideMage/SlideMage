@@ -340,7 +340,7 @@ def attach_plain(edit, app, language: str) -> Optional[SpellCheck]:
 
 
 def _recheck_window(app) -> None:
-    source = getattr(getattr(app, "centre", None), "source", None)
+    source = getattr(getattr(app, "center", None), "source", None)
     if source is not None:
         source.recheck_spelling()
 

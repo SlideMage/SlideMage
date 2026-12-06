@@ -5,7 +5,7 @@ AI work changes in the running app (the switch, the palette, AI setup's cloud co
 
 The checks run in this order and at most one popover shows for a request:
 
-1. AI work is running: the busy popover. "Stop and switch" cancels what can be cancelled (a file write that has
+1. AI work is running: the busy popover. "Stop and switch" cancels what can be canceled (a file write that has
    started finishes first), the switch reads "stopping…", and when everything has ended the request starts over,
    so the checks below still apply. If the work ends by itself while the popover is open, it says so.
 2. Leaving a route whose conversation surface (the terminal of Claude Code) is alive: the session popover.

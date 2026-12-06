@@ -90,7 +90,7 @@ def test_a_required_file_missing_is_refused(theme_folder, tmp_path, capsys, name
     assert not out.exists() or not any(out.iterdir())
 
 
-def test_preview_and_licence_texts_and_an_own_layout_profile_are_allowed(theme_folder):
+def test_preview_and_license_texts_and_an_own_layout_profile_are_allowed(theme_folder):
     (theme_folder / "preview.png").write_bytes(b"png")
     (theme_folder / "LICENSES").mkdir()
     (theme_folder / "LICENSES" / "LPPL-1.3c.txt").write_text("text", encoding="utf-8")

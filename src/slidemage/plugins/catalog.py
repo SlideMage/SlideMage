@@ -1,16 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The plugin catalogue: the list of plugins SlideMage offers, fetched from the plugin website, checked and cached.
+"""The plugin catalog: the list of plugins SlideMage offers, fetched from the plugin website, checked and cached.
 
-The catalogue is the only source of plugins for the app. It is never GitHub's "latest release" of a plugin: the
+The catalog is the only source of plugins for the app. It is never GitHub's "latest release" of a plugin: the
 website lists the releases, and each release carries its URL and sha256, which the installer checks. The URL is
-fixed in the app (CATALOGUE_URL); the environment variable SLIDEMAGE_PLUGIN_CATALOGUE exists for development and
+fixed in the app (CATALOG_URL); the environment variable SLIDEMAGE_PLUGIN_CATALOG exists for development and
 tests only.
 
 The format is schema 1 of the website (PLUGINS_PLAN 2.9 and website section 5). Fields the app does not know are
-ignored, so the website can add fields without an update; a newer schema number raises CatalogueTooNew, because
+ignored, so the website can add fields without an update; a newer schema number raises CatalogTooNew, because
 an older app cannot tell what the new fields mean. A plugin entry that breaks one of the checks is left out of the
-list, the rest of the catalogue still works. The last good copy is kept in plugins_dir()/.catalogue.json, so the
+list, the rest of the catalog still works. The last good copy is kept in plugins_dir()/.catalog.json, so the
 Extensions tab can show something offline.
 
 No Qt here: plain functions, so the Extensions tab can run fetch() on a worker thread.
@@ -35,9 +35,10 @@ from .loader import plugins_dir
 from .manifest import REQUIRES_RE, VERSION_RE, matches, valid_id
 from .storage import private_file
 
-CATALOGUE_URL = "https://slidemage.org/plugins/index.json"
-CATALOGUE_ENV = "SLIDEMAGE_PLUGIN_CATALOGUE"
-CACHE_NAME = ".catalogue.json"
+CATALOG_URL = "https://slidemage.org/plugins/index.json"
+CATALOG_ENV = "SLIDEMAGE_PLUGIN_CATALOG"
+OLD_CATALOG_ENV = "SLIDEMAGE_PLUGIN_CATALOGUE"     # american-english: allow (the old name, still read)
+CACHE_NAME = ".catalog.json"
 SCHEMA = 1
 MAX_BYTES = 2 * 1024 * 1024
 USER_AGENT = "SlideMage-updater"
@@ -47,12 +48,12 @@ _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _HTTPS_RE = re.compile(r"^https://\S+$")
 
 
-class CatalogueError(Exception):
-    """The catalogue could not be fetched or read; the message is a sentence the Extensions tab can show."""
+class CatalogError(Exception):
+    """The catalog could not be fetched or read; the message is a sentence the Extensions tab can show."""
 
 
-class CatalogueTooNew(CatalogueError):
-    """The catalogue is a schema this version of SlideMage does not read."""
+class CatalogTooNew(CatalogError):
+    """The catalog is a schema this version of SlideMage does not read."""
 
     def __init__(self) -> None:
         super().__init__("Update SlideMage to see plugins.")
@@ -71,7 +72,7 @@ class Release:
 
 
 @dataclass(frozen=True)
-class CataloguePlugin:
+class CatalogPlugin:
     id: str
     name: str
     summary: str
@@ -100,8 +101,8 @@ class CitationRelease:
 
 
 @dataclass(frozen=True)
-class CatalogueCitation:
-    """A citation format of the catalogue's optional "citations" list (docs/CITATION_PACKAGE.md; .smcite)."""
+class CatalogCitation:
+    """A citation format of the catalog's optional "citations" list (docs/CITATION_PACKAGE.md; .smcite)."""
     id: str
     name: str
     summary: str
@@ -116,19 +117,20 @@ class CatalogueCitation:
 
 
 @dataclass(frozen=True)
-class Catalogue:
+class Catalog:
     generated: str
     plugins_page: str
-    plugins: list[CataloguePlugin]
-    citations: list[CatalogueCitation] = field(default_factory=list)
+    plugins: list[CatalogPlugin]
+    citations: list[CatalogCitation] = field(default_factory=list)
 
 
 class _Bad(Exception):
     """One plugin entry breaks a rule; the entry is skipped."""
 
 
-def catalogue_url() -> str:
-    return os.environ.get(CATALOGUE_ENV, "").strip() or CATALOGUE_URL
+def catalog_url() -> str:
+    return (os.environ.get(CATALOG_ENV, "").strip() or os.environ.get(OLD_CATALOG_ENV, "").strip()
+            or CATALOG_URL)
 
 
 def _text(data: dict, key: str, low: int = 1, high: int | None = None) -> str:
@@ -194,7 +196,7 @@ def _release(data: dict) -> Release:
     )
 
 
-def _plugin(data: dict) -> CataloguePlugin:
+def _plugin(data: dict) -> CatalogPlugin:
     plugin_id = data.get("id")
     if not isinstance(plugin_id, str) or not valid_id(plugin_id):
         raise _Bad("id")
@@ -207,7 +209,7 @@ def _plugin(data: dict) -> CataloguePlugin:
     if not all(isinstance(r, dict) for r in releases):
         raise _Bad("releases")
     icon = _https(data, "icon") if data.get("icon") is not None else None
-    return CataloguePlugin(
+    return CatalogPlugin(
         id=plugin_id,
         name=_text(data, "name", 1, 40),
         summary=_text(data, "summary", 1, 120),
@@ -233,7 +235,7 @@ def _citation_release(data: dict) -> CitationRelease:
                            release.published, release.notes_url)
 
 
-def _citation(data: dict) -> CatalogueCitation:
+def _citation(data: dict) -> CatalogCitation:
     key = data.get("id")
     if not isinstance(key, str) or not _CITATION_ID_RE.match(key):
         raise _Bad("id")
@@ -243,7 +245,7 @@ def _citation(data: dict) -> CatalogueCitation:
     releases = data.get("releases")
     if not isinstance(releases, list) or not releases or not all(isinstance(r, dict) for r in releases):
         raise _Bad("releases")
-    return CatalogueCitation(
+    return CatalogCitation(
         id=key,
         name=_text(data, "name", 1, 40),
         summary=_text(data, "summary", 1, 120),
@@ -258,26 +260,26 @@ def _citation(data: dict) -> CatalogueCitation:
     )
 
 
-def parse(data: dict) -> Catalogue:
-    """The catalogue in `data` (the decoded JSON), checked. Raises CatalogueTooNew for a schema other than 1,
-    CatalogueError when the top level is broken. A plugin (or citation format) entry that fails a check is left
-    out. "citations" is optional: a catalogue without it has no citation formats."""
+def parse(data: dict) -> Catalog:
+    """The catalog in `data` (the decoded JSON), checked. Raises CatalogTooNew for a schema other than 1,
+    CatalogError when the top level is broken. A plugin (or citation format) entry that fails a check is left
+    out. "citations" is optional: a catalog without it has no citation formats."""
     if not isinstance(data, dict):
-        raise CatalogueError("The plugin catalogue is not a JSON object.")
+        raise CatalogError("The plugin catalog is not a JSON object.")
     schema = data.get("schema")
     if isinstance(schema, bool) or not isinstance(schema, int):
-        raise CatalogueError("The plugin catalogue has no schema number.")
+        raise CatalogError("The plugin catalog has no schema number.")
     if schema != SCHEMA:
-        raise CatalogueTooNew()
+        raise CatalogTooNew()
     try:
         generated = _text(data, "generated")
         plugins_page = _https(data, "plugins_page")
     except _Bad as e:
-        raise CatalogueError(f"The plugin catalogue has a bad {e}.") from None
+        raise CatalogError(f"The plugin catalog has a bad {e}.") from None
     entries = data.get("plugins")
     if not isinstance(entries, list):
-        raise CatalogueError("The plugin catalogue has no plugin list.")
-    plugins: list[CataloguePlugin] = []
+        raise CatalogError("The plugin catalog has no plugin list.")
+    plugins: list[CatalogPlugin] = []
     for entry in entries:
         if not isinstance(entry, dict):
             continue
@@ -285,7 +287,7 @@ def parse(data: dict) -> Catalogue:
             plugins.append(_plugin(entry))
         except _Bad:
             continue
-    formats: list[CatalogueCitation] = []
+    formats: list[CatalogCitation] = []
     for entry in data.get("citations") if isinstance(data.get("citations"), list) else []:
         if not isinstance(entry, dict):
             continue
@@ -293,18 +295,18 @@ def parse(data: dict) -> Catalogue:
             formats.append(_citation(entry))
         except _Bad:
             continue            # a citation format that breaks a rule is left out, as a plugin is
-    return Catalogue(generated=generated, plugins_page=plugins_page, plugins=plugins, citations=formats)
+    return Catalog(generated=generated, plugins_page=plugins_page, plugins=plugins, citations=formats)
 
 
 def _cache_file():
     return private_file(plugins_dir(), CACHE_NAME.removeprefix("."))
 
 
-def fetch(timeout: float = 10) -> Catalogue:
-    """Download the catalogue, check it and keep the raw JSON as the cache. Raises CatalogueError when the
-    network or the JSON fails (the cache is then untouched), CatalogueTooNew for a newer schema (not cached)."""
+def fetch(timeout: float = 10) -> Catalog:
+    """Download the catalog, check it and keep the raw JSON as the cache. Raises CatalogError when the
+    network or the JSON fails (the cache is then untouched), CatalogTooNew for a newer schema (not cached)."""
     request = urllib.request.Request(
-        catalogue_url(), headers={"Accept": "application/json", "User-Agent": USER_AGENT},
+        catalog_url(), headers={"Accept": "application/json", "User-Agent": USER_AGENT},
     )
     try:
         with diagnostics.timed(logging.getLogger("slidemage.plugins"), "GET", url=request.full_url) as info, \
@@ -312,37 +314,37 @@ def fetch(timeout: float = 10) -> Catalogue:
             info["status"] = getattr(response, "status", None)
             raw = response.read(MAX_BYTES + 1)
     except (urllib.error.URLError, HTTPException, OSError, ValueError) as e:
-        raise CatalogueError(tls_trust.certificate_message(e, request.full_url)
+        raise CatalogError(tls_trust.certificate_message(e, request.full_url)
                              or f"Could not load the plugin list: {e}") from None
     if len(raw) > MAX_BYTES:
-        raise CatalogueError("The plugin list is too large.")
+        raise CatalogError("The plugin list is too large.")
     try:
         data = json.loads(raw.decode("utf-8"))
     except ValueError:  # includes UnicodeDecodeError
-        raise CatalogueError("The plugin list is not valid JSON.") from None
-    catalogue = parse(data)
+        raise CatalogError("The plugin list is not valid JSON.") from None
+    catalog = parse(data)
     try:
         atomic_write(_cache_file(), raw)
     except OSError:
         pass  # the cache is a convenience; the list in hand is still good
-    return catalogue
+    return catalog
 
 
-def cached() -> Catalogue | None:
+def cached() -> Catalog | None:
     """The last good copy from fetch(), or None when there is none or it no longer reads."""
     try:
         return parse(json.loads(_cache_file().read_text(encoding="utf-8")))
-    except (OSError, ValueError, CatalogueError):
+    except (OSError, ValueError, CatalogError):
         return None
 
 
 def best_release(
-    plugin: CataloguePlugin,
+    plugin: CatalogPlugin,
     app_version: str = VERSION_NUMBER,
     api_versions: frozenset[int] | set[int] = SUPPORTED_API_VERSIONS,
 ) -> Release | None:
     """The newest release of `plugin` that this app can run: its api_version is in `api_versions` and its
-    requires_slidemage matches `app_version`. Releases are tried in the order the catalogue gives them (newest
+    requires_slidemage matches `app_version`. Releases are tried in the order the catalog gives them (newest
     first). None when no release fits."""
     for release in plugin.releases:
         if release.api_version not in api_versions:
@@ -356,10 +358,10 @@ def best_release(
 
 
 def best_citation_release(
-    entry: CatalogueCitation, app_version: str = VERSION_NUMBER,
+    entry: CatalogCitation, app_version: str = VERSION_NUMBER,
 ) -> CitationRelease | None:
     """The newest release of the citation format `entry` whose requires_slidemage matches `app_version`, in the
-    order the catalogue gives them (newest first); None when no release fits."""
+    order the catalog gives them (newest first); None when no release fits."""
     for release in entry.releases:
         try:
             if matches(release.requires_slidemage, app_version):

@@ -165,7 +165,7 @@ end
 -- Emit the short alt for an *informative* image, or nothing at all.
 -- Decorative images are silenced by the /Artifact marking instead, and an
 -- image with no short alt yet contributes nothing -- so this degrades to
--- today's behaviour until the manifest is filled in.
+-- today's behavior until the manifest is filled in.
 -- Sets a TeX conditional and stashes the text in a macro, rather than simply
 -- printing it. The caller has to know whether there *is* any alt text before
 -- it opens the invisible-text box: otherwise an image with no description yet

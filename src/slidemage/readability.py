@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The readability check: can an audience read a rendered slide? Deterministic, no AI, no MuPDF and no Qt in here.
 
-readability_pdf.py reads a rendered PDF (in the raster child process) into `Page` data; `analyse()` classifies the
+readability_pdf.py reads a rendered PDF (in the raster child process) into `Page` data; `analyze()` classifies the
 text of the last page of each slide, applies the rules below and gives a `Report` of `Finding`s that the UI shows,
 the agent tool prints (`to_text()`) and the "Make readable" task hands to a model (`to_dict()`).
 
@@ -29,7 +29,7 @@ Severity: error (below a floor, clipped or overlapping, contrast) or warning (ne
 line spacing).
 
 Classification (per line, as the PDF sets it; the footer and the slide-id stamp are not content and are left out):
-text whose centre lies in an image or a vector figure is `figure text`; a line that starts like a source or a
+text whose center lies in an image or a vector figure is `figure text`; a line that starts like a source or a
 footnote (Source:, Quelle:, Image source, a footnote symbol, (c)), or is small print low on the slide or turned
 sideways (as the template sets \\source), is a `citation`; the lines of the title bar at the top, and larger text in
 the upper third, are `heading`s; everything else is `body`. The text size of a line is that of its dominant font
@@ -291,7 +291,7 @@ class _PageCheck:
         self.figure_boxes = [image.bbox for image in page.images if self._area_pct(image.bbox) < thresholds.image_background_pct]
         self.figure_boxes += [box for box in page.figures if self._area_pct(box) >= thresholds.figure_min_area_pct]
         self.lines = [line for line in page.lines if not _STAMP_RE.search(line.text)]
-        self.content = [line for line in self.lines if self._centre(line)[1] < self.footer_top and line.alnum >= 2]
+        self.content = [line for line in self.lines if self._center(line)[1] < self.footer_top and line.alnum >= 2]
         self.body_size = self._body_size()
         self.items = [self._item(line) for line in self.content]
 
@@ -301,7 +301,7 @@ class _PageCheck:
         return (box[2] - box[0]) * (box[3] - box[1]) / (self.page.width * self.page.height) * 100
 
     @staticmethod
-    def _centre(line: Line) -> tuple[float, float]:
+    def _center(line: Line) -> tuple[float, float]:
         return (line.bbox[0] + line.bbox[2]) / 2, (line.bbox[1] + line.bbox[3]) / 2
 
     def _footer_top(self) -> float:
@@ -321,11 +321,11 @@ class _PageCheck:
         return sizes.most_common(1)[0][0] if sizes else None
 
     def _in_figure(self, line: Line) -> bool:
-        x, y = self._centre(line)
+        x, y = self._center(line)
         return any(_contains(box, x, y) for box in self.figure_boxes)
 
     def _background(self, line: Line) -> Optional[int]:
-        x, y = self._centre(line)
+        x, y = self._center(line)
         if any(_contains(image.bbox, x, y) for image in self.page.images):
             return None
         return next((fill[4] for fill in reversed(self.page.fills) if _contains(fill, x, y)), 0xFFFFFF)
@@ -416,7 +416,7 @@ class _PageCheck:
 
     def clipping(self) -> list[Finding]:
         page, tolerance = self.page, self.t.clip_tolerance_pct / 100 * self.page.height
-        off = [line for line in self.lines if self._centre(line)[1] < self.footer_top and (
+        off = [line for line in self.lines if self._center(line)[1] < self.footer_top and (
             line.bbox[0] < -tolerance or line.bbox[1] < -tolerance
             or line.bbox[2] > page.width + tolerance or line.bbox[3] > page.height + tolerance)]
         into_footer = [line for line in self.content if line.bbox[3] > self.footer_top + tolerance]
@@ -520,7 +520,7 @@ class _PageCheck:
             "it to the part that matters.", pixels=(image.width, image.height))]
 
 
-def analyse(pages: list[Page], runs: list[tuple[str, list[int]]], thresholds: Thresholds = DEFAULTS) -> Report:
+def analyze(pages: list[Page], runs: list[tuple[str, list[int]]], thresholds: Thresholds = DEFAULTS) -> Report:
     """The report for `runs`: (slide id, the indexes of its pages in `pages`). The last page of a run is judged
     fully; an earlier page only for text cut off by the page."""
     slides = []

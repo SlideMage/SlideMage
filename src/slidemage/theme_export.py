@@ -78,7 +78,7 @@ def layout_of(text: str) -> str:
 
 
 def defaults(home: Path, key: str) -> ExportInfo:
-    """The dialog's first values: the name of the template's name line, the licence of its SPDX line."""
+    """The dialog's first values: the name of the template's name line, the license of its SPDX line."""
     try:
         text = _template(home, key).read_bytes().decode("utf-8", errors="replace")
     except OSError:
@@ -141,7 +141,7 @@ def stage(home: Path, key: str, info: ExportInfo, staging: Path) -> Path:
             "CHANGELOG.md": f"# Changelog\n\n## {info.version.strip()}\n\n- Exported from SlideMage "
                             f"{VERSION_NUMBER}.\n",
             "LICENSE": f"{name}, by {info.author.strip()}.\n\nThis theme (its template file and the files in its "
-                       f"scheme folder) is distributed under the licence {info.license.strip()}.\n",
+                       f"scheme folder) is distributed under the license {info.license.strip()}.\n",
         }
         for file_name, content in files.items():
             (staging / file_name).write_text(content, encoding="utf-8", newline="\n")

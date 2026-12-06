@@ -80,7 +80,7 @@ class CompareRendered(QDialog):
         self.setMinimumSize(760, 480)
         self._page: Optional[int] = None                # None until the user moves: the last page both sides have
         self._cancel = threading.Event()
-        self._renders = renders or app.centre.preview._renders
+        self._renders = renders or app.center.preview._renders
         self.closed = False
 
         root = QVBoxLayout(self)
@@ -257,5 +257,5 @@ def compare_with_last_edit(app, path: Path) -> None:
     """The slide `path` as it was before the last AI edit kept for it (ai_review.last_before) against its text now,
     as the Source view has it."""
     before = ai_review.last_before(app.project, path)
-    if before is None or open_compare(app, path, before, app.centre.slide_text(path)) is None:
+    if before is None or open_compare(app, path, before, app.center.slide_text(path)) is None:
         app.toast.show_message("Nothing to compare: the slide is as it was before the last AI edit.")

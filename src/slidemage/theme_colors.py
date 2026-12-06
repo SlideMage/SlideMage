@@ -41,7 +41,7 @@ _ROLE_FALLBACK = {"SMCanvasColor": "white", "SMCardBackgroundColor": "white", "S
 _PRESET_DARK = {"canvas": "c_primary_dark!83!white", "card": "c_primary_dark!77!white", "line": "c_true_white",
                 "text": "c_true_white", "text_muted": "c_primary_gray!60!white", "text_on_accent": "c_true_black",
                 "link": "c_true_white"}
-_GREY_NAMES = ("c_primary_dark c_primary_highlight c_primary_gray c_secondary_violet c_tertiary_violet "
+_GRAY_NAMES = ("c_primary_dark c_primary_highlight c_primary_gray c_secondary_violet c_tertiary_violet "
                "c_secondary_blue c_tertiary_blue c_secondary_green c_tertiary_green c_secondary_red c_tertiary_red "
                "c_secondary_orange c_tertiary_orange c_secondary_yellow c_tertiary_yellow c_tertiary_gray "
                "c_custom_gray c_custom_red c_custom_green c_custom_brown SMLightOrange SMLightGreen "
@@ -157,7 +157,7 @@ def _resolve(theme: _Theme, mode: str) -> dict[str, str]:
     if derive == "dark":
         derived = dict(_PRESET_DARK)
     elif derive == "gray":
-        for name in _GREY_NAMES:
+        for name in _GRAY_NAMES:
             if name in colors:
                 r, g, b = _rgb(colors[name])
                 colors[name] = _format([0.3 * r + 0.59 * g + 0.11 * b] * 3)

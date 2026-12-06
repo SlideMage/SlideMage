@@ -127,14 +127,14 @@ class DiskSync(ExternalEditWatch):
             if path == window.project.ai_review_path:
                 continue
             if path.parent == window.project.blocks_dir:
-                window.centre.disk_changed(path)
+                window.center.disk_changed(path)
                 edited_decks.append(path)
                 continue
-            outcome = window.centre.disk_changed(path)
+            outcome = window.center.disk_changed(path)
             if outcome == SAME:
                 continue
             if outcome is None:
-                window.centre.file_written(path)    # the Preview renders the shown slide, as after a chat edit
+                window.center.file_written(path)    # the Preview renders the shown slide, as after a chat edit
             deck = decks.get(path)
             if deck is None:
                 refresh = True

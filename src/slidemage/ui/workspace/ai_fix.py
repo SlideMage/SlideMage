@@ -282,7 +282,7 @@ class AiFixPanel(Surface):
         self._worker = None
         self._lease.release()
         self.running_changed.emit(False)
-        if result.cancelled:
+        if result.canceled:
             self.status.setText("Check aborted.")
         elif not result.ok:
             self.status.setText(f"Check failed: {result.error}")

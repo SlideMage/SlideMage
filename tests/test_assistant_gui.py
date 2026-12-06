@@ -86,7 +86,7 @@ def test_the_scope_tracks_the_target_and_is_shared_between_routes(env):
     editor.undo()
     editor.set_read_only(False)
     wait_until(lambda: head.target.full_text() == "abc · Hello")
-    env.window.centre.open_file(env.root / "decks" / "test.tex")
+    env.window.center.open_file(env.root / "decks" / "test.tex")
     wait_until(lambda: head.target.full_text() == "test.tex")
     env.window.state.set_focused_slide("abd")
     wait_until(lambda: head.target.full_text() == "abd · Second")
@@ -117,7 +117,7 @@ def test_task_buttons_follow_route_readiness_and_offer_the_top_two(env, monkeypa
     assert started == [("translate", ())]
     slide_file(env).editor.replace_all_text(LF)
     assistant.scope._buttons["deck"].click()
-    wait_until(lambda: shown(env) == ["Translate missing slides (2)", "Summarise this deck", "All actions…"])
+    wait_until(lambda: shown(env) == ["Translate missing slides (2)", "Summarize this deck", "All actions…"])
 
 
 def test_all_actions_opens_the_command_palette(env):
@@ -143,16 +143,16 @@ def test_every_offered_task_is_a_palette_command_and_a_refused_one_says_why(env)
     assert not env.window.assistant.tasks.busy and not shown_messages
     env.window.assistant.scope._buttons["deck"].click()
     assert [c.title(env.window) for c in commands if c.id.startswith("task:deck:") and c.visible(env.window)] \
-        == ["Translate missing slides (2)", "Fix LaTeX errors (1 slides)", "Summarise this deck"]
+        == ["Translate missing slides (2)", "Fix LaTeX errors (1 slides)", "Summarize this deck"]
 
 
 def test_a_running_task_shows_its_pill_with_open_and_the_buttons_wait(env):
     from fake_chat import FakeTaskRunner
-    from slidemage.ai.task_result import CANCELLED, Outcome
+    from slidemage.ai.task_result import CANCELED, Outcome
 
     def delayed(task, captured, request, cancel, span):
         if cancel.wait(60):
-            return Outcome(CANCELLED)
+            return Outcome(CANCELED)
         return {"title": "T"}
     env.routes.cloud.runner = FakeTaskRunner(env.window.project, delayed)
     go(env, CLOUD)

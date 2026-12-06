@@ -7,7 +7,7 @@ give way first (down to 128 px). "Focus assistant" in the assistant's header hid
 back; it is not remembered.
 
 The picker (▾) names the shown panel and lists the others with a few facts about the
-slide. The choice is remembered across sessions (app_settings, like the centre's mode).
+slide. The choice is remembered across sessions (app_settings, like the center's mode).
 The panels themselves are in panels/; they follow WorkspaceState's deck, slide, view and
 language, and the window calls `refresh()` after anything that changed the project, because
 a rescan of the open deck is no state change. A panel's pending edit (`SidePanel.flush`) is saved
@@ -85,7 +85,7 @@ class SidePanels(QWidget):
         self._stale = False     # the shown panel is behind the state, as the card was hidden when it was due
         self._built_for: tuple | None = None    # the state the shown panel was last built for
         # Laid over the shown panel while its rebuild waits: it takes the clicks meant for the content of the slide
-        # that was left, without greying that content out on every click (or for as long as an arrow key is held).
+        # that was left, without graying that content out on every click (or for as long as an arrow key is held).
         self._shield = QWidget(self)
         self._shield.hide()
         self.panels: dict[str, SidePanel] = {cls.key: cls(app, state, actions) for cls in PANELS}
@@ -237,7 +237,7 @@ class SidePanels(QWidget):
         self._rebuild.start()
 
     def follow_tab(self) -> None:
-        """The centre shows another tab (the window connects it): a slide file tab's slide is the panels' (D9), so it
+        """The center shows another tab (the window connects it): a slide file tab's slide is the panels' (D9), so it
         is handled as a change of slide; a tab that changes nothing for them (a .bib) rebuilds nothing."""
         self._defer()
 

@@ -371,7 +371,7 @@ def pytest_sessionfinish(session):
     from PySide6.QtWidgets import QApplication
 
     if _HANG_LIMIT:
-        faulthandler.dump_traceback_later(_HANG_LIMIT, exit=True)    # not cancelled: it also covers the exit
+        faulthandler.dump_traceback_later(_HANG_LIMIT, exit=True)    # not canceled: it also covers the exit
     app = QApplication.instance()
     if app is None:
         return
@@ -604,7 +604,7 @@ def make_zip(path, files):
 
 
 def zip_members(path):
-    """name -> content with line endings normalised to LF (the checkout's eol setting must not matter)."""
+    """name -> content with line endings normalized to LF (the checkout's eol setting must not matter)."""
     with zipfile.ZipFile(path) as zf:
         infos = zf.infolist()
         return {i.filename: zf.read(i).replace(b"\r\n", b"\n") for i in infos}, [i.filename for i in infos]

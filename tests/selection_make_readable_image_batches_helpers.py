@@ -72,7 +72,7 @@ def fake(qapp, tmp_path, monkeypatch, fake_routes):
     window.show()
     window.state.set_mode("source")
     path = root / "slides" / "abc-EN-Hello-current.tex"
-    window.centre.open_file(path)
+    window.center.open_file(path)
     qapp.processEvents()
     env = SimpleNamespace(root=root, path=path, window=window)
     made = Fake(env, monkeypatch, fake_routes)
@@ -87,7 +87,7 @@ def ctx(fake):
 
 
 def slide_file(env):
-    return env.window.centre.source.file_for(env.path)
+    return env.window.center.source.file_for(env.path)
 
 
 def settled(env):

@@ -36,25 +36,25 @@ def window(qapp, tmp_path, monkeypatch):
 
 
 def chip(window):
-    layout = window.centre.preview._chips
+    layout = window.center.preview._chips
     return next(w for w in (layout.itemAt(i).widget() for i in range(layout.count()))
                 if w is not None and w._icon.text() == "language")
 
 
 def test_the_chip_moves_between_partners_without_changing_the_list_or_top_bar(window):
-    state, centre = window.state, window.centre
+    state, center = window.state, window.center
     button = chip(window)
     assert button.text() == "EN + DE" and button.focusPolicy() == Qt.FocusPolicy.TabFocus
     window.activateWindow()
     button.setFocus(Qt.FocusReason.TabFocusReason)
     QApplication.processEvents()
     QTest.keyClick(button, Qt.Key.Key_Return)
-    assert centre.path.name == GERMAN and state.mode == "preview" and state.language == "EN"
-    assert state.focused_slide == "abe" and centre.preview._target.id_slug == "abe-DE-Hallo"
+    assert center.path.name == GERMAN and state.mode == "preview" and state.language == "EN"
+    assert state.focused_slide == "abe" and center.preview._target.id_slug == "abe-DE-Hallo"
     assert [row.call.id for row in window.slide_list.tree.selected_rows()] == ["abc"]
     button = chip(window)
     assert button.text() == "DE + EN" and button.accessibleName() == "Go to the English original"
     QTest.keyClick(button, Qt.Key.Key_Return)
     QApplication.processEvents()
-    assert centre.path.name == "abc-EN-Hello-current.tex" and state.focused_slide == "abc"
+    assert center.path.name == "abc-EN-Hello-current.tex" and state.focused_slide == "abc"
     assert state.language == "EN" and chip(window).text() == "EN + DE"

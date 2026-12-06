@@ -269,7 +269,7 @@ SIGNING_LABEL = "certum"
 
 def signing_runner_problem(signing: str, runners: list[dict]) -> str:
     """Why the Windows release jobs would wait forever, or "": with code signing on (the repository variable
-    SLIDEMAGE_CODE_SIGNING), they run only on a self-hosted runner labelled `certum`, which someone has to start
+    SLIDEMAGE_CODE_SIGNING), they run only on a self-hosted runner labeled `certum`, which someone has to start
     (docs/CODE_SIGNING.md, "Each release"). v1.2.0's Windows jobs sat queued because none was."""
     if signing.strip() != "on":
         return ""

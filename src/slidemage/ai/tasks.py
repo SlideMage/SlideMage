@@ -124,8 +124,8 @@ NOTE = Task("note", (
     "request has the slide's source between <slide> tags. Answer with the note text only, without the "
     "\\note command around it."), _NOTE)
 
-SUMMARISE = Task("summarise", (
-    "You summarise a deck of beamer slides of a university course for its instructor. The request has the "
+SUMMARIZE = Task("summarize", (
+    "You summarize a deck of beamer slides of a university course for its instructor. The request has the "
     "slides' LaTeX source, each between <slide> tags. Write a short summary in the language of the slides: "
     "what the deck covers, in the order of the slides, in a few short paragraphs or bullet points, without "
     "LaTeX. Answer with the summary text only."), _SUMMARY)
@@ -244,10 +244,10 @@ def note_request(text: str) -> str:
     return "\n".join(["Write the speaker note for this slide.", "<slide>", text, "</slide>"])
 
 
-def summarise_request(bodies: list[str]) -> str:
-    """Summarise the deck whose slides have the sources `bodies`: each is cut after SLIDE_CHARS characters, and
+def summarize_request(bodies: list[str]) -> str:
+    """Summarize the deck whose slides have the sources `bodies`: each is cut after SLIDE_CHARS characters, and
     slides that would take the request past DECK_CHARS are left out (the request says how many)."""
-    parts, size = ["Summarise this deck."], 0
+    parts, size = ["Summarize this deck."], 0
     for number, body in enumerate(bodies):
         slide = f"<slide>\n{body[:SLIDE_CHARS]}\n</slide>"
         size += len(slide)
@@ -387,3 +387,5 @@ def check(ctx: ProjectContext, task: Task, captured: str, answer: dict | None,
     if added:
         return captured, [f"the new text has a LaTeX error ({code}): {message}" for code, message in added]
     return new, []
+
+SUMMARISE, summarise_request = SUMMARIZE, summarize_request     # american-english: allow (old plugin API names)

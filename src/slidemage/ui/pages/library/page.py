@@ -73,7 +73,7 @@ class LibraryPage(Surface):
         outer.addWidget(self.rail)
 
         self.views = QStackedWidget()
-        self.views.setObjectName(q.SURFACE)      # on the centre's card, like the slide views
+        self.views.setObjectName(q.SURFACE)      # on the center's card, like the slide views
         self.similar_view = SimilarView(app)
         self.similar_view.changed.connect(self.ensure_loaded)
         self.slides_view = SlidesView(app)

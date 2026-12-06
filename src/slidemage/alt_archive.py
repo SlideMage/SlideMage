@@ -69,7 +69,7 @@ def _store(ctx: ProjectContext) -> JsonStore:
                      unreadable=UnreadableStoreError, sort_keys=False)
 
 
-def _normalise(raw: dict) -> dict:
+def _normalize(raw: dict) -> dict:
     return {kind: {key: [s for s in snaps if isinstance(s, dict)] for key, snaps in (raw.get(kind) or {}).items()
                    if isinstance(snaps, list)} for kind in ("images", "slides")}
 
@@ -77,7 +77,7 @@ def _normalise(raw: dict) -> dict:
 def _read(ctx: ProjectContext) -> dict:
     """The archive; strict, because every update writes back what it read: a file that cannot be parsed raises
     UnreadableStoreError (a NewerStoreError) instead of reading as empty and being replaced."""
-    return _normalise(_store(ctx).read_strict())
+    return _normalize(_store(ctx).read_strict())
 
 
 def _update(ctx: ProjectContext, change) -> bool:
@@ -85,7 +85,7 @@ def _update(ctx: ProjectContext, change) -> bool:
     runs under the archive lock on a fresh read, again if another process wrote meanwhile, so it must start from
     scratch. Whether the file was written."""
     def apply(raw: dict):
-        data = _normalise(raw)
+        data = _normalize(raw)
         if change(data) is False:
             return False
         raw.clear()

@@ -1,0 +1,28 @@
+# British spellings that stay, each with its reason (tools/check_american_english.py: the project is written in
+# American English). Forms: a path glob (the whole file), path-glob:word, or :word (anywhere). A single line can
+# instead carry the marker "american-english: allow" in a comment (deprecated aliases, old names still read).
+
+# Third-party text, kept verbatim: hyph-utf8's patterns and notices, and the license texts quoted from them.
+latex/hyphenation/*
+LICENSES/*
+# Vendored JavaScript and CSS (xterm.js and its fit add-on) and the license texts shipped with assets.
+src/slidemage/assets/terminal/xterm.*
+src/slidemage/assets/terminal/addon-*
+src/slidemage/assets/*/LICENSE-*
+
+# German slides: "Programme" is the German plural of "Programm".
+example/slides/*-DE-*:programme
+
+# The spelling checker's British English: examples and test words that must be British.
+src/slidemage/spelling/settings.py:colour
+src/slidemage/spelling/settings.py:analyse
+src/slidemage/spelling/catalog.py:colour
+tests/test_spelling.py:colour
+
+# The changelog quotes old names and texts as they were released ("greyscale" became "grayscale").
+src/slidemage/CHANGELOG.md:"colour"
+src/slidemage/CHANGELOG.md:"colours"
+src/slidemage/CHANGELOG.md:"grey"
+src/slidemage/CHANGELOG.md:"greyscale"
+src/slidemage/CHANGELOG.md:"cancelled"
+src/slidemage/CHANGELOG.md:"centre"

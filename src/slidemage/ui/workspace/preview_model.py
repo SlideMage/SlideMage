@@ -104,7 +104,7 @@ class ReadAhead:
     """The stored pages of the deck's view, read ahead outward from the slide on show: the nearest PREFETCHED decoded
     (ident -> (QPixmap, digest)), the others as compressed images (ident -> (bytes, digest), at most PRELOAD_BYTES).
     Keyed with the file's mtime for scheduling. The selected lookup authorizes reuse by image digest. One deck, view and language: `context`. GUI thread only; the reads themselves run on
-    the pane's prefetch executor (`preload_page`), their futures are kept here to be cancelled."""
+    the pane's prefetch executor (`preload_page`), their futures are kept here to be canceled."""
 
     def __init__(self) -> None:
         self.prefetched: OrderedDict = OrderedDict()
@@ -212,7 +212,7 @@ class ReadAhead:
 
     def hold_decoded(self, ident, pixmap: QPixmap, digest: str) -> None:
         """Keep a decoded page; at most PREFETCHED, the longest unused giving way (scrolling without a rest decodes
-        page after page; the rest re-centres them on the slide on show)."""
+        page after page; the rest re-centers them on the slide on show)."""
         self.prefetched[ident] = (pixmap, digest)
         self.prefetched.move_to_end(ident)
         while len(self.prefetched) > PREFETCHED:
@@ -294,7 +294,7 @@ class StepState:
 class Lookups:
     """The render store's lookups that are out, and the answer for the slide on show. One pending lookup per slot
     ('page', ('steps', key), 'pdf'): a newer one for the slot replaces it, and a selection change drops them all.
-    The lookups run on the pane's display executor; their futures are kept here to be cancelled. The identity of a
+    The lookups run on the pane's display executor; their futures are kept here to be canceled. The identity of a
     lookup has the pane's generation first, so an answer that arrives after an invalidation is not the pane's.
     GUI thread only."""
 
@@ -308,7 +308,7 @@ class Lookups:
 
     def begin(self, slot, identity: tuple, *, fresh: bool = False) -> bool:
         """False: a lookup for this slot and identity is out already (unless `fresh`: the caller asks again on
-        purpose, e.g. after a render was stored). Else the slot's older lookup is cancelled and the caller starts the
+        purpose, e.g. after a render was stored). Else the slot's older lookup is canceled and the caller starts the
         new one (`add`); an answer of the older one is then not the slot's (the future differs) and is dropped."""
         held = self.slots.get(slot)
         if held is not None and held[0] == identity and not fresh:

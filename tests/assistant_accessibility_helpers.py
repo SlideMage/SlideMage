@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QApplication
 from conftest import SLIDE_TEXT, build_window, make_project, wait_until as wait_until
 from fake_chat import FakeChatSurface, FakeTaskRunner
 from slidemage.ai import ai_profile
-from slidemage.ai.task_result import CANCELLED, Outcome
+from slidemage.ai.task_result import CANCELED, Outcome
 from slidemage.deck_scan import scan_decks
 from slidemage.project import ProjectContext
 
@@ -49,7 +49,7 @@ def env(qapp, tmp_path, monkeypatch, fake_routes):
 
 
 def slide_file(env):
-    return env.window.centre.source.file_for(env.path)
+    return env.window.center.source.file_for(env.path)
 
 
 def buttons(env):
@@ -70,7 +70,7 @@ class Fake:
         answer, delay = script["answer"], script.get("delay", 0)
         def step(task, captured, request, cancel, span):
             if cancel.wait(delay):
-                return Outcome(CANCELLED)
+                return Outcome(CANCELED)
             return answer
         self.env.routes.cloud.runner = FakeTaskRunner(self.env.window.project, step)
 

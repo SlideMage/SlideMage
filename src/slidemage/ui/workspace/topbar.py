@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The workspace's top bar (prototype v6): logo, deck switcher, "View as",
 EN/DE, save status, Preview/Split/Source/Details and Compile, under the window's menu bar (menus.py), which has
-every other command. The Image descriptions page and the Library are tabs of the centre (docs/plans/page-tabs.md):
+every other command. The Image descriptions page and the Library are tabs of the center (docs/plans/page-tabs.md):
 their tab's x closes them.
 
 The bar changes the shared WorkspaceState for the things that are state (deck,
@@ -88,7 +88,7 @@ class TopBar(QWidget):
         layout.setSpacing(SPACE.xl)
 
         def add(widget: QWidget) -> None:
-            # centred in the bar, not stretched to its full height
+            # centered in the bar, not stretched to its full height
             layout.addWidget(widget, 0, Qt.AlignmentFlag.AlignVCenter)
 
         self._left_column = IconButton("first_page")
@@ -176,7 +176,7 @@ class TopBar(QWidget):
         self._update_density()
 
     def _set_tab_order(self) -> None:
-        """Tab and Shift+Tab follow the bar left to right, then go on into the slide list, the centre and the side
+        """Tab and Shift+Tab follow the bar left to right, then go on into the slide list, the center and the side
         panels (the window adds them to its splitter in that order). The widgets are chained once, all of them: a
         hidden one and a segment that is not selected (roving) are skipped by visibility and focus
         policy, whatever the density."""

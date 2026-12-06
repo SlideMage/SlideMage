@@ -362,7 +362,7 @@ class ThemeModel:
 
     def _preset_changes_palette(self, derive: str, name: str) -> bool:
         if derive == "gray":
-            return name in theme_colors._GREY_NAMES
+            return name in theme_colors._GRAY_NAMES
         if derive == "colorblind":
             return name.startswith(("c_secondary_", "c_tertiary_")) and name.split("_")[-1] in theme_colors._COLORBLIND
         return False
@@ -492,7 +492,7 @@ LAYOUT_SECTIONS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
      "height); the bottom padding is where the frame body begins.",
      ("SMFrametitleTopPadding", "SMFrametitleBottomPadding", "SMFrametitleLeftPadding", "SMFrameSubtitleSep",
       "SMFrameSubtitleStrutEnd", "SMFrametitleStyle", "SMFrametitleAlign")),
-    ("Title and section frames", "Box and bar are the usual look; plain drops them and centres every line on the "
+    ("Title and section frames", "Box and bar are the usual look; plain drops them and centers every line on the "
      "slide (a background picture shows through).", ("SMTitleframeStyle", "SMSectionframeStyle")),
     ("Footer and footnotes", "Footnote text must stay smaller than the footer text. A footer box color of none draws "
      "no box.",

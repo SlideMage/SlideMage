@@ -30,7 +30,7 @@ def release(tag=NEWER, asset="https://api.example/asset"):
     ("linux", "/usr/bin/python3", None),
 ])
 def test_the_executable_selects_the_presenter_asset(monkeypatch, platform, executable, names):
-    monkeypatch.delenv(updater.FLAVOUR_ENV_VAR, raising=False)
+    monkeypatch.delenv(updater.FLAVOR_ENV_VAR, raising=False)
     monkeypatch.setattr(sys, "platform", platform)
     monkeypatch.setattr(sys, "executable", executable)
     assert updater.is_presenter() is (names is not None)
@@ -43,9 +43,9 @@ def test_the_executable_selects_the_presenter_asset(monkeypatch, platform, execu
 def test_slidemage_itself_keeps_its_assets(monkeypatch):
     monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setattr(sys, "executable", "C:/Apps/SlideMage/SlideMage.exe")
-    monkeypatch.setenv(updater.FLAVOUR_ENV_VAR, "folder")
+    monkeypatch.setenv(updater.FLAVOR_ENV_VAR, "folder")
     assert updater.asset_names() == ("SlideMage-windows-folder.zip", "SlideMage.exe")
-    monkeypatch.setenv(updater.FLAVOUR_ENV_VAR, "single")
+    monkeypatch.setenv(updater.FLAVOR_ENV_VAR, "single")
     assert updater.asset_names() == ("SlideMage-windows.zip", "SlideMage.exe")
 
 
@@ -107,7 +107,7 @@ def test_each_start_checks_for_presenter_updates_and_shows_the_notice(window):
     window.start_update_check()
     assert not window.update_bar.isHidden() and NEWER in window.update_label.text()
     window.start_update_check()
-    assert window.fetched == [{"flavour": updater.PRESENTER}] * 2
+    assert window.fetched == [{"flavor": updater.PRESENTER}] * 2
 
 
 def test_a_network_error_is_silent(window, monkeypatch):

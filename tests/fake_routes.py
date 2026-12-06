@@ -9,7 +9,7 @@ requests and may be scripted with a reply or an exception.
 """
 from slidemage.ai import ai_profile
 from slidemage.ai.agent_types import AssistantMessage
-from slidemage.ai.providers import Cancelled, ChatReply
+from slidemage.ai.providers import Canceled, ChatReply
 
 
 class FakeProvider:
@@ -31,7 +31,7 @@ class FakeProvider:
     def chat(self, messages, **kwargs):
         self.requests.append((messages, kwargs))
         if self.aborted:
-            raise Cancelled("Aborted.")
+            raise Canceled("Aborted.")
         if isinstance(self.reply, Exception):
             raise self.reply
         return self.reply if isinstance(self.reply, ChatReply) else ChatReply(self.reply)

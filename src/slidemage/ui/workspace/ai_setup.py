@@ -4,7 +4,7 @@
 each side, what Cloud means, and the project's own setting.
 
 Every model cell is saved as the user's default at once (ai_profile.set_model_choice) and every picker elsewhere
-starts on it. The side that is not in use is greyed but editable. Changing the cloud connection while on Cloud
+starts on it. The side that is not in use is grayed but editable. Changing the cloud connection while on Cloud
 moves the route, so it goes through the same request as the switch (ai_route.py); the project setting only changes
 where the switch starts when the project opens.
 

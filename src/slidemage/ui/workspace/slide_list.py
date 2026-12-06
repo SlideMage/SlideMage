@@ -280,8 +280,8 @@ class SlideList(QWidget):
         return None if deck is None or deck.is_test_deck else deck
 
     def _thumbnail_source(self, path):
-        centre = getattr(self.app, 'centre', None)
-        source = getattr(centre, 'source', None)
+        center = getattr(self.app, 'center', None)
+        source = getattr(center, 'source', None)
         reader = getattr(source, 'buffer', None)
         return reader(path) if reader is not None else None        # the open buffer's whole text, or None
 
@@ -654,7 +654,7 @@ class SlideList(QWidget):
         """A deck the user just opened (the deck menu, the deck the window starts with): its first slide is the
         focus, unless the deck came back with a focus of its own (a deck returned to). Not part of rebuild(): a
         rebuild also follows a tab that shows another deck behind the scenes, and focusing a slide there would move
-        the centre off that tab (2026-11-16)."""
+        the center off that tab (2026-11-16)."""
         if self.state.focused_slide is not None:
             return
         items = self.tree.slide_items()
@@ -765,7 +765,7 @@ class SlideList(QWidget):
 
     def _step(self, delta: int) -> None:
         """Alt+Up/Down: the focused slide passes the item above or below it, a
-        section marker included (which puts it into the neighbouring section);
+        section marker included (which puts it into the neighboring section);
         a focused section passes the section above or below."""
         deck = self.deck
         current = self.tree.data_of(self.tree.currentItem())
@@ -1028,9 +1028,9 @@ class SlideList(QWidget):
             self._open_source(target, tab=True)
         elif name == "preview":
             self.state.set_focused_slide(target.call.id, occurrence_key=target.key)
-            centre = getattr(self.app, "centre", None)
-            if centre is not None:
-                centre.show_slide_tab()      # the Preview is the slide tab's, also when the slide was focused already
+            center = getattr(self.app, "center", None)
+            if center is not None:
+                center.show_slide_tab()      # the Preview is the slide tab's, also when the slide was focused already
             self.state.set_mode("preview")
         elif name == "images":
             self.app.open_images_for_slide(target.call.id_slug)
@@ -1060,7 +1060,7 @@ class SlideList(QWidget):
         elif name == "remove":
             self._remove(targets)
         elif name in ("rename", "delete"):
-            details = self.app.centre.details
+            details = self.app.center.details
             (details.rename_slide if name == "rename" else details.delete_slide)(target.call.id_slug)
         elif name == "clear":
             self.tree.clearSelection()
@@ -1214,10 +1214,10 @@ class SlideList(QWidget):
         def run() -> Optional[tuple[Path, str, str]]:
             from ...slide_language import current_name
 
-            centre = getattr(self.app, "centre", None)
+            center = getattr(self.app, "center", None)
             for id_slug in id_slugs:
                 # A slide whose edits are open in the Source view is left alone unless they could be written first.
-                if centre is not None and centre.unsaved(self.app.project.slides_dir / current_name(id_slug)):
+                if center is not None and center.unsaved(self.app.project.slides_dir / current_name(id_slug)):
                     continue
                 changed = reveal_steps.drop_dead_final_flag(self.app.project, id_slug)
                 if changed is not None:
@@ -1251,10 +1251,10 @@ class SlideList(QWidget):
         if index is None:
             return
         path, entry = self._undo[index]
-        centre = getattr(self.app, "centre", None)
-        if centre is not None:
+        center = getattr(self.app, "center", None)
+        if center is not None:
             for edited in entry.edits:
-                if centre.is_dirty(edited):
+                if center.is_dirty(edited):
                     QMessageBox.warning(self, "Undo", f"Save your edits to {edited.name} before undoing this change.")
                     return
         try:
@@ -1263,9 +1263,9 @@ class SlideList(QWidget):
             QMessageBox.critical(self, "Undo failed", str(exc))
             return
         del self._undo[index]
-        if centre is not None:
+        if center is not None:
             for edited, (before, _) in entry.edits.items():
-                file = centre.source.file_for(edited)
+                file = center.source.file_for(edited)
                 if file is not None:
                     file.adopt_text(before)
         self.app.after_deck_edit(path, f"Undid last change to {path.stem}")

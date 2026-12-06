@@ -3,7 +3,7 @@
 """Where SlideMage's own `logging` output goes (docs/plans/debug-log.md).
 
 `setup(role)` runs once at the start of every SlideMage process (cli.main): the app, a Claude Code hook, a plugin
-entry point, the preview rasteriser. It gives the `slidemage` logger the error log: warnings, errors and uncaught
+entry point, the preview rasterizer. It gives the `slidemage` logger the error log: warnings, errors and uncaught
 exceptions of every process, in `logs/slidemage.log` in SlideMage's cache folder (not roaming), kept below
 MAX_BYTES with BACKUPS older files (.1 is the newest). SLIDEMAGE_LOG_DIR names another folder. While the process
 has a console, the same lines also go to stderr, as Python's last-resort handler did before. The windowed build
@@ -15,7 +15,7 @@ before a line is written (`redact`). No Qt here: `install_qt_message_handler` im
 
 The debug log (step 2 of the plan): with debug on, the `slidemage` logger takes everything from DEBUG up and a
 second file gets it all. The app writes one file per session, `logs/debug/app_<date>_<time>_<pid>.log`, starting
-with a header of what produced it; a hook, a plugin entry point and the rasteriser, which start often and live
+with a header of what produced it; a hook, a plugin entry point and the rasterizer, which start often and live
 briefly, share one file per role (`hook.log`, ...). At the start of an app session the oldest files go beyond
 KEEP_SESSIONS app sessions or KEEP_BYTES in all. Debug is on when SLIDEMAGE_DEBUG says so (1/0), else when the
 saved setting (`diagnostics.json` in the config folder, `set_debug`) says so; `--debug` sets SLIDEMAGE_DEBUG=1

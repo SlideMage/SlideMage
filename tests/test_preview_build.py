@@ -273,7 +273,7 @@ RACE_LOG = ('luaotfload | load :     x "...luaotfload-init.lua:301: system : no 
             'iteable cache path, quiting".\n! Font \\TU/FiraSans-Light.otf(0)/m/n/6 not loadable: metric data not found')
 
 
-def test_the_font_cache_race_is_recognised_across_tex_line_breaks():
+def test_the_font_cache_race_is_recognized_across_tex_line_breaks():
     assert preview_build.font_cache_race(RACE_LOG)
     assert not preview_build.font_cache_race('! Undefined control sequence.')
 

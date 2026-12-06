@@ -30,7 +30,7 @@ def scroll_column(spacing):
     area = QScrollArea()
     area.setWidgetResizable(True)
     area.setFrameShape(QScrollArea.Shape.NoFrame)
-    # Transparent: the Library is a tab on the centre's card (docs/plans/page-tabs.md), not on the page color.
+    # Transparent: the Library is a tab on the center's card (docs/plans/page-tabs.md), not on the page color.
     area.setObjectName(q.SURFACE)
     area.viewport().setObjectName(q.SURFACE)
     content = Surface()

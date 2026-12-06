@@ -63,7 +63,7 @@ NOT_READ_BACK = {
     "SMSectionframeContentDrop": "the section frame's body drop under its bar, measured against a standard frame's by step 10",
     "SMProgressStripRoom": "the offset the content below a \\progressstrip is moved down by; the strip is drawn at a size of its own",
     "SMSideFootnoteMarkerShift": "shifts a footnote marker 1-2pt right, below the resolution of a reliable reading",
-    "SMLabelItemItemsep": "item spacing of labelled lists",
+    "SMLabelItemItemsep": "item spacing of labeled lists",
     "SMEnumerateTextExtra": "text offset of an enumerate, checked by the calibration tool through the numeral gap",
     "SMTightDisplaySkip": "space around a display in \\SMTightDisplaySkips",
     "SMImageBorderWidth": "line width of the image border style",
@@ -74,7 +74,7 @@ NOT_READ_BACK = {
     "SMPageBorderInsetTop": "drawn only with \\SMPageBorder on, which the stress template leaves off; measured by tests/test_research_hooks.py",
     "SMPageBorderInsetLeft": "drawn only with \\SMPageBorder on, which the stress template leaves off; measured by tests/test_research_hooks.py",
     "SMPageBorderInsetRight": "drawn only with \\SMPageBorder on, which the stress template leaves off; measured by tests/test_research_hooks.py",
-    "SMFooterTextRaise": "moves the footer line up from where the box centres it; 0 changes nothing (tools/framework_regression.py), the research theme's value is checked in the theme's own test deck",
+    "SMFooterTextRaise": "moves the footer line up from where the box centers it; 0 changes nothing (tools/framework_regression.py), the research theme's value is checked in the theme's own test deck",
     "SMTitleframeLogoHeight": "the logos of \\titleframe's logos key, which the stress deck does not use; measured by tests/test_research_hooks.py",
 }
 

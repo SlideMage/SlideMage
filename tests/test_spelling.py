@@ -19,8 +19,8 @@ from pathlib import Path
 import pytest
 
 from slidemage import project
-from slidemage.spelling import catalogue, dictionaries, settings
-from slidemage.spelling.catalogue import DictFile, Dictionary
+from slidemage.spelling import catalog, dictionaries, settings
+from slidemage.spelling.catalog import DictFile, Dictionary
 from slidemage.spelling.checker import SpellingUnavailable, checkable
 from slidemage.spelling.dictionary_checker import DictionaryChecker
 
@@ -33,7 +33,7 @@ def _sha(data: bytes) -> str:
 
 
 def _AT(language: str) -> str:
-    """German in de-AT; the test catalogue's English is a word list without variants."""
+    """German in de-AT; the test catalog's English is a word list without variants."""
     return {"de": "AT"}.get(language, "")
 
 
@@ -93,7 +93,7 @@ EN_WORDS = {"the": 1000, "ten": 50, "tea": 40, "receive": 30, "relieve": 10, "do
 
 
 def _entries(server: _Server) -> dict[str, Dictionary]:
-    """A catalogue of a German (Hunspell) and an English (word list) dictionary served by `server`."""
+    """A catalog of a German (Hunspell) and an English (word list) dictionary served by `server`."""
     aff = (FIXTURES / "de_TEST.aff").read_bytes()
     dic = (FIXTURES / "de_TEST.dic").read_bytes()
     en = _wordlist(EN_WORDS)
@@ -203,34 +203,34 @@ def test_the_checker_reads_the_settings_by_default(tmp_path):
     assert DictionaryChecker(base=tmp_path).dictionary_for("en").key == "en_GB"
 
 
-def test_catalogue_is_pinned():
-    assert set(catalogue.supported_languages()) == {"de", "en", *catalogue.PYSPELLCHECKER_LANGUAGES}
-    used = {f.name for entry in catalogue.CATALOGUE.values() for f in entry.files}
-    assert used == set(catalogue.FILES)
-    for entry in catalogue.CATALOGUE.values():
+def test_catalog_is_pinned():
+    assert set(catalog.supported_languages()) == {"de", "en", *catalog.PYSPELLCHECKER_LANGUAGES}
+    used = {f.name for entry in catalog.CATALOG.values() for f in entry.files}
+    assert used == set(catalog.FILES)
+    for entry in catalog.CATALOG.values():
         for f in entry.files:
             assert re.fullmatch(r"[0-9a-f]{64}", f.sha256) and f.size > 0
             assert f.url.startswith("https://raw.githubusercontent.com/")
-            commit = catalogue.LIBREOFFICE_COMMIT if entry.engine == "hunspell" else catalogue.PYSPELLCHECKER_COMMIT
+            commit = catalog.LIBREOFFICE_COMMIT if entry.engine == "hunspell" else catalog.PYSPELLCHECKER_COMMIT
             assert f"/{commit}/" in f.url
-    assert catalogue.dictionary_for("de", "CH").key == "de_CH" and catalogue.dictionary_for("EN").key == "en_US"
-    assert catalogue.dictionary_for("de", "XX").key == "de_AT"          # an unknown variant: the default
-    assert catalogue.dictionary_for("xx") is None and catalogue.dictionary_for("fr").key == "fr"
-    english = catalogue.dictionary_for("en", "GB").files[1]
-    assert english.url.endswith(f"/{catalogue.LIBREOFFICE_COMMIT}/en/en_GB.dic")
-    assert sorted(catalogue.hunspell_files()) == sorted(name for name in catalogue.FILES if "json" not in name)
+    assert catalog.dictionary_for("de", "CH").key == "de_CH" and catalog.dictionary_for("EN").key == "en_US"
+    assert catalog.dictionary_for("de", "XX").key == "de_AT"          # an unknown variant: the default
+    assert catalog.dictionary_for("xx") is None and catalog.dictionary_for("fr").key == "fr"
+    english = catalog.dictionary_for("en", "GB").files[1]
+    assert english.url.endswith(f"/{catalog.LIBREOFFICE_COMMIT}/en/en_GB.dic")
+    assert sorted(catalog.hunspell_files()) == sorted(name for name in catalog.FILES if "json" not in name)
 
 
 def test_the_pinned_word_lists_are_those_of_the_pinned_pyspellchecker():
-    pin = f'"pyspellchecker=={catalogue.PYSPELLCHECKER_VERSION}"'
+    pin = f'"pyspellchecker=={catalog.PYSPELLCHECKER_VERSION}"'
     assert pin in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert importlib.metadata.version("pyspellchecker") == catalogue.PYSPELLCHECKER_VERSION
+    assert importlib.metadata.version("pyspellchecker") == catalog.PYSPELLCHECKER_VERSION
     import spellchecker
 
     resources = Path(spellchecker.__file__).parent / "resources"
-    for code in catalogue.PYSPELLCHECKER_LANGUAGES:
+    for code in catalog.PYSPELLCHECKER_LANGUAGES:
         data = (resources / f"{code}.json.gz").read_bytes()
-        assert (len(data), _sha(data)) == catalogue.FILES[f"{code}.json.gz"], code
+        assert (len(data), _sha(data)) == catalog.FILES[f"{code}.json.gz"], code
 
 
 def test_the_build_leaves_the_word_lists_out():
@@ -304,8 +304,8 @@ def test_prepare_downloads_once_and_says_so(server, tmp_path):
 
 
 def test_the_default_folder_is_this_machines_cache():
-    assert dictionaries.folder(catalogue.CATALOGUE["fr"]) == project.cache_dir() / "dictionaries" / "fr"
-    assert dictionaries.folder(catalogue.CATALOGUE["en_GB"]) == project.cache_dir() / "dictionaries" / "en_GB"
+    assert dictionaries.folder(catalog.CATALOG["fr"]) == project.cache_dir() / "dictionaries" / "fr"
+    assert dictionaries.folder(catalog.CATALOG["en_GB"]) == project.cache_dir() / "dictionaries" / "en_GB"
 
 
 def test_a_file_that_does_not_load_is_reported(server, tmp_path):
@@ -325,7 +325,7 @@ def test_real_files_when_the_pinned_lists_are_installed(tmp_path):
     import spellchecker
 
     source = Path(spellchecker.__file__).parent / "resources" / "fr.json.gz"
-    entry = catalogue.CATALOGUE["fr"]
+    entry = catalog.CATALOG["fr"]
     (tmp_path / "fr").mkdir()
     shutil.copy(source, tmp_path / "fr" / "fr.json.gz")
     c = DictionaryChecker(base=tmp_path)

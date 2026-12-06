@@ -81,7 +81,7 @@ PANE_SIDE_MARGIN = SPACE.xl    # the Preview's margin left and right (chips, pag
 PAGE_SIDE_INSET = 8      # the page inside its area, left and right: the shadow's room
 PROBE_MS = 1500          # idle time before the step bar counts a slide's steps in the background
 SETTLE_MS = 150          # the selection must rest this long before the step bar starts counting the slide's steps
-NEIGHBOURS = 4           # slides around the one on show whose steps are counted while the pane is idle
+NEIGHBORS = 4           # slides around the one on show whose steps are counted while the pane is idle
 SCROLLING_MS = 300       # slide changes closer than this are scrolling: no checks until the selection rests
 LOADING = "Loading…"
 SOURCE_CHANGED = "Source changed"   # the page shows an older text: said on the page and in the status
@@ -159,9 +159,9 @@ def context_chip(target: PreviewTarget, view: str, mode: Optional[str], rendered
 
 def _shown_occurrence(window, state=None):
     """The occurrence key of the slide on show: a slide file tab's own, else the focused slide's."""
-    centre = getattr(window, "centre", None)
-    if hasattr(centre, "shown_occurrence"):
-        return centre.shown_occurrence
+    center = getattr(window, "center", None)
+    if hasattr(center, "shown_occurrence"):
+        return center.shown_occurrence
     return getattr(state or getattr(window, "state", None), "focused_occurrence", None)
 
 
@@ -504,8 +504,8 @@ class PreviewPane(Surface):
         # An edit of the open deck, (failed title, summary, change(path, text), cleanup) -> done: the slide list's
         # `edit`, which the window hands over. Without it the ticks of the step bar are not editable.
         self.edit_deck: Optional[Callable[..., bool]] = None
-        # The slides around the focused one, [(target, row)]: the centre column knows the deck's order.
-        self.neighbours: Callable[[], list] = lambda: []
+        # The slides around the focused one, [(target, row)]: the center column knows the deck's order.
+        self.neighbors: Callable[[], list] = lambda: []
         self._finished.connect(self._on_finished)
         self._batch_progressed.connect(self._on_batch_progress)
         self._batch_finished.connect(self._on_batch_finished)
@@ -807,7 +807,7 @@ class PreviewPane(Surface):
 
         def finished(done):
             pane = owner()
-            if pane is None or pane._closed or done.cancelled():
+            if pane is None or pane._closed or done.canceled():
                 return
             try:
                 found = done.result()
@@ -841,10 +841,10 @@ class PreviewPane(Surface):
 
     def _preload_order(self) -> list:
         """The slides whose stored pages are read ahead, nearest first: one after, one before, two after, ... through
-        the whole view of the deck (`deck_targets`), or the neighbours when the deck's slides are not known."""
+        the whole view of the deck (`deck_targets`), or the neighbors when the deck's slides are not known."""
         everything = self.deck_targets()
         if not everything:
-            return [other for other, _row in self.neighbours()]
+            return [other for other, _row in self.neighbors()]
         here = self._row.position if self._row is not None else None
         index = next((i for i, (_t, row) in enumerate(everything) if row.position == here), None)
         if index is None:                      # the slide on show is not one of the deck's (a file, a hidden slide)
@@ -857,7 +857,7 @@ class PreviewPane(Surface):
                     order.append(everything[i][0])
         return order
 
-    def _prefetch_neighbours(self) -> None:
+    def _prefetch_neighbors(self) -> None:
         """Warm the decode cache outward from the selected slide without delaying its lookup."""
         background = getattr(self.app, "background", None)
         if background is None or self._closed:
@@ -890,7 +890,7 @@ class PreviewPane(Surface):
 
             def finished(done, ident=ident):
                 pane = owner()
-                if pane is None or pane._closed or done.cancelled():
+                if pane is None or pane._closed or done.canceled():
                     return
                 try:
                     found = done.result()
@@ -1342,7 +1342,7 @@ class PreviewPane(Surface):
         self._defer_checks = False
         if self._target is not None and not self._closed:
             self._refresh()
-            self._prefetch_neighbours()
+            self._prefetch_neighbors()
 
     def _probe_steps(self) -> None:
         """Idle: count the steps of the slide on show and of the nearest slides."""
@@ -1360,7 +1360,7 @@ class PreviewPane(Surface):
             self._request_steps(target, key, revision, draft, BACKGROUND)
         if scan.version_dependent and self._reveal.expanded:
             self._request_other_views(target, key, revision, draft, self._served_views())
-        for other, _row in self.neighbours()[:NEIGHBOURS]:
+        for other, _row in self.neighbors()[:NEIGHBORS]:
             saved = self._capture(other)
             if saved is None:
                 continue
@@ -1720,7 +1720,7 @@ class PreviewPane(Surface):
             return
         work, job = self._pending
         self._pending = None
-        if job.request is not None and job.request.cancelled():
+        if job.request is not None and job.request.canceled():
             # A rapid edit/undo can have joined the old revision just before its last waiter detached.
             # Reacquire that immutable request after cancellation instead of displaying a cancellation error.
             spec = job.request.spec
@@ -1774,7 +1774,7 @@ class PreviewPane(Surface):
 
     def _accepts(self, job: _Job) -> bool:
         target = self._target
-        if job.request is not None and job.request.cancelled():
+        if job.request is not None and job.request.canceled():
             return False
         if (target is None or job.generation != self._generation or target.key != job.target_key
                 or (self.state.view, self.language)
@@ -1964,10 +1964,10 @@ class PreviewPane(Surface):
     def _current_render_context(self):
         # Source/Details can change focus while the hidden Preview still holds
         # its previous target. Palette actions resolve the current focus first.
-        centre = getattr(self.app, 'centre', None)
-        if (self.state.mode not in ('preview', 'split') and centre is not None
-                and getattr(centre, 'preview', None) is self):
-            return centre._preview_context()
+        center = getattr(self.app, 'center', None)
+        if (self.state.mode not in ('preview', 'split') and center is not None
+                and getattr(center, 'preview', None) is self):
+            return center._preview_context()
         return self._target, self._row, self._title, self._language
 
     def _sync_render_context(self) -> None:
@@ -2050,7 +2050,7 @@ class PreviewPane(Surface):
         self._batch_cancel = None
         details = []
         for result in results:
-            if result.status in ('hidden', 'failed', 'cancelled'):
+            if result.status in ('hidden', 'failed', 'canceled'):
                 details.append(f"{VIEW_LABELS[result.request.view]}: {result.status}")
             elif result.publication_status == 'failed':
                 details.append(f"{VIEW_LABELS[result.request.view]}: rendered, not shown")
@@ -2088,7 +2088,7 @@ class PreviewPane(Surface):
     def finish_render(self, request: RenderRequest) -> None:
         """Publish a tool's settled request on the GUI thread before returning its image."""
         job = self._remote.pop(request, None)
-        if not request.done.is_set() or request.cancelled():
+        if not request.done.is_set() or request.canceled():
             return      # the tool gave up: a job of the pane that shares the request stays queued and renders it again
         if self._active is not None and self._active.request is request and self._active.generation == self._generation:
             job = self._active

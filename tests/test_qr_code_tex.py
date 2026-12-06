@@ -85,7 +85,7 @@ def caption_middle(page, code, first, last):
     return (start[0] + end[2]) / 2
 
 
-def test_a_caption_wider_than_its_code_is_centred_under_it_and_the_code_keeps_its_place(tmp_path):
+def test_a_caption_wider_than_its_code_is_centered_under_it_and_the_code_keeps_its_place(tmp_path):
     # A caption TeX cannot break (a long link segment, words in an \mbox) stuck out to the right of the code
     # (2026-10-29); now it overhangs equally on both sides, and the code's box stays as wide as the code.
     image = tmp_path / "qr-x.pdf"

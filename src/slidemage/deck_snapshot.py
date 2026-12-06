@@ -145,7 +145,7 @@ class SnapshotResult:
     size: int = 0
     counts: dict[str, int] = field(default_factory=dict)
     deleted: list[Path] = field(default_factory=list)
-    skipped: bool = False   # cancelled before it started
+    skipped: bool = False   # canceled before it started
 
 
 @dataclass
@@ -234,7 +234,7 @@ def summary_text(results: list[SnapshotResult]) -> str:
 
 def _rel(path: Path, root: Path) -> str:
     """`path` relative to `root`, with forward slashes. On another drive there is no relative
-    path (os.path.relpath raises): the absolute path comes back, which `_is_outside` recognises."""
+    path (os.path.relpath raises): the absolute path comes back, which `_is_outside` recognizes."""
     try:
         return Path(os.path.relpath(str(path), str(root))).as_posix()
     except ValueError:

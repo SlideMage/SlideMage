@@ -19,7 +19,7 @@ from PySide6.QtWidgets import QApplication, QLabel, QMessageBox
 from slidemage import app_settings, compiler, deck_language
 from slidemage.ai import ai_profile
 from slidemage.ai.agent_types import EDIT_ASK, EDIT_AUTO, ToolCall
-from slidemage.ai.providers import Cancelled
+from slidemage.ai.providers import Canceled
 from slidemage.deck_scan import scan_decks
 from slidemage.ui.kit.widgets import PopoverMenu
 from slidemage.ui.workspace import compile_actions
@@ -97,7 +97,7 @@ def widgets(env, kind):
 
 def open_buffer(env, dirty=False):
     env.window.open_slide_editor(env.path)
-    file = env.window.centre.source.file_for(env.path)
+    file = env.window.center.source.file_for(env.path)
     if dirty:
         file.editor.replace_selection("% typed\n")
     return file
@@ -113,7 +113,7 @@ def blocked():
     def step(p):
         while not p.aborted:
             time.sleep(0.005)
-        raise Cancelled("Aborted.")
+        raise Canceled("Aborted.")
     return step
 
 
@@ -256,7 +256,7 @@ def test_auto_edits_can_be_undone_until_the_buffer_changes(env):
 
 def test_disk_edits_are_undoable_and_new_files_have_no_undo(env):
     other = env.root / "slides" / "abd-EN-Second-current.tex"      # not the slide shown: no buffer
-    assert env.window.centre.source.file_for(other) is None
+    assert env.window.center.source.file_for(other) is None
     env.chat._set_mode(EDIT_AUTO)
     env.chat.scope.set_current("deck")       # another slide: in the scope Slide the edit is refused
     script(env, reply("", call("edit_file", **{**EDIT, "path": "slides/abd-EN-Second-current.tex"}),
@@ -479,7 +479,7 @@ def test_tools_check_current_revision_before_disk_sync_polls(env, monkeypatch, t
     disk_text = SLIDE_TEXT.replace("\r\n", "\n").replace("First point", "The new point") + "\\begin{itemize}\n"
     env.path.write_bytes(disk_text.replace("\n", "\r\n").encode())
     checked, reloaded = [], []
-    real_lint, real_reload = latex_lint.lint_text, env.window.centre.disk_changed
+    real_lint, real_reload = latex_lint.lint_text, env.window.center.disk_changed
 
     def lint(ctx, text, *args):
         checked.append(text)
@@ -493,7 +493,7 @@ def test_tools_check_current_revision_before_disk_sync_polls(env, monkeypatch, t
         return outcome
 
     monkeypatch.setattr(latex_lint, "lint_text", lint)
-    monkeypatch.setattr(env.window.centre, "disk_changed", reload)
+    monkeypatch.setattr(env.window.center, "disk_changed", reload)
     monkeypatch.setattr(preview_target, "render_text", lambda target, text, *a, **k:
                         checked.append(text) or env.root / "fake.pdf")
     monkeypatch.setattr(preview_target, "render", lambda target, *a, **k:
@@ -601,7 +601,7 @@ def test_refreshing_a_decks_previews_runs_on_the_compile_slot_and_returns_its_re
     result = refresh(env)
     assert (result.refreshed, result.failed) == (["abc-EN-Hello"], ["abd-EN-Second"])
     (service, requests), = given
-    assert service is env.window.centre.preview._renders
+    assert service is env.window.center.preview._renders
     assert all(spec.target.deck.name == 'test' and not spec.options.force for spec in requests)
     assert {spec.view for spec in requests} == set(batch_render.VIEWS)
     row, = env.window.compile.run.rows.values()
@@ -640,7 +640,7 @@ def test_the_chats_stop_ends_a_preview_refresh_without_asking(env, monkeypatch):
     assert result.failed == [] and stopped == [True]
 
 
-def test_a_tool_call_is_summarised_in_a_few_words():
+def test_a_tool_call_is_summarized_in_a_few_words():
     assert summarize_call(ToolCall("1", "read_file", {"path": "slides/a.tex"})) == "slides/a.tex"
     assert summarize_call(ToolCall("1", "list_slides", {})) == ""
 
@@ -671,11 +671,11 @@ def test_create_slide_shows_its_returned_preview_in_the_real_window(env, monkeyp
         language=language, body="\\begin{standardframe}{New}\nContent.\n\\end{standardframe}\n")))
     assert not result.is_error, result.text
     path, = (env.root / "slides").glob(f"*-{language}-New-current.tex")
-    pane = env.window.centre.preview
+    pane = env.window.center.preview
     assert env.window.state.focused_slide == path.name[:3]
     assert path.name[:3] in {item.id for item in deck_language.active_calls(env.window.state.deck)}
     assert env.window.state.mode == "split" and env.window.state.language == language
-    assert env.window.centre.path == path and pane._target.source_path == path
+    assert env.window.center.path == path and pane._target.source_path == path
     assert not pane._page.pixmap.isNull() and pane._page.message == ""
     assert len(rendered) == 1 and result.images
 
@@ -805,7 +805,7 @@ def test_version_notifications_keep_selection_rebuild_once_and_respect_live_rend
 
     monkeypatch.setattr(window.slide_list, "rebuild", tracked_rebuild)
     window.state.set_mode("preview")
-    monkeypatch.setattr(window.centre.preview, "render_after_save", lambda: renders.append(True))
+    monkeypatch.setattr(window.center.preview, "render_after_save", lambda: renders.append(True))
     app_settings.set(window.project, LIVE_RENDER_SETTING_KEY, False)
     window._after_write.start()
     rebuilds.clear()
@@ -850,7 +850,7 @@ def test_route_owned_surface_keeps_its_conversation_and_confirms_ending_it(env):
 
 def test_a_long_file_name_wraps_inside_the_user_bubble(qapp):
     from slidemage.ui.workspace.chat.cards import BUBBLE_WIDTH
-    bubble = UserBubble("Summarise this\n\nAttached: sources/Find_the_Good_Seek_the_Unity_A_Hidden_Message_in_Teams.pdf")
+    bubble = UserBubble("Summarize this\n\nAttached: sources/Find_the_Good_Seek_the_Unity_A_Hidden_Message_in_Teams.pdf")
     label = bubble.findChild(QLabel)
     assert label.width() <= BUBBLE_WIDTH - 24
     assert "Find_​the_​" in label.text()

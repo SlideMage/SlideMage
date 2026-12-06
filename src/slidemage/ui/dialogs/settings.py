@@ -20,7 +20,7 @@
   window's `open_deck_groups()`).
 * About: the version, the version history and the check for updates.
 * Extensions: the installed theme and citation format packages, then the plugins: installed (enable, update, remove)
-  and the catalogue's: ui/dialogs/settings_plugins.py. `SettingsSheet(app, PLUGINS, focus=PLUGIN_LIST)` (the window's
+  and the catalog's: ui/dialogs/settings_plugins.py. `SettingsSheet(app, PLUGINS, focus=PLUGIN_LIST)` (the window's
   `open_plugins()`) opens it at the plugins. Last of SlideMage's own tabs; the plugins' tabs follow it.
 The buttons of Project and About close the sheet first, then run their window command (`after`: the window runs
 it when the sheet has closed).
@@ -51,7 +51,7 @@ from ..ai_models import add_route_badge
 from ..kit.widgets import (BusyIndicator, Button, Field, ModalSheet, Page, SegmentedControl, action_row, caption, columns,
                            ignore_unfocused_wheel, row)
 from ..workspace import debug_log_ui
-from ..workspace.centre import RESUME_TABS_SETTING
+from ..workspace.center import RESUME_TABS_SETTING
 from ..workspace.source_file import autosave_on
 from .settings_deck_groups import DeckGroupsSection
 from .settings_ai import PROMPTS_KEY, AiPage
@@ -113,7 +113,7 @@ class GeneralTab(Page):
             return combo
 
         self.english_spelling_combo = spelling_combo("en", (("US", "American (color, analyze)"),
-                                                            ("GB", "British (color, analyse)")))
+                                                            ("GB", "British (color, analyze)")))
         self.german_spelling_combo = spelling_combo("de", (("AT", "Austria (Jänner, Straße)"),
                                                            ("DE", "Germany (Januar, Straße)"),
                                                            ("CH", "Switzerland (Januar, Strasse)")))

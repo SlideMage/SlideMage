@@ -11,7 +11,7 @@ import pytest
 from conftest import SLIDE_TEXT
 
 from slidemage.ai import task_result, tasks as ai_tasks, provider_tasks
-from slidemage.ai.providers import Cancelled, ChatReply, ProviderError
+from slidemage.ai.providers import Canceled, ChatReply, ProviderError
 from slidemage.project import ProjectContext
 
 
@@ -94,7 +94,7 @@ def test_a_reply_cut_off_at_the_token_limit_fails_without_a_second_try(ctx):
 def test_a_provider_error_is_the_message_and_an_abort_is_a_cancel(ctx):
     outcome = run(ctx, Provider(ProviderError("Ollama is not reachable.")))
     assert (outcome.status, outcome.message, outcome.attempts) == (task_result.FAILED, "Ollama is not reachable.", 1)
-    assert run(ctx, Provider(Cancelled("stopped"))).status == task_result.CANCELLED
+    assert run(ctx, Provider(Canceled("stopped"))).status == task_result.CANCELED
     cancel = threading.Event()
     cancel.set()
-    assert run(ctx, Provider('{"body": "x"}'), cancel).status == task_result.CANCELLED
+    assert run(ctx, Provider('{"body": "x"}'), cancel).status == task_result.CANCELED

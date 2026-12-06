@@ -122,7 +122,7 @@ def test_cancel_stops_a_bulk_action(window, monkeypatch):
     compile_actions.update_previews(window)
     wait_until(lambda: not window.compile.running)
     assert len(calls) == 1
-    assert results[0].status == 'rendered' and all(r.status == 'cancelled' for r in results[1:])
+    assert results[0].status == 'rendered' and all(r.status == 'canceled' for r in results[1:])
     row, = window.compile.run.rows.values()
     assert row.label == 'Render all previews now' and row.state == 'stopped'
 

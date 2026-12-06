@@ -450,8 +450,8 @@ class BackgroundPreviews(QObject):
         self.dial.clicked.connect(self.show_status)
         self._status_dialog: Optional[StatusDialog] = None
         self._central = central
-        # In the centre column's own status row when there is one (laid out, so it never covers the views).
-        self._row = getattr(getattr(window, "centre", None), "status_row", None)
+        # In the center column's own status row when there is one (laid out, so it never covers the views).
+        self._row = getattr(getattr(window, "center", None), "status_row", None)
         if self._row is not None:
             self._row.layout().insertWidget(0, self.dial)
             self._row.layout().insertWidget(1, self.chip)
@@ -469,7 +469,7 @@ class BackgroundPreviews(QObject):
         self.renderer = BackgroundRenderer(
             self.project, self.store, decks=lambda: window.decks, open_deck=lambda: window.state.deck,
             on_change=self.changed.emit, plugin_soon=plugin_render_priority(session.loaded(), self.project),
-            renders=window.centre.preview._renders)
+            renders=window.center.preview._renders)
         self.renderer.gate._busy = self._busy_reasons
         self._chip_said = None
         compiler.COMPILE_LISTENERS.append(self._on_compiled)
@@ -503,7 +503,7 @@ class BackgroundPreviews(QObject):
         runner = getattr(getattr(window, "assistant", None), "tasks", None)
         if runner is not None and getattr(runner, "busy", False):
             reasons.append("an AI task")
-        preview = getattr(getattr(window, "centre", None), "preview", None)
+        preview = getattr(getattr(window, "center", None), "preview", None)
         if preview is not None and getattr(preview, "_busy", False):
             reasons.append("the Preview")
         if QApplication.activeModalWidget() is not None:
@@ -700,8 +700,8 @@ class BackgroundPreviews(QObject):
             self.chip.raise_()
 
     def _place(self) -> None:
-        """Bottom left of the centre column (not over the slide list's buttons): follows the splitter and the window.
-        Only without the centre column's status row, which lays the two out itself."""
+        """Bottom left of the center column (not over the slide list's buttons): follows the splitter and the window.
+        Only without the center column's status row, which lays the two out itself."""
         if self._row is not None:
             return
         stack = getattr(self.window, "stack", None)

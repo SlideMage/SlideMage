@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Print the FILES table of src/slidemage/spelling/catalogue.py: download every dictionary file at the pinned
+"""Print the FILES table of src/slidemage/spelling/catalog.py: download every dictionary file at the pinned
 commits and give its size and SHA-256. Run it after changing a commit below, and paste the output into
-catalogue.py.
+catalog.py.
 
     python tools/spelling_pins.py
 
@@ -22,7 +22,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from slidemage import tls_trust  # noqa: E402
-from slidemage.spelling.catalogue import (  # noqa: E402
+from slidemage.spelling.catalog import (  # noqa: E402
     LIBREOFFICE_COMMIT, PYSPELLCHECKER_COMMIT, PYSPELLCHECKER_LANGUAGES, file_url, hunspell_files)
 
 

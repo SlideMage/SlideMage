@@ -14,7 +14,7 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Stefan Palan, Jürgen Fleiß"
 SPDX-License-Identifier = "GPL-3.0-or-later"
 
-# The bundled fonts keep their own licences (src/slidemage/assets/fonts/README.md).
+# The bundled fonts keep their own licenses (src/slidemage/assets/fonts/README.md).
 [[annotations]]
 path = ["src/slidemage/assets/fonts/Roboto*.ttf", "src/slidemage/assets/fonts/LICENSE-Roboto*.txt"]
 precedence = "override"
@@ -53,14 +53,14 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Stefan Palan, Jürgen Fleiß"
 SPDX-License-Identifier = "LPPL-1.3c+"
 
-# The SlideMage beamer theme: a modified version of Romain Noël's Gotham theme (LPPL 1.3c), under the same licence.
+# The SlideMage beamer theme: a modified version of Romain Noël's Gotham theme (LPPL 1.3c), under the same license.
 [[annotations]]
 path = ["latex/beamerthemeSlideMage.sty"]
 precedence = "override"
 SPDX-FileCopyrightText = ["2023-2026 Romain Noël <romainoel@free.fr>", "2026 Stefan Palan, Jürgen Fleiß"]
 SPDX-License-Identifier = "LPPL-1.3c"
 
-# The hyphenation patterns (v0.13.37): hyph-utf8's files, each under one of its own licences
+# The hyphenation patterns (v0.13.37): hyph-utf8's files, each under one of its own licenses
 # (tools/fetch_hyphenation_patterns.py); every file's copyright and original notice is in NOTICES.txt.
 [[annotations]]
 path = ["latex/hyphenation/hyph-de-1996.*.txt", "latex/hyphenation/hyph-fr.*.txt", "latex/hyphenation/hyph-es.*.txt",
@@ -155,14 +155,14 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Stefan Palan, Jürgen Fleiß"
 SPDX-License-Identifier = "LPPL-1.3c+"
 
-# The licence texts themselves and this overview.
+# The license texts themselves and this overview.
 [[annotations]]
 path = ["LICENSE", "THIRD_PARTY_NOTICES.md", "REUSE.toml", "LICENSES/**"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Stefan Palan, Jürgen Fleiß"
 SPDX-License-Identifier = "CC-BY-SA-4.0"
 
-# The test theme package (tests/fixtures/theme_package/, docs/THEME_PACKAGE.md): its manifest, notes and licence
+# The test theme package (tests/fixtures/theme_package/, docs/THEME_PACKAGE.md): its manifest, notes and license
 # text, and a copy of SlideMage's own logo.
 [[annotations]]
 path = ["tests/fixtures/theme_package/**"]

@@ -26,7 +26,7 @@ Help > Add the SlideMage manual replaces the start-up offer.
 
 Samples (manual_renders.py): \SMThemeFrames, \SMThemeColors, \SMSwatch and \SMCitationSample in SlideMage_base.tex
 show pictures rendered once per computer into config_dir()/manual-renders/ (the theme sample deck per color mode, the
-theme's colors, the new assets/citation_sample deck with an invented .bib) and copied into media/extensions/; a grey
+theme's colors, the new assets/citation_sample deck with an invented .bib) and copied into media/extensions/; a gray
 box until then, the reason after a failure, Try again on the row. render_evidence.PROBES covers media/extensions/*.
 Docs: PLUGIN_GUIDE "Manual slides", THEME_PACKAGE and CITATION_PACKAGE. Tests: test_extension_sync.py,
 test_manual_renders.py, test_manual_slides.py, test_manual_read_only.py, test_bundled_copies.py.

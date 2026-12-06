@@ -29,7 +29,7 @@ def _write_slide(path: Path, text: str = "\\slide{abc-EN-Test}\nBODY\n") -> Path
 def _open_dirty_source(window, path: Path, monkeypatch):
     monkeypatch.setattr(alt_images, "load_slide_notes", lambda _ctx: {})
     window.open_slide_editor(path)
-    file = window.centre.source.current
+    file = window.center.source.current
     cursor = file.editor.textCursor()
     cursor.movePosition(QTextCursor.MoveOperation.End)
     cursor.insertText("\n% unsaved edit")

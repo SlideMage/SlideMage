@@ -5,7 +5,7 @@
 `COMMANDS` and `ENVIRONMENTS` hold what a user needs to call each command: how it is written, what it does, its
 keys and an example. The text is condensed from README.md, docs/SlideMageCommands.md and the comments in
 latex/SlideMage_base.tex, without their history and implementation notes. tests/test_latex_help.py keeps the
-catalogue in step with latex/: every entry is defined there, every command of the manual's Quick Reference slides
+catalog in step with latex/: every entry is defined there, every command of the manual's Quick Reference slides
 has an entry, and the keys match the commands' pgfkeys.
 
 `help_at(text, offset)` finds what is under the pointer: a command's name, an environment's name in
@@ -67,7 +67,7 @@ _FIGURE_KEYS = (
                                   "content: a block, a \\parbox, an \\includegraphics with its own options."),
     KeyHelp("border", "", "the image border (TikZ style SMImageBorder); its outer edge sits on the margins."),
     KeyHelp("corner", "ne | nw | se | sw | e | w", "which corner of the content area (default ne). e and w sit on "
-                                                   "the Right or Left Margin, centred between Top and Bottom Margin."),
+                                                   "the Right or Left Margin, centered between Top and Bottom Margin."),
     KeyHelp("block", "", "the content is an SMFloatingInfoBlock: lifted by its top padding, its right edge "
                          "aligned with the logo."),
     KeyHelp("xshift", "<length>", "a deliberate offset from the corner, to the right (negative: left)."),
@@ -119,18 +119,18 @@ _COMMANDS = [
        "in the frame body.",
        example=r"\sectionfigure{media/photo-x.jpg}"),
     _c("figurecenter", r"\figurecenter",
-       "Centres what follows horizontally (plain \\centering under a clearer name). Put it in the frame body, "
+       "Centers what follows horizontally (plain \\centering under a clearer name). Put it in the frame body, "
        "right before the figure, typically in a figureframe.",
        example="\\begin{figureframe}{Title}\n\t\\figurecenter\n\t\\includegraphics[width=0.6\\linewidth]{diagram}\n"
                "\\end{figureframe}"),
     _c("SMQRCode", r"\SMQRCode[height]{QR file}{caption}[link]",
-       "A QR code with an optional caption centred under it ({} for none): the link, or a text such as QR 1 that "
+       "A QR code with an optional caption centered under it ({} for none): the link, or a text such as QR 1 that "
        "the slide refers to. [height] defaults to 0.6\\textheight. An inline box, so several codes sit side by "
        "side; \\cornerfigure{\\SMQRCode{...}{...}} puts one in a corner. The Source view's Insert, QR… makes the "
        "file.",
        example=r"\SMQRCode[3cm]{media/qr-course.pdf}{QR 1}"),
     _c("SMMugshot", r"\SMMugshot{coordinate}{image file}{diameter}{caption}",
-       "A round portrait photo with its caption on an arc, centred on a TikZ coordinate you placed before (its "
+       "A round portrait photo with its caption on an arc, centered on a TikZ coordinate you placed before (its "
        "name, not a point expression). The photo is scaled to fill the circle.",
        example=r"\SMMugshot{personCenter}{media/photo-x.jpeg}{2.6cm}{Some Person, NP 2013}"),
 
@@ -138,7 +138,7 @@ _COMMANDS = [
     _c("titleframe", r"\titleframe[keys]{title}{second line}",
        "The deck's title slide: a box with the title and a second line (author, term; \\\\ for line breaks), no "
        "footer. The keys add lines under it (all optional). In a template with \\SMTitleframeStyle{plain}: no box, "
-       "every line centred on the slide, the logos and the venue lower down. A command, not an environment.",
+       "every line centered on the slide, the logos and the venue lower down. A command, not an environment.",
        KeyHelp("author", "<text>", "the authors' line (italic); marks with \\textsuperscript{a}"),
        KeyHelp("affiliation", "<text>", "the affiliations, small; \\\\ between them"),
        KeyHelp("logos", "{<file>,<file>,...}", "a row of logos, equally spaced, all as high as logoheight"),
@@ -249,7 +249,7 @@ _COMMANDS = [
        "in the text.",
        example=r"\SMTikzmark{a}"),
     _c("SMWarningSign", r"\SMWarningSign[color]{x}{y}{text}{aspect ratio}{rotation}",
-       "A warning sign: a box with the text, centred at (x, -y) pt from the page's top-left corner, sized to "
+       "A warning sign: a box with the text, centered at (x, -y) pt from the page's top-left corner, sized to "
        "the text wrapped at the width:height aspect ratio, rotated counterclockwise by the angle in degrees.",
        example=r"\SMWarningSign{600}{120}{Not a bond!}{2}{10}"),
     _c("SMTextBox", r"\SMTextBox<overlay>[keys]{text}",
@@ -427,16 +427,16 @@ _ENVIRONMENTS = [
        example="\\begin{besidefigure}[height=5cm, border]{media/chart-x.png}\n\t\\begin{itemize} ... "
                "\\end{itemize}\n\\end{besidefigure}"),
     _e("standardframe", r"\begin{standardframe}[t|c]{title} ... \end{standardframe}",
-       "The usual content slide: title bar, logo, footer; content top-aligned on the Top Margin. [c] centres it "
-       "vertically; [t,titlealign=center] centres its title (the template's \\SMFrametitleAlign is the default).",
+       "The usual content slide: title bar, logo, footer; content top-aligned on the Top Margin. [c] centers it "
+       "vertically; [t,titlealign=center] centers its title (the template's \\SMFrametitleAlign is the default).",
        example="\\begin{standardframe}{Title}\n\t\\begin{itemize}\n\t\t\\item ...\n\t\\end{itemize}\n"
                "\\end{standardframe}"),
     _e("sectionframe", r"\begin{sectionframe}{title} ... \end{sectionframe}",
        "A chapter's overview slide: a standardframe with a taller title bar (a third of the page), larger text. "
        "Add \\sectionfigure for a side image, \\SMChapterAgenda for the chapter's slides. In a template with "
-       "\\SMSectionframeStyle{plain}: no bar, the title and the body centred on the slide (a divider)."),
+       "\\SMSectionframeStyle{plain}: no bar, the title and the body centered on the slide (a divider)."),
     _e("figureframe", r"\begin{figureframe}[t|c]{title} ... \end{figureframe}",
-       "A slide that is just a figure: standardframe's layout; \\figurecenter centres the figure horizontally, "
+       "A slide that is just a figure: standardframe's layout; \\figurecenter centers the figure horizontally, "
        "[c] vertically.",
        example="\\begin{figureframe}{Title}\n\t\\figurecenter\n\t\\includegraphics[height=0.7\\textheight]{x}\n"
                "\\end{figureframe}"),
@@ -489,7 +489,7 @@ COMMANDS: dict[str, CommandHelp] = {h.name: h for h in _COMMANDS}
 ENVIRONMENTS: dict[str, CommandHelp] = {h.name: h for h in _ENVIRONMENTS}
 
 
-# -- the other catalogues: standard LaTeX/beamer (latex_help_standard.py) and a theme's own (help.toml) ----------
+# -- the other catalogs: standard LaTeX/beamer (latex_help_standard.py) and a theme's own (help.toml) ----------
 
 @dataclass(frozen=True)
 class HelpSet:

@@ -31,7 +31,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Optional
 
-from .ai.providers import Cancelled, ChatProvider, ProviderError, parse_json_object
+from .ai.providers import Canceled, ChatProvider, ProviderError, parse_json_object
 
 SYSTEM_PROMPT = """\
 You are a meticulous LaTeX syntax checker. You are given the raw LaTeX \
@@ -125,7 +125,7 @@ class SyntaxCheckResult:
     error: Optional[str] = None
     # True when SyntaxChecker.abort() ended the request (the user
     # pressed Escape) -- `error` then only says so, it is not a failure.
-    cancelled: bool = False
+    canceled: bool = False
 
     @property
     def ok(self) -> bool:
@@ -161,9 +161,9 @@ class SyntaxChecker:
                 system=SYSTEM_PROMPT, schema=RESPONSE_SCHEMA,
                 temperature=self.temperature, max_tokens=self.max_tokens,
                 timeout=self.timeout, think=self.think, num_ctx=self.num_ctx)
-        except Cancelled:
+        except Canceled:
             return SyntaxCheckResult(
-                model=self.label, error="Aborted.", cancelled=True,
+                model=self.label, error="Aborted.", canceled=True,
                 elapsed_s=time.monotonic() - started)
         except ProviderError as exc:
             return SyntaxCheckResult(

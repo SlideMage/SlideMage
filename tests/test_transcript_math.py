@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Maths in the HTML transcript is MathML, so a screen reader reads it as maths, not as dollar signs."""
+"""Math in the HTML transcript is MathML, so a screen reader reads it as math, not as dollar signs."""
 from slidemage import transcript
 
 
@@ -8,7 +8,7 @@ def _html(markdown: str) -> str:
     return transcript.markdown_to_html_body(markdown)
 
 
-def test_dollar_maths_becomes_inline_mathml_without_dollars():
+def test_dollar_math_becomes_inline_mathml_without_dollars():
     html = _html(r"The energy is $E = mc^2$ here.")
     assert "<math " in html and 'display="inline"' in html
     assert "$" not in html
@@ -27,7 +27,7 @@ def test_paren_delimiters_become_inline_mathml():
     assert 'display="inline"' in html and "\\(" not in html
 
 
-def test_currency_dollars_are_not_maths():
+def test_currency_dollars_are_not_math():
     assert _html("costs $5 and $10") == "<p>costs $5 and $10</p>"
 
 

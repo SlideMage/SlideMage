@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Plugin updates: the pure comparison, the once-a-day stamp, the startup check in off / ask / auto mode on a
-stand-in window (the catalogue and the download replaced), and the Plugins tab's withdrawn row."""
+stand-in window (the catalog and the download replaced), and the Plugins tab's withdrawn row."""
 from __future__ import annotations
 
 import time
@@ -13,14 +13,14 @@ from PySide6.QtWidgets import QApplication
 
 from conftest import qapp as qapp
 from slidemage import updater
-from slidemage.plugins import catalogue, installer, loader, session, updates
+from slidemage.plugins import catalog, installer, loader, session, updates
 from slidemage.plugins.loader import LoadedPlugin
 from slidemage.plugins.manifest import Manifest
 from slidemage.plugins.registry import Registrar
 from slidemage.ui.dialogs import settings_plugins
 from slidemage.ui.dialogs.settings_plugins import PluginsTab
 from slidemage.ui.workspace import maintenance
-from test_plugin_settings_tab import (all_text, catalogue_json, entry, isolated as isolated, write_cache, zip_plugin)
+from test_plugin_settings_tab import (all_text, catalog_json, entry, isolated as isolated, write_cache, zip_plugin)
 from test_plugin_settings_tab import app as app  # noqa: F401
 
 
@@ -33,7 +33,7 @@ def plugin(plugin_id="hello", version="0.1.0", source="installed", state="loaded
 
 
 def parsed(*entries):
-    return catalogue.parse(catalogue_json(*entries))
+    return catalog.parse(catalog_json(*entries))
 
 
 # -- the comparison
@@ -93,7 +93,7 @@ def work_calls(monkeypatch):
         calls["fetch"] += 1
         return cat
 
-    monkeypatch.setattr(catalogue, "fetch", fetch)
+    monkeypatch.setattr(catalog, "fetch", fetch)
     monkeypatch.setattr(maintenance, "download_release", lambda release: Path("/nowhere"))
     monkeypatch.setattr(maintenance, "install_downloaded",
                         lambda folder, release: calls["installed"].append(release.version) or manifest("hello", release.version))
@@ -117,7 +117,7 @@ def wait_for_thread(window, count=1):
 
 def test_ask_mode_offers_and_keeps_each_update_pending(window, work_calls, monkeypatch):
     session.set_loaded([plugin("hello", "0.1.0"), plugin("other", "0.3.0")])
-    monkeypatch.setattr(catalogue, "fetch", lambda timeout=10: parsed(
+    monkeypatch.setattr(catalog, "fetch", lambda timeout=10: parsed(
         entry("hello", "Hello", version="0.2.0"), entry("other", "Other", version="0.4.0")))
     deliver(window, "ask")
     assert window.asked == [("Hello", "0.1.0", "0.2.0"), ("Other", "0.3.0", "0.4.0")]
@@ -157,15 +157,15 @@ def test_an_update_waiting_for_a_restart_is_not_offered_again(app, tmp_path, win
     (tmp_path / "new").mkdir()
     installer.install(zip_plugin(tmp_path / "new", version="0.2.0"))          # staged: 0.1.0 keeps running
     assert installer.staged_version("hello") == "0.2.0"
-    monkeypatch.setattr(catalogue, "fetch", lambda timeout=10: parsed(entry("hello", "Hello", version="0.2.0")))
+    monkeypatch.setattr(catalog, "fetch", lambda timeout=10: parsed(entry("hello", "Hello", version="0.2.0")))
     maintenance.on_plugin_updates_done(window, maintenance.plugin_update_work("ask"), manual=True)
     assert window.asked == [] and not any("up to date" in text for text, _ in window.toast.shown)
     assert len(window.restart_asked) == 1 and window.restart_asked[0][0].endswith(" 0.2.0")
-    monkeypatch.setattr(catalogue, "fetch", lambda timeout=10: parsed(entry("hello", "Hello", version="0.3.0")))
-    found = updates.available_updates(session.loaded(), catalogue.fetch())
+    monkeypatch.setattr(catalog, "fetch", lambda timeout=10: parsed(entry("hello", "Hello", version="0.3.0")))
+    found = updates.available_updates(session.loaded(), catalog.fetch())
     assert [(i, have, r.version) for i, have, r in found] == [("hello", "0.2.0", "0.3.0")]
     installer.remove("hello")
-    assert updates.available_updates(session.loaded(), catalogue.fetch()) == []
+    assert updates.available_updates(session.loaded(), catalog.fetch()) == []
 
 
 def test_skip_this_version_is_not_offered_again_but_a_later_one_is(window, work_calls, monkeypatch):
@@ -175,7 +175,7 @@ def test_skip_this_version_is_not_offered_again_but_a_later_one_is(window, work_
     window.asked.clear()
     deliver(window, "ask")
     assert window.asked == []
-    monkeypatch.setattr(catalogue, "fetch", lambda timeout=10: parsed(entry("hello", "Hello", version="0.3.0")))
+    monkeypatch.setattr(catalog, "fetch", lambda timeout=10: parsed(entry("hello", "Hello", version="0.3.0")))
     deliver(window, "ask")
     assert window.asked == [("Hello", "0.1.0", "0.3.0")]
 
@@ -262,16 +262,16 @@ def test_no_installed_plugin_means_no_network(window, work_calls):
 
 def test_a_failed_check_is_only_logged_and_tried_again(window, monkeypatch):
     def offline(timeout=10):
-        raise catalogue.CatalogueError("Could not load the plugin list: offline")
+        raise catalog.CatalogError("Could not load the plugin list: offline")
 
-    monkeypatch.setattr(catalogue, "fetch", offline)
+    monkeypatch.setattr(catalog, "fetch", offline)
     deliver(window, "ask")
     assert window.toast.shown == [] and "offline" in window.logged[0]
     assert updates.check_due()                     # not stamped: the next start asks again
 
 
 def test_nothing_new_shows_nothing_but_stamps(window, work_calls, monkeypatch):
-    monkeypatch.setattr(catalogue, "fetch", lambda timeout=10: parsed(entry("hello", version="0.1.0")))
+    monkeypatch.setattr(catalog, "fetch", lambda timeout=10: parsed(entry("hello", version="0.1.0")))
     deliver(window, "ask")
     assert window.toast.shown == [] and not updates.check_due()
 
@@ -289,7 +289,7 @@ def test_the_tab_flags_a_withdrawn_version(app, tmp_path):    # noqa: F811
     assert settings_plugins.WITHDRAWN_NOTE in all_text(row)
     write_cache(entry("hello", version="0.1.0"))
     assert PluginsTab(app).rows["hello"].withdrawn_label is None
-    (loader.plugins_dir() / catalogue.CACHE_NAME).unlink()
+    (loader.plugins_dir() / catalog.CACHE_NAME).unlink()
     assert PluginsTab(app).rows["hello"].withdrawn_label is None            # no list: nothing known
 
 
@@ -300,6 +300,6 @@ def test_help_check_for_updates_offers_a_plugin_update_even_when_updates_are_off
 
 
 def test_help_check_for_updates_says_when_the_plugins_are_up_to_date(window, work_calls, monkeypatch):
-    monkeypatch.setattr(catalogue, "fetch", lambda timeout=10: parsed(entry("hello", "Hello", version="0.1.0")))
+    monkeypatch.setattr(catalog, "fetch", lambda timeout=10: parsed(entry("hello", "Hello", version="0.1.0")))
     maintenance.on_plugin_updates_done(window, maintenance.plugin_update_work("ask"), manual=True)
     assert window.asked == [] and any("up to date" in text for text, _ in window.toast.shown)

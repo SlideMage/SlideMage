@@ -43,12 +43,12 @@ presenter's screen during a talk is `PresenterWindow` in `audience_window.py`, s
   deck's), and for every page reads the characters with their boxes (`page.get_text("rawdict")`) from the slide
   half, and from the notes half when the PDF has one. Each page becomes one searchable string per part, plus a list
   that maps each character of that string to its box (in slide fractions 0..1, like `Link.rect`).
-- **Normalising** (both the text and the query): Unicode NFKD, combining marks dropped (accents), `casefold()`;
+- **Normalizing** (both the text and the query): Unicode NFKD, combining marks dropped (accents), `casefold()`;
   ligatures (ﬁ, ﬂ) come apart through NFKD; any run of whitespace, and line ends, become one space. A word
   hyphenated at a line end (`exam-` / `ple`) is joined when the hyphen is the last character of its line (small
-  heuristic, tested). The mapping keeps every normalised character pointing at the box of its source character.
+  heuristic, tested). The mapping keeps every normalized character pointing at the box of its source character.
 - `FindIndex.search(query, notes=True) -> list[Hit]`: the notes are always indexed (cheap); `notes=False` leaves
-  them out of the search, so the switch (section 3) needs no rebuild. Plain substring search of the normalised query (no regular expressions,
+  them out of the search, so the switch (section 3) needs no rebuild. Plain substring search of the normalized query (no regular expressions,
   no whole-word option in the first version). Empty or one-character queries return nothing.
 - **Grouping by slide:** with a `FrameMap`, the pages of one frame give **one** `Hit`: the slide number, the page to
   jump to, the boxes to highlight on that page, a line of context (about 60 characters around the first match) and
@@ -122,11 +122,11 @@ presenter's screen during a talk is `PresenterWindow` in `audience_window.py`, s
 1. **Measure** index building and thumbnail rendering on a large presenter PDF and a plain PDF (time per page,
    memory), and the longest single page read, i.e. the longest the GUI thread could wait while the background build
    runs during a talk.
-2. **`find_index.py`** with normalising, the character-to-box mapping, the search and the grouping by frame;
+2. **`find_index.py`** with normalizing, the character-to-box mapping, the search and the grouping by frame;
    unit tests (below). No Qt.
 3. **`PresentationDeck.render_thumbnail`** with its own small cache.
 4. **Controller and settings:** Ctrl+F before the `F` branch in `key_press`; the background build started shortly
-   after `start()`, cancelled in `end()`; `open_find()`, `jump_to_hit(hit)`; the Find button in `_toolbar`;
+   after `start()`, canceled in `end()`; `open_find()`, `jump_to_hit(hit)`; the Find button in `_toolbar`;
    `find_in_notes` in `PresentationSettings` and on the settings page.
 5. **`find_panel.py`:** the overlay, field, notes switch, grid, delegate with highlights and context, keys,
    debounce, the "Reading the slides…" state, "No slide contains “…”" when nothing is found.
@@ -158,7 +158,7 @@ presenter's screen during a talk is `PresenterWindow` in `audience_window.py`, s
   - a single click selects a hit without moving; a double-click jumps.
   - a jump while the projector is frozen moves the presenter's page and leaves `frozen_page` as it was.
   - the notes switch changes the hits at once and is saved in the settings.
-  - the background build starts after `start()` without blocking it, and is cancelled when the presentation ends
+  - the background build starts after `start()` without blocking it, and is canceled when the presentation ends
     during it; Find opened before it is ready sets the hurry event (the worker stops pausing between pages; Find
     opened before the start delay starts the build at once), shows the reading state, then the hits.
   - thumbnails do not evict the main render cache.

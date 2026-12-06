@@ -4,7 +4,7 @@
 and the actions on them.
 
 * Open: look at a version in the Source view (a frozen one is read-only).
-* Make current: restore the selected file through CentreColumn.revise().
+* Make current: restore the selected file through CenterColumn.revise().
 * "<deck> uses": pin the open deck's calls of the slide to a version, or let them follow the
   current one again (slide_usage.set_pin(); an edit of the deck, so it can be undone).
 * Update Version: make the current content a frozen version through the same revision handler, as the Source view's Update Version button does.

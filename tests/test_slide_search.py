@@ -32,9 +32,9 @@ def test_a_hit_names_the_file_the_line_and_the_text_around_the_match(root):
     assert [h.line for h in hits] == [3, 1, 1, 2]
 
 
-def test_a_blank_query_matches_nothing_and_a_cancelled_search_stops(root):
+def test_a_blank_query_matches_nothing_and_a_canceled_search_stops(root):
     assert slide_search.search_project("  ", root) == []
-    assert slide_search.search_project("citation", root, cancelled=lambda: True) == []
+    assert slide_search.search_project("citation", root, canceled=lambda: True) == []
     seen = []
-    slide_search.search_project("citation", root, cancelled=lambda: seen.append(1) or len(seen) > 2)
+    slide_search.search_project("citation", root, canceled=lambda: seen.append(1) or len(seen) > 2)
     assert len(seen) == 3

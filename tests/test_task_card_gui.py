@@ -119,7 +119,7 @@ def test_review_apply_check_preview_done(asked, monkeypatch):
     assert "The old preview is marked as older." in state(env)
     assert shown_buttons(env) == [] and slide_file(env).editor.text() == LF
     (work,) = env.window.running_ai_work()
-    assert work.stop is not None                                                  # a render can be cancelled
+    assert work.stop is not None                                                  # a render can be canceled
     gate.set()
     wait_until(phase_is(env, model.DONE))
     assert state(env) == f"Changed 1 line in {FILE}. The preview is current."
@@ -192,7 +192,7 @@ def test_a_failed_preview_keeps_the_change_and_opens_the_source_or_the_log(fake)
     assert drawer.isVisibleTo(drawer.parentWidget())
     env.window.state.set_mode("preview")
     press(env, "Source")
-    assert env.window.state.mode == "source" and env.window.centre.path == env.path
+    assert env.window.state.mode == "source" and env.window.center.path == env.path
     press(env, "Close")
     assert card(env) is None
 
@@ -201,11 +201,11 @@ def test_stopping_the_render_ends_the_card_done_without_a_preview(fake, monkeypa
     env = fake.env
     gate = threading.Event()
 
-    def cancelled(*_args, **_kwargs):
+    def canceled(*_args, **_kwargs):
         gate.wait(5)
         raise RuntimeError("Preview canceled")
 
-    monkeypatch.setattr(area(env).workspace, "render_preview", cancelled)
+    monkeypatch.setattr(area(env).workspace, "render_preview", canceled)
     break_slide(env)
     fake.reply({"answer": FIX})
     click(env, "Fix LaTeX errors")
@@ -238,7 +238,7 @@ def test_undo_of_a_closed_translation_goes_back_to_the_backup(outdated):  # noqa
     assert "It stays linked to the English slide." in settled(env)
     written = outdated.partner.read_bytes().decode()
     assert written.startswith(GERMAN_HEADER) and "\\setSlideVersion{1-0-0+}" in written and "Erster Punkt!" in written
-    assert env.window.centre.path == env.path and "Undo" in shown_buttons(env)
+    assert env.window.center.path == env.path and "Undo" in shown_buttons(env)
     press(env, "Undo")
     assert outdated.partner.read_bytes() == before and card(env) is None
 

@@ -80,7 +80,7 @@ from ...ai import (ai_profile, routes, image_tasks, task_result, tasks as ai_tas
 from ...ai.agent_types import EditApplied
 from ...ai.tools.base import ToolError
 from ...ai.tools.edits import write_text
-from ...ai.task_result import CANCELLED, DONE, FAILED, NOTHING, Outcome
+from ...ai.task_result import CANCELED, DONE, FAILED, NOTHING, Outcome
 from ...batch_result import DRAFT, TRANSLATE, BatchResult
 from .. import background
 from ..ai_models import confirm_if_new
@@ -94,14 +94,14 @@ from .task_card_model import TaskCard
 CONFLICT = "The slide changed while Claude worked."
 _VERBS = {ai_tasks.TRANSLATE.name: "Translating", ai_tasks.UPDATE_TRANSLATION.name: "Updating",
           ai_tasks.FIX_LATEX.name: "Fixing", image_tasks.DESCRIBE.name: "Describing",
-          image_tasks.TRANSLATE.name: "Translating", ai_tasks.SUMMARISE.name: "Summarising",
+          image_tasks.TRANSLATE.name: "Translating", ai_tasks.SUMMARIZE.name: "Summarizing",
           ai_tasks.READABLE.name: "Making readable", ai_tasks.REWRITE.name: "Rewriting",
           ai_tasks.PROOFREAD_SELECTION.name: "Proofreading"}
 # What each task is, for the route's models (ai_profile.TASKS).
 KINDS = {ai_tasks.TRANSLATE.name: ai_profile.TRANSLATION, ai_tasks.UPDATE_TRANSLATION.name: ai_profile.TRANSLATION,
          image_tasks.TRANSLATE.name: ai_profile.TRANSLATION, image_tasks.DESCRIBE.name: ai_profile.IMAGE_DESCRIPTION,
          **dict.fromkeys((ai_tasks.FIX_LATEX.name, ai_tasks.PROOFREAD.name, ai_tasks.CONCISE.name,
-                          ai_tasks.TITLE.name, ai_tasks.NOTE.name, ai_tasks.SUMMARISE.name,
+                          ai_tasks.TITLE.name, ai_tasks.NOTE.name, ai_tasks.SUMMARIZE.name,
                           ai_tasks.READABLE.name, ai_tasks.REWRITE.name, ai_tasks.PROOFREAD_SELECTION.name),
                          ai_profile.FIXES)}
 # The tasks that also run on a provider, as the Add slide sheet and the Images page do (see the docstring).
@@ -114,7 +114,7 @@ CARD_TASKS = (ai_tasks.TRANSLATE, ai_tasks.UPDATE_TRANSLATION, ai_tasks.FIX_LATE
 _NAMES = {ai_tasks.TRANSLATE.name: "Translating a slide", ai_tasks.UPDATE_TRANSLATION.name: "Updating a translation",
           ai_tasks.FIX_LATEX.name: "Fixing LaTeX errors", ai_tasks.PROOFREAD.name: "Proofreading",
           ai_tasks.CONCISE.name: "Making a slide more concise", ai_tasks.TITLE.name: "Retitling a slide",
-          ai_tasks.NOTE.name: "Adding a speaker note", ai_tasks.SUMMARISE.name: "Summarising a deck",
+          ai_tasks.NOTE.name: "Adding a speaker note", ai_tasks.SUMMARIZE.name: "Summarizing a deck",
           ai_tasks.READABLE.name: "Making a slide readable", ai_tasks.REWRITE.name: "Rewriting a selection",
           ai_tasks.PROOFREAD_SELECTION.name: "Proofreading a selection",
           image_tasks.DESCRIBE.name: "Describing images", image_tasks.TRANSLATE.name: "Translating image descriptions"}
@@ -136,7 +136,7 @@ def prompt_for(ctx: ProjectContext, task: ai_tasks.Task, route: ai_profile.Route
     route = route or ai_profile.resolve(ctx, KINDS[task.name])
     found = routes.get(route.route)
     offer = getattr(found, "task_prompt", None)
-    if offer is None or not (task in CARD_TASKS or task is ai_tasks.SUMMARISE):
+    if offer is None or not (task in CARD_TASKS or task is ai_tasks.SUMMARIZE):
         return None
     return offer(routes.context(ctx, found.id), route, task.name, slide, language,
                  language_name=languages.name(language) if language else "", instruction=instruction, deck_path=deck)
@@ -205,7 +205,7 @@ def _id_slug(path: Path) -> str:
 
 
 def _focus_at(window, path: Path) -> _Focus:
-    file = window.centre.source.file_for(path)
+    file = window.center.source.file_for(path)
     raw = file.raw_text if file is not None else slide_source.read_text_exact(path)
     text = file.editor.text() if file is not None else slide_source.editor_text(raw)[0]
     return _Focus(path, _id_slug(path), text, raw)
@@ -213,7 +213,7 @@ def _focus_at(window, path: Path) -> _Focus:
 
 def _focus(window) -> _Focus | None:
     """The slide the Source view shows, if it is a slide's current file."""
-    path = window.centre.path
+    path = window.center.path
     if path is None or path.parent != window.project.slides_dir or not slide_language.is_current_file(path):
         return None
     return _focus_at(window, path)
@@ -261,7 +261,7 @@ def _describe_rows(window, paths) -> list[alt_blocks.SlideRow]:
     shared by slides on the first of them only."""
     entries, seen, rows = alt_images.load_store(window.project), set(), []
     for path in paths:
-        images = [image for image in _undescribed(_images_of(window.centre.slide_text(path), entries))
+        images = [image for image in _undescribed(_images_of(window.center.slide_text(path), entries))
                   if image not in seen]
         if images:
             seen.update(images)
@@ -343,7 +343,7 @@ def bubbles(window) -> list[Bubble]:
 def selection_of(window) -> Selection | None:
     """The text selected in the slide the Source view shows, when a task can work on it."""
     try:
-        return window.centre.source.selection()
+        return window.center.source.selection()
     except SelectionError:
         return None
 
@@ -380,19 +380,19 @@ def deck_bubbles(window) -> list[Bubble]:
     if rows:
         found.append(Bubble(image_tasks.DESCRIBE, f"Describe images ({sum(len(row.images) for row in rows)})",
                             tuple(row.path for row in rows)))
-    return found + [Bubble(ai_tasks.SUMMARISE, "Summarise this deck", tuple(paths))]
+    return found + [Bubble(ai_tasks.SUMMARIZE, "Summarize this deck", tuple(paths))]
 
 
 # Which of the tasks that fit come first in the header (the prototype: the translation, then shortening).
 PRIORITY = (ai_tasks.REWRITE, ai_tasks.PROOFREAD_SELECTION, ai_tasks.UPDATE_TRANSLATION, ai_tasks.TRANSLATE, ai_tasks.FIX_LATEX, ai_tasks.READABLE,
             ai_tasks.CONCISE, ai_tasks.PROOFREAD, ai_tasks.TITLE, ai_tasks.NOTE, image_tasks.DESCRIBE,
-            image_tasks.TRANSLATE, ai_tasks.SUMMARISE)
+            image_tasks.TRANSLATE, ai_tasks.SUMMARIZE)
 
 
 # What `bubbles` can offer, as palette commands; Make readable has its own command, which checks the slide first, and
 # the tasks on a selection theirs, which are there without a selection too.
-SLIDE_TASKS = tuple(task for task in PRIORITY if task not in (ai_tasks.SUMMARISE, ai_tasks.READABLE, *SELECTION_TASKS))
-DECK_TASKS = (*BATCH_TASKS, image_tasks.DESCRIBE, ai_tasks.SUMMARISE)                # what `deck_bubbles` can
+SLIDE_TASKS = tuple(task for task in PRIORITY if task not in (ai_tasks.SUMMARIZE, ai_tasks.READABLE, *SELECTION_TASKS))
+DECK_TASKS = (*BATCH_TASKS, image_tasks.DESCRIBE, ai_tasks.SUMMARIZE)                # what `deck_bubbles` can
 
 
 def contextual(found: list[Bubble], runner: "TaskRunner", limit: int = 2) -> list[Bubble]:
@@ -404,7 +404,7 @@ def contextual(found: list[Bubble], runner: "TaskRunner", limit: int = 2) -> lis
 def _capture_selection(window, task: ai_tasks.Task, instruction: str) -> _Capture:
     """REWRITE (as `instruction` says) or PROOFREAD_SELECTION on the text selected in the Source view now; SelectionError
     says why there is none to work on."""
-    chosen = window.centre.source.selection()
+    chosen = window.center.source.selection()
     path, text, start, end = chosen.path, chosen.text, chosen.start, chosen.end
     id_slug = _id_slug(path)
     codes = languages.project_languages(window.project).codes
@@ -446,7 +446,7 @@ def _capture(window, task: ai_tasks.Task, focus: _Focus | None, instruction: str
         id_slug = _id_slug(path)
         target = focus if path == focus.path else _focus_at(window, path)
         text = target.text
-        source = focus.text if source_path == focus.path else window.centre.slide_text(source_path)
+        source = focus.text if source_path == focus.path else window.center.slide_text(source_path)
         header, sent = slide_ids.split_header(text)
         request = ai_tasks.update_request(
             slide_versioning.strip_marker(slide_ids.body_of(source)), sent,
@@ -472,9 +472,9 @@ def _capture(window, task: ai_tasks.Task, focus: _Focus | None, instruction: str
 
 def _capture_summary(window, paths) -> _Capture:
     """The summary of the deck whose slides are `paths`: the request carries their bodies as they are now."""
-    bodies = [slide_versioning.strip_marker(slide_ids.body_of(window.centre.slide_text(path))) for path in paths]
+    bodies = [slide_versioning.strip_marker(slide_ids.body_of(window.center.slide_text(path))) for path in paths]
     deck = window.state.deck.path
-    return _Capture(ai_tasks.SUMMARISE, deck, DECK_LABEL, "", "", "", ai_tasks.summarise_request(bodies),
+    return _Capture(ai_tasks.SUMMARIZE, deck, DECK_LABEL, "", "", "", ai_tasks.summarize_request(bodies),
                     "", "", deck)
 
 
@@ -507,7 +507,7 @@ def _translate_on_provider(ctx: ProjectContext, provider, capture: _Capture, can
     text, error = slide_add.translate_body(ctx, provider, capture.sent)
     outcome = Outcome(FAILED, attempts=1)
     if cancel.is_set():
-        outcome.status = CANCELLED
+        outcome.status = CANCELED
     elif error:
         outcome.message = error
     else:
@@ -626,7 +626,7 @@ class TaskRunner(QObject):
         if not self.busy:
             return []
         if (card := self.card) is not None and card.phase in (card_model.APPLY, card_model.CHECK):
-            writing = card.phase == card_model.APPLY       # a write that has started finishes; a render can be cancelled
+            writing = card.phase == card_model.APPLY       # a write that has started finishes; a render can be canceled
             return [RunningWork(f"{_NAMES[card.task.name]} · {card.target}", card.route.label, False,
                                 None if writing else self.stop, "A file write that has started finishes" if writing else "")]
         if (batch := self._batch) is not None:
@@ -712,7 +712,7 @@ class TaskRunner(QObject):
                 self._tick()
                 self._pump()
                 return
-            elif task is ai_tasks.SUMMARISE:
+            elif task is ai_tasks.SUMMARIZE:
                 capture = _capture_summary(self._window, paths)
             else:
                 capture = images or _capture_images(self._window, task, paths)
@@ -747,7 +747,7 @@ class TaskRunner(QObject):
         """Show the route's conversation and let it type `text` into its input box. Nothing is sent: the user reads
         the prompt and sends it; when the surface cannot take it, the task row says so and nothing is queued."""
         window = self._window
-        window.centre.leave_page()                          # a page tab hides the right column
+        window.center.leave_page()                          # a page tab hides the right column
         self.hide_card()
         surface = window.assistant.surface_for(route.route)
         if surface is None or not surface.fill_prompt(text):
@@ -852,7 +852,7 @@ class TaskRunner(QObject):
                                                                  cancel, renders=self._workspace.preview_service(), log=window.log)
             except Exception as exc:  # noqa: BLE001 -- why the draft could not be measured is the card's text
                 if cancel.is_set():
-                    outcome.status = CANCELLED
+                    outcome.status = CANCELED
                 outcome.measured = card_model.first_error(str(exc))
             return outcome
 
@@ -939,7 +939,7 @@ class TaskRunner(QObject):
         """(status text, tone) of an outcome; a result is applied here."""
         if outcome.status == DONE:
             return self._apply(capture, outcome)
-        return {CANCELLED: ("Cancelled", "muted"), NOTHING: ("Nothing to change", "muted")}.get(
+        return {CANCELED: ("Canceled", "muted"), NOTHING: ("Nothing to change", "muted")}.get(
             outcome.status, (outcome.message, "error"))
 
     # -- batches -----------------------------------------------------------------------------------------
@@ -1064,7 +1064,7 @@ class TaskRunner(QObject):
         """The answer of a task on a slide: its proposal goes to Review, or, with Edit automatically, straight to
         Apply; no change, a stop and a failure end the card."""
         card = self.card
-        if outcome.status == CANCELLED:
+        if outcome.status == CANCELED:
             self._phase(card, card_model.STOPPED)
         elif outcome.status == NOTHING:
             self._phase(card, card_model.DONE, nothing=True, remark=outcome.note)
@@ -1144,7 +1144,7 @@ class TaskRunner(QObject):
         if (context := render_context(window, path)) is None:   # not a slide file: nothing to render
             return self._phase(card, card_model.DONE, preview_skipped=True)
         target, view, language = context
-        text = window.centre.slide_text(path)
+        text = window.center.slide_text(path)
         self._preview_cancel = cancel = threading.Event()
         self._phase(card, card_model.CHECK, where=f"{slide_language.bare_id(path.name)} · {VIEW_LABELS[view]} · {language}")
         self._preview = worker = background.run_in_background(
@@ -1166,7 +1166,7 @@ class TaskRunner(QObject):
             self._phase(card, end)
 
     def show_result(self) -> None:
-        """View DE version: the new slide in the centre column."""
+        """View DE version: the new slide in the center column."""
         self._workspace.show_slide(self.card.result_path)
 
     def run_again(self) -> None:
@@ -1179,7 +1179,7 @@ class TaskRunner(QObject):
         """What the card's proposal is compared with: the text the slide has now (a translation's source, the body that
         would be sent)."""
         capture, _text = self._proposal
-        text = self._window.centre.slide_text(capture.path)
+        text = self._window.center.slide_text(capture.path)
         return slide_versioning.strip_marker(slide_ids.body_of(text)) if capture.language else text
 
     def compare_texts(self) -> tuple[Path, str, str] | None:
@@ -1205,7 +1205,7 @@ class TaskRunner(QObject):
     def _apply(self, capture: _Capture, outcome: Outcome) -> tuple[str, str]:
         """Change the slide as the result of a batch item says, if it still has the captured text (a batch has no
         Review): (status text, tone)."""
-        if capture.task is ai_tasks.SUMMARISE:
+        if capture.task is ai_tasks.SUMMARIZE:
             self.summary.emit(outcome.text)
             return f"Done in {outcome.elapsed_s:.1f} s", "ok"
         try:
@@ -1228,15 +1228,15 @@ class TaskRunner(QObject):
         """A batch wrote the slide that the Preview shows from the buffer: render it again (no mode switch, no
         question); otherwise the preview offers it."""
         window = self._window
-        if (window.centre.path == capture.path and self._workspace.is_open(capture.path)
+        if (window.center.path == capture.path and self._workspace.is_open(capture.path)
                 and window.state.mode in ("preview", "split") and not _errors(window.project, new)):
-            window.centre.preview.render_buffer()
+            window.center.preview.render_buffer()
 
     def _fresh(self, capture: _Capture) -> bool:
         """Whether the slide still has the text the task was started on (and a translation still has no partner). The
         "+" an autosave put on the version line meanwhile is no change."""
         window = self._window
-        file = window.centre.source.file_for(capture.path)
+        file = window.center.source.file_for(capture.path)
         if file is not None:
             fresh = slide_versioning.without_plus(file.editor.text()) == slide_versioning.without_plus(capture.text)
         else:
@@ -1317,7 +1317,7 @@ class TaskRunner(QObject):
         try:
             if not created.path.is_file():
                 return f"The library slide {created.path.name} is missing."
-            if window.centre.is_dirty(path):
+            if window.center.is_dirty(path):
                 return f"{path.name} has unsaved edits. Save them before retrying."
             deck = deck_scan.deck_from_text(path, fileio.read_text_exact(path))
             if any(call.id_slug == created.id_slug for call in deck_language.active_calls(deck)):

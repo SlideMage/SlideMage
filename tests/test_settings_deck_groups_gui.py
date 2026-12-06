@@ -37,7 +37,7 @@ class FakeApp(QWidget):
         self.log = self.logged.append
         self.slide_list = SimpleNamespace(deck_edited=lambda path, summary, previous: self.undo.append(
             (path.name, summary, previous)))
-        self.centre = SimpleNamespace(unsaved=lambda _path: False)
+        self.center = SimpleNamespace(unsaved=lambda _path: False)
         self.reload_decks()
 
     def after_deck_edit(self, path, summary, entry):
@@ -217,7 +217,7 @@ def test_a_group_no_deck_carries_is_removed_after_a_question(ctx, section, monke
 
 
 def test_a_deck_with_unsaved_source_edits_keeps_its_tag_and_is_named(ctx, app, section, monkeypatch):
-    app.centre.unsaved = lambda path: path.name == "alpha.tex"
+    app.center.unsaved = lambda path: path.name == "alpha.tex"
     warned = []
     monkeypatch.setattr(QMessageBox, "warning", lambda _p, _t, text: warned.append(text))
     section.select("course")

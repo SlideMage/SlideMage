@@ -98,8 +98,8 @@ def test_profile_bullet_and_citation(qapp):
     bullet.setCurrentIndex(0)
     bullet.activated.emit(0)
     assert "SMBulletSymbol" not in editor.text()
-    _, grey = make_form(GRAYSCALE)
-    assert grey.layout_fields["SMBulletSymbol"].currentText() == "En dash"
+    _, gray = make_form(GRAYSCALE)
+    assert gray.layout_fields["SMBulletSymbol"].currentText() == "En dash"
     citation = form.layout_fields["SMCitationFormat"]
     citation.setCurrentText("default")
     citation.activated.emit(0)

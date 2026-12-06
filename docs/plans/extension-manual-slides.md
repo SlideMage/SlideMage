@@ -93,9 +93,9 @@ the first two characters are the extension's **block**, so one block holds 32 sl
 
 - `slide_ids.py`: `EXTENSION_FIRST_DIGITS = "3456789"`; `reserved_id_reason()` and `slide_edit` accept them;
   `mint_slide_id()` never hands them out for project slides.
-- **Allocation:** the website repository keeps `catalogue/manual-id-blocks.toml` (`"3b" = "plugin:ollama"`). A
+- **Allocation:** the website repository keeps `catalog/manual-id-blocks.toml` (`"3b" = "plugin:ollama"`). A
   block is reserved there before a release, also for a private extension (the Uni Graz theme) without listing it.
-  The catalogue's checks refuse an entry whose manifest block is not its own.
+  The catalog's checks refuse an entry whose manifest block is not its own.
 - **In a project:** an extension slide whose id the project already uses for a slide of its own (an old
   digit-first id) is not synced; the log and the extension's row say which.
 - **On a computer:** if two installed extensions claim the same block, both install, but only one's manual slides
@@ -109,7 +109,7 @@ the first two characters are the extension's **block**, so one block holds 32 sl
   standardframe with "What it adds / Setting up / Using it"; for a theme and a citation format the showcase slides of
   section 6, ready to compile.
 - **Required from each extension's next release (decision 9.4, user 2026-12-06):** once SlideMage supports manual
-  slides, the packing tools and the catalogue's checks refuse a release of a plugin, theme or citation format without
+  slides, the packing tools and the catalog's checks refuse a release of a plugin, theme or citation format without
   them: a new extension needs them from its first release, an existing one from the next version it ships. Releases
   already published stay valid and installable as they are.
 
@@ -130,7 +130,7 @@ nothing, so every unchanged file is `remove`, every changed one `kept`). `apply_
 `alt-text.json` keys are project paths, `media/extensions/<kind>-<key>/...`; only those count).
 
 **Implemented (2026-12-06):** `src/slidemage/extension_sync.py` (`plan`, `after_apply`, `write_region`,
-`region_stale`, `normalised_deck`, `block_clashes`); `bundled_copies.Part` got per-file `sources`; tests
+`region_stale`, `normalized_deck`, `block_clashes`); `bundled_copies.Part` got per-file `sources`; tests
 `tests/test_extension_sync.py`.
 
 Only projects whose manual is there (`decks/slidemage-manual.tex` exists and is not archived) get extension slides.
@@ -177,7 +177,7 @@ SlideMage rewrites what lies between the markers from the installed extensions, 
   ids, shipped with the bundled manual. The preamble region sets `\SMManualPartCSections` (number of chapters in Part
   C); the contents slide `1r2` shows a third heading, "Part C: Your extensions", when it is above zero.
 - **Hashing:** like the "Included in decks" header, the region's content is left out of the manual deck's hash
-  (normalised to empty), so an untouched deck still counts as unchanged and keeps getting manual updates.
+  (normalized to empty), so an untouched deck still counts as unchanged and keeps getting manual updates.
 - **A deck without markers** (an older manual, or one the user changed so it is `kept`): SlideMage inserts the body
   markers before `\section{Appendix: Reference}`, else before `\end{document}`, and the preamble markers before
   `\begin{document}`, and says so once.
@@ -247,7 +247,7 @@ one biblatex set-up. So SlideMage renders them separately and the slides show th
 | `\SMThemeColors{<key>}[<mode>]` | the role colors and the palette as swatches with name and hex value | `media/extensions/theme-<key>/colors-<mode>.tex` |
 | `\SMCitationSample{<key>}[<page>]` | page 1: a table "what you type / what you get" for `\cite`, `\parencite`, `\textcite`, `\footcite`, `\citeauthor`, `\citeyear`, several authors, a page range; page 2: the reference list of the same five sources | `media/extensions/citation-<key>/sample.pdf` |
 
-Each macro draws a grey box "Sample is being prepared" when its file is missing, so the manual always compiles.
+Each macro draws a gray box "Sample is being prepared" when its file is missing, so the manual always compiles.
 
 ### 6.2 What SlideMage renders
 
@@ -279,7 +279,7 @@ The pictures are rendered locally, in the background, so that the manual is norm
   `media/extensions/<kind>-<key>/`, which takes no time; 20 projects cost one render.
 - **Triggers**, each queuing a render only when the cache has none for the current (extension version, SlideMage
   version):
-  1. right after a theme or citation format is installed or updated (also from Add from file, the catalogue, a
+  1. right after a theme or citation format is installed or updated (also from Add from file, the catalog, a
      GitHub update);
   2. at every app start, a few seconds after the window is up, for every installed one (this covers a SlideMage
      update, which changes the framework, and a cache someone deleted);
@@ -291,7 +291,7 @@ The pictures are rendered locally, in the background, so that the manual is norm
 - **When it finishes:** the files are copied into the open project's manual at once; the manual's background slide
   previews of the slides that show them become stale through their dependencies and are rendered again. Other
   projects get the copy at their next sync.
-- **Opened too early:** the macros draw their grey "Sample is being prepared" box; the slide updates by itself when
+- **Opened too early:** the macros draw their gray "Sample is being prepared" box; the slide updates by itself when
   the render lands. After a failure the box says "Sample could not be made: <reason>" (the macros read
   `failed.json`'s reason, copied as a one-line `.tex`), and the extension's row in Settings → Extensions shows it with a
   **Try again** button.
@@ -336,7 +336,7 @@ lists are comma lists (`[1,2,3]`), not ranges.
    three packing tools with `--scaffold-manual`; tests with good and broken packages.
 3. **Manual deck:** markers, three chapter dividers, Part C on the contents slide, the three macros with their
    placeholders.
-4. **Sync:** extension parts in `bundled_copies.py`, the managed region (write, hash normalisation, marker
+4. **Sync:** extension parts in `bundled_copies.py`, the managed region (write, hash normalization, marker
    insertion), ids and alt text, triggers in `maintenance.py` and in the install/remove paths; tests for add,
    update, removal, user-changed slide, moved line, missing markers, block clash.
 4a. **Read-only manual:** `slide_protection.manual_reason`, every path of 5.4, the author switch, the one-time copy
@@ -344,7 +344,7 @@ lists are comma lists (`[1,2,3]`), not ranges.
 5. **Renders:** theme frames and colors, the citation sample deck and its `.bib`, the per-computer cache and its
    triggers (6.3), background scheduling, re-render on
    version change.
-6. **Docs and catalogue:** the guides, `manual-id-blocks.toml` and its check in the website repository, the plugin
+6. **Docs and catalog:** the guides, `manual-id-blocks.toml` and its check in the website repository, the plugin
    template.
 7. **Content:** the slides of section 7, one release of each extension.
 

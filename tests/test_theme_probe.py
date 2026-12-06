@@ -263,7 +263,7 @@ def test_a_click_on_the_slide_tells_the_role_and_asks_where_several_are(qapp, tm
     assert view.usage_label.text() == ""
     view.pick_at(None, QPoint(0, 0))                    # beside the page
     assert len(picked) == 2
-    # the label's point to the page's fractions: the picture is centred in its label
+    # the label's point to the page's fractions: the picture is centered in its label
     view.show_page(3)
     pixmap = view.image.pixmap()
     left = (view.image.width() - pixmap.width()) / 2

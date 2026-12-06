@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""needs_tex / needs_programs (tex_needs.py): reading them from manifests and the catalogue, the check, the way to
+"""needs_tex / needs_programs (tex_needs.py): reading them from manifests and the catalog, the check, the way to
 install, and the install itself."""
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from slidemage import citations, tex_needs, themes
-from slidemage.plugins import catalogue
+from slidemage.plugins import catalog
 from slidemage.plugins.manifest import ManifestError, read_manifest
 from slidemage.tex_needs import Manager, Needs, NeedsError, ProgramNeed, TexNeed
 
@@ -128,7 +128,7 @@ def test_needs_add_up_without_duplicates():
     assert tex_needs.describe(a + b) == "TeX packages x, y; program pandoc"
 
 
-# -- the catalogue
+# -- the catalog
 
 def _entry(**extra):
     return {"id": "my-plugin", "name": "My plugin", "summary": "Does things.", "homepage": "https://example.org",
@@ -139,28 +139,28 @@ def _entry(**extra):
                           "sha256": "a" * 64, "size": 10, "published": "2026-11-30"}]}
 
 
-def _catalogue(plugin):
+def _catalog(plugin):
     return {"schema": 1, "generated": "2026-11-30T00:00:00Z", "plugins_page": "https://slidemage.org/plugins/",
             "plugins": [plugin]}
 
 
-def test_the_catalogue_carries_the_needs():
-    parsed = catalogue.parse(_catalogue(_entry(needs_tex=[{"file": "x.sty", "package": "x"}],
+def test_the_catalog_carries_the_needs():
+    parsed = catalog.parse(_catalog(_entry(needs_tex=[{"file": "x.sty", "package": "x"}],
                                                needs_programs=["pandoc"])))
     assert parsed.plugins[0].tex_needs == Needs((TexNeed("x.sty", "x"),), (ProgramNeed("pandoc"),))
-    assert catalogue.parse(_catalogue(_entry())).plugins[0].tex_needs == tex_needs.NO_NEEDS
+    assert catalog.parse(_catalog(_entry())).plugins[0].tex_needs == tex_needs.NO_NEEDS
 
 
-def test_a_catalogue_entry_with_bad_needs_is_left_out():
-    assert catalogue.parse(_catalogue(_entry(needs_tex=[{"file": "x.sty", "package": "rm -rf"}]))).plugins == []
+def test_a_catalog_entry_with_bad_needs_is_left_out():
+    assert catalog.parse(_catalog(_entry(needs_tex=[{"file": "x.sty", "package": "rm -rf"}]))).plugins == []
 
 
 def test_the_fixture_schema_accepts_the_needs():
     jsonschema = pytest.importorskip("jsonschema")
     import json
-    schema = json.loads((Path(__file__).parent / "fixtures" / "catalogue" / "plugins-index.schema.json")
+    schema = json.loads((Path(__file__).parent / "fixtures" / "catalog" / "plugins-index.schema.json")
                         .read_text(encoding="utf-8"))
-    jsonschema.validate(_catalogue(_entry(needs_tex=[{"file": "x.sty", "package": "x"}], needs_programs=["pandoc"])),
+    jsonschema.validate(_catalog(_entry(needs_tex=[{"file": "x.sty", "package": "x"}], needs_programs=["pandoc"])),
                         schema)
 
 
@@ -315,12 +315,12 @@ def test_install_without_argv_does_nothing():
     assert not ok
 
 
-def test_install_can_be_cancelled(tmp_path):
+def test_install_can_be_canceled(tmp_path):
     script = tmp_path / "slow.py"
     script.write_text("import time\nfor i in range(100):\n    print(i, flush=True)\n    time.sleep(0.05)\n",
                       encoding="utf-8")
-    ok, why = tex_needs.install(Manager("tlmgr", argv=(sys.executable, str(script), "pkg")), cancelled=lambda: True)
-    assert not ok and why == "Cancelled."
+    ok, why = tex_needs.install(Manager("tlmgr", argv=(sys.executable, str(script), "pkg")), canceled=lambda: True)
+    assert not ok and why == "Canceled."
 
 
 def test_needs_error_is_a_value_error():

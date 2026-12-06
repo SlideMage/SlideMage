@@ -17,7 +17,7 @@ def test_without_ai_the_editor_saves_source_descriptions_and_manual_translations
     window = build_window(monkeypatch, ctx)
     window.show()
     window.open_slide_editor(slide)
-    source = window.centre.source.current
+    source = window.center.source.current
     assert source.ask_ai_button.isHidden()
     source.editor.insertPlainText("% manual edit\n")
     assert source.write_now() and "% manual edit" in slide.read_text()
@@ -37,7 +37,7 @@ def test_without_ai_the_editor_saves_source_descriptions_and_manual_translations
 
     deck = next(d for d in deck_scan.scan_decks(ctx) if d.name == "test")
     position, indent = deck_editor.append_position(deck)
-    sheet = AddSlideSheet(window, deck, position, indent, where="at the end", is_dirty=window.centre.unsaved,
+    sheet = AddSlideSheet(window, deck, position, indent, where="at the end", is_dirty=window.center.unsaved,
                           source="translate", slide="abc-EN-Hello", target="DE")
     sheet.show()
     wait_until(lambda: sheet.picked() == "abc-EN-Hello")

@@ -178,7 +178,7 @@ class RenderRequest:
         self.delivered.set()
         self.done.set()
 
-    def cancelled(self):
+    def canceled(self):
         """Whether the shared build has stopped, independent of individual waiters."""
         return self.cancel.is_set()
 
@@ -403,7 +403,7 @@ class RenderService:
                     manifest.entries.sort()
                     try:
                         with timing.span('preview.pages'):
-                            pages = renderer.rasterise(pdf, cancel)
+                            pages = renderer.rasterize(pdf, cancel)
                         if not pages:
                             raise RuntimeError('Render failed: the render has no pages (the slide is not typeset in this view)')
                         key = renderer.store_render(unit, pdf, pages, manifest, evidence)

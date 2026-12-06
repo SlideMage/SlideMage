@@ -49,7 +49,7 @@ def parse_nav(text: str, page_count: int) -> Optional[FrameMap]:
 
 
 def from_labels(labels: Optional[Sequence[str]]) -> Optional[FrameMap]:
-    """The frames of a PDF whose page labels are beamer's frame numbers: neighbouring pages with the same label
+    """The frames of a PDF whose page labels are beamer's frame numbers: neighboring pages with the same label
     are the reveal steps of one frame. None when that tells nothing: no labels, an empty one, every page its
     own frame (the page numbers say as much), or a single label for a PDF of several pages."""
     if not labels or any(not label for label in labels):

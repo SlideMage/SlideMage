@@ -126,8 +126,8 @@ class PresentationDeck:
         slide = self.slide_rect(page)
         for item in self._doc[page].get_links():
             rect = pymupdf.Rect(item["from"])
-            centre = pymupdf.Point((rect.x0 + rect.x1) / 2, (rect.y0 + rect.y1) / 2)
-            if not slide.contains(centre):
+            center = pymupdf.Point((rect.x0 + rect.x1) / 2, (rect.y0 + rect.y1) / 2)
+            if not slide.contains(center):
                 continue
             normal = (max(0.0, (rect.x0 - slide.x0) / slide.width), max(0.0, (rect.y0 - slide.y0) / slide.height),
                       min(1.0, (rect.x1 - slide.x0) / slide.width), min(1.0, (rect.y1 - slide.y0) / slide.height))
@@ -161,7 +161,7 @@ class PresentationDeck:
         return text.split("\n", 1)[0] if text else ""
 
     def slide_text(self, page: int) -> str:
-        """The text of the slide half only (not the notes), for recognising a slide again."""
+        """The text of the slide half only (not the notes), for recognizing a slide again."""
         return self._doc[page].get_text(clip=self.slide_rect(page)).strip()
 
     def close(self) -> None:

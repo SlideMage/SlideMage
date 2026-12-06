@@ -254,7 +254,7 @@ def test_the_gate_waits_for_a_compile_a_dialog_and_the_preview(window, monkeypat
     with monkeypatch.context() as patch:
         patch.setattr(type(window.compile), "running", property(lambda self: True))
         assert controller._busy_reasons() == ["a compile"]
-    window.centre.preview._busy = True
+    window.center.preview._busy = True
     assert controller._busy_reasons() == ["the Preview"]
 
 
@@ -327,7 +327,7 @@ def test_the_status_row_keeps_its_layout_on_refresh_and_the_dial_opens_status(wi
     corner = controller.dial.mapTo(window, QPoint(0, 0))
     assert corner.y() > window.height() // 2
     dial = QRect(corner, controller.dial.size())
-    slide_id = window.centre.preview._id
+    slide_id = window.center.preview._id
     assert not dial.intersects(QRect(slide_id.mapTo(window, QPoint()), slide_id.size()))
     controller.dial.clicked.emit()
     dialog = controller._status_dialog
@@ -468,7 +468,7 @@ def test_a_deck_compile_gives_the_preview_and_the_thumbnails_its_pages_with_back
 def test_interrupting_the_sweep_keeps_the_build_the_pane_waits_for(window, monkeypatch):
     started, release = threading.Event(), threading.Event()
     r = window.background.renderer
-    service = window.centre.preview._renders
+    service = window.center.preview._renders
     assert r.renders is service and service.renderer(window.project) is r and r.store is window.background.store
     tex = FakeTeX(window.project)
 
@@ -522,7 +522,7 @@ def test_the_pane_shows_the_choosers_current_and_previous_page(window, monkeypat
                   and PreviewRequest(t, SourceRevision.capture(t.source_path), "instructor", "EN").complete)
     target = replace(target, deck=deck, needs_context=('contents',))
     renderer = window.background.renderer
-    preview = window.centre.preview
+    preview = window.center.preview
     assert preview._renders is renderer.renders
     unit = background_renders.render_key.unit_for(target, "instructor", "EN")
     dependency = tmp_path / 'picture.tex'

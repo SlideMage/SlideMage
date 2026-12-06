@@ -30,7 +30,7 @@ def find_update(current: str = VERSION_NUMBER):
     Raises updater.UpdateError when GitHub cannot be reached."""
     from .. import updater
 
-    releases = updater.fetch_releases(flavour=updater.PRESENTER)
+    releases = updater.fetch_releases(flavor=updater.PRESENTER)
     return updater.plan_update(releases, current, need_asset=True).latest
 
 

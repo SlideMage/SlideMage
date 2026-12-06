@@ -139,7 +139,7 @@ class WindowHostUi:
         if window is None:
             return Focus(None, None, "slide")
         deck = window.state.deck
-        slide = window.centre.path
+        slide = window.center.path
         scope = "deck" if window.assistant.scope.current() == "deck" else "slide"
         return Focus(deck.path if deck is not None and not deck.is_test_deck else None,
                      slide if slide is not None and slide.parent.name == "slides" else None, scope)
@@ -170,7 +170,7 @@ class WindowHostUi:
             return None
 
         def blocker() -> str | None:
-            if window.centre.is_dirty(path):
+            if window.center.is_dirty(path):
                 return f"{path.name} has unsaved edits. Save them before editing the deck."
             return DIRTY_SHEET_MESSAGE if any(s.dirty() for s in self._sheets_of(path)) else None
 

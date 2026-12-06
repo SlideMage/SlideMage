@@ -6,11 +6,11 @@ A slide hyphenates in its language (SlideMage_base.tex, \\SM@hyphenation@load), 
 first in latex/hyphenation/ and only then in the TeX installation: shipped, they work without the distribution's
 language packages and break the same on every machine. This tool downloads the .pat.txt and .hyp.txt files of the
 languages in SlideMage_base.tex's table from one tagged release of hyph-utf8 (TAG), and writes NOTICES.txt with
-each file's original header (its copyright and licence; the .txt files carry none, and MIT and the custom licences
+each file's original header (its copyright and license; the .txt files carry none, and MIT and the custom licenses
 ask for the notice to travel with the file).
 
-LICENCES is the licence SlideMage distributes each file under, one of the file's own: where a file offers a choice,
-MIT, else LPPL 1.3c through the file's "or later". Romanian is left out: its header says "licence: [None]". A new
+LICENSES is the license SlideMage distributes each file under, one of the file's own: where a file offers a choice,
+MIT, else LPPL 1.3c through the file's "or later". Romanian is left out: its header says "license: [None]". A new
 language needs its row here, in SlideMage_base.tex's table and in REUSE.toml.
 
 usage: python tools/fetch_hyphenation_patterns.py [--out latex/hyphenation]
@@ -25,7 +25,7 @@ from pathlib import Path
 TAG = "CTAN-2024.12.31"
 BASE = f"https://raw.githubusercontent.com/hyphenation/tex-hyphen/{TAG}/hyph-utf8/tex/generic/hyph-utf8/patterns"
 
-LICENCES = {
+LICENSES = {
     "de-1996": "MIT", "fr": "MIT", "es": "MIT", "nl": "MIT", "lt": "MIT", "da": "MIT", "el-monoton": "MIT",
     "it": "MIT", "sl": "MIT", "uk": "MIT", "pl": "MIT", "ga": "MIT", "hi": "MIT", "et": "MIT",
     "ca": "LPPL-1.3c+", "hr": "LPPL-1.3c+", "sh-cyrl": "LPPL-1.3c+", "tr": "LPPL-1.3c+", "ru": "LPPL-1.3c+",
@@ -63,9 +63,9 @@ def main() -> None:
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     notices = [f"Hyphenation patterns from hyph-utf8 ({TAG}, https://github.com/hyphenation/tex-hyphen), as SlideMage\n"
-               "ships them in this folder. Each file is distributed under the licence named before its notice; the\n"
+               "ships them in this folder. Each file is distributed under the license named before its notice; the\n"
                "notice is the original file's header, unchanged.\n"]
-    for name, licence in LICENCES.items():
+    for name, license in LICENSES.items():
         patterns = fetch(f"{BASE}/txt/hyph-{name}.pat.txt")
         tex = fetch(f"{BASE}/tex/hyph-{name}.tex")
         if patterns is None or tex is None:
@@ -76,8 +76,8 @@ def main() -> None:
         if exceptions is not None:
             (args.out / f"hyph-{name}.hyp.txt").write_bytes(exceptions)
             files.append(f"hyph-{name}.hyp.txt")
-        notices.append(f"{'=' * 100}\n{', '.join(files)}: {licence}\n{'=' * 100}\n{header(tex.decode('utf-8'))}\n")
-        print(f"{', '.join(files)}: {licence}")
+        notices.append(f"{'=' * 100}\n{', '.join(files)}: {license}\n{'=' * 100}\n{header(tex.decode('utf-8'))}\n")
+        print(f"{', '.join(files)}: {license}")
     (args.out / "NOTICES.txt").write_text("\n".join(notices), encoding="utf-8", newline="\n")
 
 
