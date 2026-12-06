@@ -402,13 +402,13 @@ def test_check_refreshes_the_list_and_preserves_it_when_too_new(app, server):
     server.body = json.dumps(catalogue_json(entry("hello"))).encode()
     tab.check_button.click()
     idle(tab)
-    assert list(tab.available) == ["hello"] and "up to date" in tab.status.text()
+    assert list(tab.available) == ["hello"] and "up to date" in tab.plugin_status.text()
     assert (loader.plugins_dir() / catalogue.CACHE_NAME).is_file()
 
     server.body = json.dumps(catalogue_json(schema=2)).encode()
     tab.check_button.click()
     idle(tab)
-    assert tab.status.text() == "Update SlideMage to see plugins." and list(tab.available) == ["hello"]
+    assert tab.plugin_status.text() == "Update SlideMage to see plugins." and list(tab.available) == ["hello"]
 
 
 def test_check_for_plugins_offline_keeps_the_cache(app, monkeypatch):
@@ -417,8 +417,8 @@ def test_check_for_plugins_offline_keeps_the_cache(app, monkeypatch):
     tab = PluginsTab(app)
     tab.check_button.click()
     idle(tab)
-    assert "Could not load the plugin list" in tab.status.text() and "last list is shown" in tab.status.text()
-    assert tab.status.property("tone") == "error" and list(tab.available) == ["hello"]
+    assert "Could not load the plugin list" in tab.plugin_status.text() and "last list is shown" in tab.plugin_status.text()
+    assert tab.plugin_status.property("tone") == "error" and list(tab.available) == ["hello"]
 
 
 def test_plugins_page_link(app, monkeypatch):
@@ -463,6 +463,30 @@ def test_a_status_scrolls_up_to_where_it_is_shown(app, qapp):
     assert area.verticalScrollBar().value() == 0 and tab.status.isVisibleTo(tab)
     tab._say("")
     assert not tab.status.isVisibleTo(tab)
+    area.close()
+
+
+def test_check_for_updates_leaves_the_tab_where_it_is(app, qapp, monkeypatch):
+    """The check says what it does under the Plugins heading, so it does not scroll up to the status line (user,
+    2026-12-06); its button is a real button next to "Explore plugins on SlideMage.org"."""
+    write_cache(entry("hello"))
+    monkeypatch.setenv(catalogue.CATALOGUE_ENV, "http://127.0.0.1:9/index.json")
+    tab = PluginsTab(app)
+    area = QScrollArea()
+    area.setWidget(tab)
+    area.resize(700, 160)
+    area.show()
+    qapp.processEvents()
+    bar = area.verticalScrollBar()
+    bar.setValue(bar.maximum())
+    where = bar.value()
+    assert where > 0 and tab.page_button.text() == "Explore plugins on SlideMage.org"
+    tab.check_button.click()
+    assert tab.check_button.text() == "Checking…" and "Checking for updates" in tab.plugin_status.text()
+    idle(tab)
+    qapp.processEvents()
+    assert bar.value() == where and tab.plugin_status.text() and not tab.status.isVisibleTo(tab)
+    assert tab.check_button.text() == "Check for updates" and tab.check_button.isEnabled()
     area.close()
 
 

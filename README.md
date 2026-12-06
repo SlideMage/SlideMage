@@ -433,7 +433,7 @@ only when the list has something in it and once per computer. The recommended pl
 marked and come first. Nothing is ticked, except a plugin for a feature you used before (an API key, a model,
 a project with course links), which is ticked with the reason; a copy that had those features before offers
 them once as *These features are now plugins*. **Install selected** installs the ticked ones (then **Restart
-now**), **Install from file…** a plugin file, **See all plugins and what they do** opens
+now**), **Install from file…** a plugin file, **Explore plugins on SlideMage.org** opens
 https://slidemage.org/plugins/, **Not now** closes the sheet. A project with course links opened without the
 CampusOnline plugin shows a hint once, with **Open Extensions** and **Don't show again**.
 
@@ -463,11 +463,13 @@ first and the plugins below:
   sheet that shows its name, version and network lines. The release carries
   `<id>-<version>.smplugin` and its `.sha256`, tagged `v<version>`. Such a plugin is updated
   from its repository only (with the same daily check, **Update automatically** and *Install
-  now*, *Not now*, *Skip this version*); its row names the repository, has **Check for
-  update** and says why the last check failed.
+  now*, *Not now*, *Skip this version*, and **Check for updates**); its row names the
+  repository and says why the last check failed.
 - **Plugins**, available: the plugins of the list at https://slidemage.org/plugins/, each
   with its summary, what it needs and what it contacts on the network. **Install**
-  installs it; **Check for plugins** fetches the list again.
+  installs it. **Check for updates** on the Plugins heading fetches the list again and asks
+  the repositories of plugins from GitHub; a plugin with a newer release gets **Update to …**.
+  It says what it found under the heading, without scrolling the tab.
 - **Install from file…**: a `.smplugin` file that is not from the list. A sheet
   warns that it is not from the SlideMage plugin list and runs with your rights,
   and shows its name, version and network lines. Nothing is installed until you

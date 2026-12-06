@@ -109,7 +109,7 @@ class PluginOfferSheet(ModalSheet):
         page.body.addStretch(1)
         self.add_tab("Plugins", page, scroll=True)
 
-        self.page_button = Button("See all plugins and what they do", kind="ghost")
+        self.page_button = Button("Explore plugins on SlideMage.org")
         self.page_button.clicked.connect(lambda: self.open_url(self._plugins_page()))
         self.add_footer_note(self.page_button)
         self.file_button = self.add_button("Install from file…")
