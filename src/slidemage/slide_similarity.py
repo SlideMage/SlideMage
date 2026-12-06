@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Literal
 
 from . import (alt_images, bundled_copies, deck_context, deck_editor, deck_language, deck_scan,
-               languages, project, slide_language, slide_usage)
+               languages, slide_language, slide_usage)
 from .fileio import StaleFileError, write_texts
 from .project import ProjectContext
 from .tex_source import VERBATIM_ENV_RE, VERB_RE, blanked_verbatim, comment_start
