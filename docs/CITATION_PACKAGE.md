@@ -87,6 +87,13 @@ Rules (the app and the packing tool apply the same ones; a broken rule is refuse
   file exists, not its version. Use the inline form shown: a `[[needs_tex]]` table would swallow every key written below
   it, and a manifest with a top-level key inside a table is refused. `needs_programs` is refused here: TeX code cannot
   start a program.
+- **Checking the declaration:** `slidemage --self-test --compile --package <folder>` (from a checkout:
+  `python -m slidemage.package_selftest <folder>`) installs the citation format into a temporary folder and compiles it as the
+  manual does (its sample deck, with biber), then its manual slides; a TeX file it lacks is named, with the advice to declare its package
+  here. The repositories run it in CI on a minimal TeX Live (only SlideMage's own list and this `needs_tex`), through
+  SlideMage's reusable workflow: `.github/workflows/compile.yml` with
+  `jobs: compile: uses: SlideMage/SlideMage/.github/workflows/package-compile.yml@main` (the full caller is in that
+  workflow's header).
 
 ## The release asset
 
