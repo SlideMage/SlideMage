@@ -168,7 +168,7 @@ def run_install(parent: QWidget | None, manager: Manager, say: Callable[[str, bo
     cancel = threading.Event()
 
     def work(report):
-        return tex_needs.install(manager, on_line=lambda line: report(Progress(line[:120])), cancelled=cancel.is_set)
+        return tex_needs.install(manager, on_line=lambda line: report(Progress(line[:120])), canceled=cancel.is_set)
 
     def done(result, error) -> None:
         if error is not None:
@@ -180,7 +180,7 @@ def run_install(parent: QWidget | None, manager: Manager, say: Callable[[str, bo
             if ok:
                 say("The TeX packages are installed.", False)
             elif cancel.is_set():
-                say("The install was cancelled; what was installed so far stays.", False)
+                say("The install was canceled; what was installed so far stays.", False)
             elif tex_needs.download_failed(output):
                 if ask_retry(parent, manager):
                     run_install(parent, manager, say, then)

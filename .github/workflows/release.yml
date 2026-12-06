@@ -35,7 +35,7 @@ jobs:
   build:
     name: Build (${{ matrix.os }})
     # Code signing (docs/CODE_SIGNING.md): with the repository variable SLIDEMAGE_CODE_SIGNING = "on", the Windows
-    # build runs on the self-hosted runner labelled "certum", where SimplySign Desktop holds the Certum certificate,
+    # build runs on the self-hosted runner labeled "certum", where SimplySign Desktop holds the Certum certificate,
     # and signs every program it makes. Off (the variable unset): GitHub's runner, nothing signed, as before.
     # release.yml runs only for tags and manual starts, never for pull requests, so no outside code reaches that runner.
     runs-on: ${{ (matrix.os == 'windows-latest' && vars.SLIDEMAGE_CODE_SIGNING == 'on') && fromJSON('["self-hosted", "Windows", "certum"]') || matrix.os }}

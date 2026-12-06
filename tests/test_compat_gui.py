@@ -73,7 +73,7 @@ def window(root, monkeypatch, changes, choice, logged):
     win = QWidget()                              # the update's BusySheet needs a real parent
     win.boxes = boxes
     win.project, win.log, win.refresh_open_deck_editors = ProjectContext.at(root), logged.append, lambda: None
-    win.centre = SimpleNamespace(source=SimpleNamespace(dirty_files=lambda: [], flush_all=lambda: None))
+    win.center = SimpleNamespace(source=SimpleNamespace(dirty_files=lambda: [], flush_all=lambda: None))
     return win
 
 
@@ -109,7 +109,7 @@ def test_update_project_only_acknowledges_when_all_is_fixed(tmp_path, monkeypatc
 def test_update_is_refused_while_a_source_has_edits_that_could_not_be_saved(tmp_path, monkeypatch, qapp):
     root = make_project(tmp_path)
     win = window(root, monkeypatch, [BREAKING], project_compat.UPDATE, [])
-    win.centre.source.dirty_files = lambda: [object()]
+    win.center.source.dirty_files = lambda: [object()]
     maintenance.check_project_compat(win)
     assert b"\\old" in (root / "decks" / "course.tex").read_bytes()
 

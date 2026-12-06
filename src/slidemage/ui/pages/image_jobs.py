@@ -55,7 +55,7 @@ class Job(QThread):
         self.result.emit(self, outcome)
 
     def batch_result(self) -> BatchResult:
-        """What became of the batch so far; the images it did not reach were cancelled."""
+        """What became of the batch so far; the images it did not reach were canceled."""
         return BatchResult.of(self.kind, self.route, self.queue, self.outcomes)
 
 

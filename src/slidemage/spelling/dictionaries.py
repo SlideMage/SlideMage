@@ -4,7 +4,7 @@
 
 A dictionary lives in `<cache>/dictionaries/<key>/` (project.cache_dir(): this computer's folder for what can be
 fetched again, not roaming and never synced), once per user, not per project. A file counts as installed only when
-its size and SHA-256 are the catalogue's, so a damaged or half-written file is fetched again.
+its size and SHA-256 are the catalog's, so a damaged or half-written file is fetched again.
 
 The download keeps to the rules of the plugin installer: http(s) addresses only, the operating system's
 certificate store (tls_trust), a size cap, and the hash checked before the file is moved into place. It is
@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Optional
 
 from .. import fileio, project, tls_trust
-from .catalogue import DictFile, Dictionary
+from .catalog import DictFile, Dictionary
 from .checker import Report, SpellingUnavailable, sentence_start as _cap
 
 log = logging.getLogger("slidemage.spelling")
@@ -59,7 +59,7 @@ def _intact(path: Path, f: DictFile) -> bool:
 
 
 def missing(entry: Dictionary, base: Optional[Path] = None) -> list[DictFile]:
-    """The files of `entry` that are not there with the catalogue's size and hash."""
+    """The files of `entry` that are not there with the catalog's size and hash."""
     target = folder(entry, base)
     return [f for f in entry.files if not _intact(target / f.name, f)]
 

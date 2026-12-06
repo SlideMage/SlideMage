@@ -313,17 +313,17 @@ class TranslationLinks:
             for language, translation in translations:
                 if translation in slugs and self.own(slugs[translation]) == language != self.own(slug):
                     parents[translation].add(bare)
-        neighbours: dict[str, set[str]] = {bare: set(found) for bare, found in parents.items()}
+        neighbors: dict[str, set[str]] = {bare: set(found) for bare, found in parents.items()}
         for bare, found in parents.items():
             for parent in found:
-                neighbours[parent].add(bare)
+                neighbors[parent].add(bare)
         groups: dict[str, Group] = {}
         for start in slugs:
             if start in groups:
                 continue
             component, todo = {start}, [start]
             while todo:
-                for other in neighbours[todo.pop()] - component:
+                for other in neighbors[todo.pop()] - component:
                     component.add(other)
                     todo.append(other)
             roots = [bare for bare in component if not parents[bare]]

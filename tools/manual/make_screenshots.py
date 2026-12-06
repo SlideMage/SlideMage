@@ -131,7 +131,7 @@ class Shooter:
         """Show the focused slide's cached snapshot as a finished render, without the "Cached preview" note
         (a real render needs a full LaTeX build, which a throwaway copy has not got). The Preview's own lookup
         answers with that page as current for this slide (since v8.54.0 a held page is checked first)."""
-        preview = self.window.centre.preview
+        preview = self.window.center.preview
         target = preview._target
         found = preview._image(target)
         for _ in range(40):            # a stored page is looked up off the GUI thread: wait for it to arrive
@@ -182,7 +182,7 @@ class Shooter:
         self.save(sheet.grab(), name)
 
     def focus(self, slide_id: str, mode: str = "preview") -> None:
-        self.window.stack.setCurrentWidget(self.window.centre)
+        self.window.stack.setCurrentWidget(self.window.center)
         self.window.state.set_mode(mode)
         self.window.state.set_focused_slide(slide_id)
         self.settle(10)
@@ -332,7 +332,7 @@ def shot_images_page(shooter: Shooter) -> None:
     shooter.settle(20, 100)
     window.images_page.show_slide(PICTURE_SLIDE)
     shooter.window_shot("images-page")
-    window.stack.setCurrentWidget(window.centre)
+    window.stack.setCurrentWidget(window.center)
 
 
 def shot_sheets(shooter: Shooter) -> None:
@@ -351,11 +351,11 @@ def shot_sheets(shooter: Shooter) -> None:
     for index in range(sheet._tabs.count()):      # General, AI (with an AI plugin), ..., Plugins, plugins' own tabs
         shooter.sheet_shot(f"settings-{sheet._tabs.tabText(index).lower()}", sheet, index)
     sheet.close()
-    sheet = AddSlideSheet(window, deck, 0, "\t", where="after 1y8", is_dirty=window.centre.is_dirty)
+    sheet = AddSlideSheet(window, deck, 0, "\t", where="after 1y8", is_dirty=window.center.is_dirty)
     shooter.sheet_shot("add-slide", sheet)
     sheet.close()
     sheet = AddSlideSheet(window, deck, 0, "\t", where="after 1y8", source="existing",
-                         is_dirty=window.centre.is_dirty)
+                         is_dirty=window.center.is_dirty)
     shooter.sheet_shot("add-slide-existing", sheet)
     sheet.close()
     templates = [(key, key) for key in ("slidemage", "stress-test")]

@@ -10,7 +10,7 @@ the section frame's corrections and the pull-up of the frames the automatic Top 
 content (\\SMContentTopShift and the two columns corrections, measured from where the frame's body begins). This tool
 compiles the calibration deck (tests/fixtures/template_stress/decks/calibration.tex) with the profile under the
 SlideMage template, whose hooks are the catalog's defaults, measures the PDF and checks each derived value against
-the geometry its hooks ask for (the footer number's ink centred in the box, the label gap, the numeral slot and gap,
+the geometry its hooks ask for (the footer number's ink centered in the box, the label gap, the numeral slot and gap,
 the footnotes' clearance above the footer, the section bar's height, the first line of the three manual-top frames
 on the Top Margin). tools/check_layout.py then says whether the profile is clean.
 
@@ -357,7 +357,7 @@ def footer_text_gaps(page: fitz.Page, chrome: cl.Page, number: dict) -> tuple[fl
     dpi = 1152
     x0, x1 = number["bbox"][0] - 0.3, min(number["bbox"][2] + 0.3, chrome.w - 0.3)
     # The clip stays EDGE_INSET inside the box: its edge rows are antialiased against the canvas, and with a
-    # mid-grey box (the grayscale template's, v10.18.0) they differ from the box color by more than the threshold,
+    # mid-gray box (the grayscale template's, v10.18.0) they differ from the box color by more than the threshold,
     # which put "ink" on the box's edges and made the check pass whatever the number did.
     clip = fitz.Rect(x0, chrome.footer_top + EDGE_INSET, x1, chrome.h - EDGE_INSET)
     pix = page.get_pixmap(dpi=dpi, clip=clip, colorspace=fitz.csRGB, alpha=False)
@@ -464,7 +464,7 @@ def measure(deck: Deck, profile: str, framework: Path, template: str, project: P
         if number is not None:
             above, below = footer_text_gaps(probe, chrome, number)
             # \SMFooterTextDrop is derived from the digits' ink: the ink sits as far from the box's top edge as from its bottom
-            checks.append(Check("footer number centred in its box (gap above less gap below)", (above - below) * PT, 0.0,
+            checks.append(Check("footer number centered in its box (gap above less gap below)", (above - below) * PT, 0.0,
                                 f"the ink sits {above:.2f}pt below the box's top edge and {below:.2f}pt above its bottom",
                                 tolerance=2 * 0.15))
             edges.append(f"the frame number ends {(chrome.logo_right - number['bbox'][2]) * PT:+.2f}pt inside the logo's "
@@ -518,12 +518,12 @@ def measure(deck: Deck, profile: str, framework: Path, template: str, project: P
                             tolerance=0.1))
 
     # -- lists with labels: the gap between a label and the item's text (\SMLabelItemGap) --------------------------
-    labelled = deck.page("ZC5")
+    labeled = deck.page("ZC5")
     gap_em = em_default(tmpl, "SMLabelItemGap")
     if gap_em is None:
         gap_em = em_default(setup, "SMLabelItemGap")
-    if labelled is not None and gap_em is not None:
-        found = label_gap(labelled, deck.chrome(labelled).bar_bottom)
+    if labeled is not None and gap_em is not None:
+        found = label_gap(labeled, deck.chrome(labeled).bar_bottom)
         if found:
             worst = max(found, key=lambda f: abs(f[1] - gap_em * f[2]))
             checks.append(Check("label to item text (\\SMLabelItemGap)", worst[1], gap_em * worst[2],

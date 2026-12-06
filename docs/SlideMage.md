@@ -70,7 +70,7 @@ deck switcher offers the rest). From top to bottom and left to right:
   the deck's slides in sections, with thumbnails, status notes and the call variant;
   find-as-you-type, drag and drop, multi-select with a bulk bar, undo, right-click menus.
   Every edit goes through `deck_editor` and rescans the decks.
-- **Centre** (`centre.py`): **Preview** (`preview_view.py`), **Source** (`source_view.py`
+- **Center** (`center.py`): **Preview** (`preview_view.py`), **Source** (`source_view.py`
   on a `SourceEditor`, today the `LatexPlainTextEdit` of `source_editor.py`, with the lint
   line, help tooltips on SlideMage's LaTeX commands and their keys (`latex_help.py`, Shift+F1 at the text cursor,
   switched off in Settings -> General; v0.16.51), Insert (External elements with Hyperlink, QR -- the "Insert QR code" sheet of `ui/dialogs/qr_code.py`, which makes `\SMQRCode` calls; v8.62 -- and Code file; the Lists and Blocks submenus; Visibility; corner figure, text box, shrink lists, languages; every row with a hover text), Cite,
@@ -106,8 +106,8 @@ deck switcher offers the rest). From top to bottom and left to right:
   on the rendered pages, with no AI. `readability_pdf.read_pages` runs in the raster child (op `layout`; the GUI
   never opens the PDF): per page the visible text as lines (dominant size, color, box; invisible text such as the
   slide-id stamp and alt text is dropped), the placed raster images, the opaque fills (the background under the
-  text, the footer bar) and the vector figures (clusters of at least 12 paths). `readability.analyse` classifies
-  each line (the footer and the id stamp are not content): **figure text** (centre inside an image or figure),
+  text, the footer bar) and the vector figures (clusters of at least 12 paths). `readability.analyze` classifies
+  each line (the footer and the id stamp are not content): **figure text** (center inside an image or figure),
   **citation** (starts like a source or a footnote symbol of the template, or small print low on the slide or
   sideways, as `\source` sets it), **heading** (the title bar at the top, larger text in the upper third), else
   **body**; then applies the rules with the thresholds of the frozen `Thresholds` (all sizes are % of the slide
@@ -188,7 +188,7 @@ deck switcher offers the rest). From top to bottom and left to right:
   and "stopping…", the task card's phase text, the end of an image batch, AI setup's confirmations); the dialogs
   that run or configure AI show the route as a `ModeBadge` under their title (`ai_models.add_route_badge`).
 - **Top bar Tab order** (v8.15.1): Tab (Shift+Tab) follows the bar from left to right -- ⇤ slide list, deck switcher,
-  the AI switch, View as, EN | DE, Preview | Split | Source | Details, Compile PDF and its ▾, Library, ⇥ -- and goes on into the slide list, the centre and the assistant (`TopBar._set_tab_order`).
+  the AI switch, View as, EN | DE, Preview | Split | Source | Details, Compile PDF and its ▾, Library, ⇥ -- and goes on into the slide list, the center and the assistant (`TopBar._set_tab_order`).
   A segmented control is one stop (**←/→** change it); the deck switcher opens on the current deck with **Enter**,
   **Space** or **↓**, and **Esc** returns to it.
 - **Background previews** (`ui/workspace/background_previews.py`): the dial and the status text beside it both open the
@@ -313,10 +313,10 @@ this repository public -- then no token is needed.
 ## Images page
 
 Since 6.0 a full-width page (`ui/pages/images.py`; opened by *Image descriptions* in the menu, `Ctrl+K`, or a slide
-row's *Images* entry). Since 2026-11-30 it is a tab of the centre column, as the Library is (`docs/plans/page-tabs.md`):
+row's *Images* entry). Since 2026-11-30 it is a tab of the center column, as the Library is (`docs/plans/page-tabs.md`):
 its tab's x closes it, and while it is shown its list of slides takes the slide list's place in the left column and
 the side panels make room for it. Before 6.0 it was the
-third permanent tab (added 2026-08-14, labelled "Image descriptions" until 2026-08-15). It is where every image in the
+third permanent tab (added 2026-08-14, labeled "Image descriptions" until 2026-08-15). It is where every image in the
 project gets described for screen-reader users. The design, the decisions and the
 measured findings are in `ALT_TEXT_NOTES.md` (not part of this copy); the
 user-facing workflow is in the main README's "Describing images" section.
@@ -342,7 +342,7 @@ What matters when touching *this code*:
   at the click (`ai_profile.resolve`), and the backend is built from it once (`image_jobs.draft_job` /
   `translate_job`), so the AI switch moving mid-run changes nothing about it; its progress line reads "Image 2 of 4 ·
   file · route". `alt_draft.run_batch` / `run_translation_batch` settle every image as an `ItemOutcome`
-  (`batch_result.py`: done, kept, failed, cancelled); a run that ends, is stopped or is cancelled by *Stop and switch*
+  (`batch_result.py`: done, kept, failed, canceled); a run that ends, is stopped or is canceled by *Stop and switch*
   turns them into a `BatchResult` that `image_results.BatchResultView` shows (title "partly done" or "done", the
   route, a summary, a row per image, **Retry failed (n)** and Close). The same widget serves the assistant's image
   tasks (`TaskRunner.result`, `retry_failed`). The question before a batch, `image_results.question`, names the model,
@@ -374,7 +374,7 @@ What matters when touching *this code*:
   `slide_snapshot.py`) -- see those modules' own entries in the module map
   below. The Image descriptions *panel* and the page are the only writers of the
   image forms. Both show the citation field (`image_form.SOURCE_SPEC`, `translation_specs`,
-  `labelled_edit()`, `SourceStatus`: the same label, placeholder, review
+  `labeled_edit()`, `SourceStatus`: the same label, placeholder, review
   badge and *Mark reviewed*; the panel shows the language of the top bar).
   They are never visible together: `WorkspaceWindow._on_page_changed` saves the
   panel's pending edit when the page opens (`ensure_loaded()` reads the store
@@ -701,7 +701,7 @@ What matters when touching *this code*:
   settings…** sheet. Its **General** tab ends with a **Maintenance** group of three rows with
   a button each: *Deck snapshot* → **Create snapshot…**, *Previews* → **Rerender all** and
   *Slide versions* → **Update changed…** (the commands `create_snapshot`,
-  `rerender_deck_previews` and `update_deck_versions`). A button is greyed out when its
+  `rerender_deck_previews` and `update_deck_versions`). A button is grayed out when its
   command is not available; otherwise it asks about unsaved changes of the sheet, closes the
   sheet and runs the command through the command registry.
 - [`ui/dialogs/housekeeping.py`](../src/slidemage/ui/dialogs/housekeeping.py) --
@@ -809,7 +809,7 @@ What matters when touching *this code*:
   test failure). `_prune_stale_snapshots()` then deletes every cached
   file (`_SNAPSHOT_FILENAME_RE`, anchored to `slide_templates.TEMPLATES`'
   own display names) whose (template, bare id) isn't in that scan's
-  result any more -- skipped if the run was cancelled partway through, so
+  result any more -- skipped if the run was canceled partway through, so
   an aborted "Stop creation" doesn't delete caches based on a scan
   that never got to run its compiles. Wired into the Housekeeping
   commands (*Update slide previews*), reusing the same `self.compiling` busy-state machine (detached thread,
@@ -847,7 +847,7 @@ What matters when touching *this code*:
   buffer instead (Ctrl+Enter, or Ctrl+R in the Source view: whole slide, selection as frame or element, one reveal step),
   a presenter PDF or a transcript. The slide list's thumbnails now use the same verified
   final whole-slide image for the selected view and source/deck identity. Older matching
-  renders and shared Instructor references are labelled; region and individual-step
+  renders and shared Instructor references are labeled; region and individual-step
   previews can intentionally differ. See [Thumbnail and Preview consistency](PREVIEW_THUMBNAILS.md).
   Single-slide renders run on a worker thread through
   `preview_build.py`'s cached latexmk graph (see "Interactive preview builds" in the
@@ -971,7 +971,7 @@ What matters when touching *this code*:
     one-file build about 300 MB.
 - **The `ai/` package** (no Qt; since v9.1 the Claude Code, Anthropic API and Ollama routes are supplied by
   the Claude and Ollama plugins through `ai/routes.py`, so some modules named here now live with the plugins): `providers.py` (`ChatProvider`, `OllamaProvider`,
-  `AnthropicProvider`; both stream a tool-using turn, `ProviderError`, `Cancelled`),
+  `AnthropicProvider`; both stream a tool-using turn, `ProviderError`, `Canceled`),
   `ai_profile.py` (`resolve(ctx, task)`: the route and model of a request from the
   session's Local | Cloud mode, the cloud connection, the project's policy and the models
   per route and task; the once-per-project first-use flag), `resolver.py` (turns that
@@ -1193,7 +1193,7 @@ many in this run) -- confirmed directly as not what was wanted: for a
 single-deck compile that's always "1/1", which reads as frozen/not
 updating even while the log below it streams several separate "Run number
 N of rule 'lualatex'"/"...'biber /path/jobname'" lines. The user wanted
-those *reruns* themselves labelled as "Compile N" instead. Deliberately
+those *reruns* themselves labeled as "Compile N" instead. Deliberately
 **no fixed total on the other side of a slash** (a real design question,
 asked and answered directly by the user rather than assumed): latexmk
 decides how many lualatex/biber passes a compile actually needs as it

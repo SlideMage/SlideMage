@@ -122,10 +122,10 @@ def test_the_slide_lists_edit_runs_the_cleanup_and_one_undo_takes_back_deck_and_
     from PySide6.QtWidgets import QMessageBox
     monkeypatch.setattr(QMessageBox, "critical", lambda *_: None)
     monkeypatch.setattr(QMessageBox, "warning", lambda *_: None)
-    monkeypatch.setattr(window.centre, "is_dirty", lambda path: path == slide)
+    monkeypatch.setattr(window.center, "is_dirty", lambda path: path == slide)
     sl.undo()
     assert WORK.path.read_bytes() == (WORK.text + "x").encode() and slide.read_bytes() == b"after"
-    monkeypatch.setattr(window.centre, "is_dirty", lambda path: False)
+    monkeypatch.setattr(window.center, "is_dirty", lambda path: False)
     slide.write_bytes(b"external")
     sl.undo()
     assert WORK.path.read_bytes() == (WORK.text + "x").encode() and slide.read_bytes() == b"external"
@@ -138,8 +138,8 @@ def test_a_slide_with_edits_open_in_the_source_view_keeps_its_flag_until_they_ar
     sl = window.slide_list
     asked = []
     monkeypatch.setattr(reveal_steps, "drop_dead_final_flag", lambda ctx, id_slug: asked.append(id_slug))
-    monkeypatch.setattr(window.centre, "unsaved", lambda path: True)
+    monkeypatch.setattr(window.center, "unsaved", lambda path: True)
     assert sl._flag_cleanup(["abc-EN-Demo"])() is None and asked == []
-    monkeypatch.setattr(window.centre, "unsaved", lambda path: False)
+    monkeypatch.setattr(window.center, "unsaved", lambda path: False)
     sl._flag_cleanup(["abc-EN-Demo", "xyz-EN-Other"])()
     assert asked == ["abc-EN-Demo", "xyz-EN-Other"]

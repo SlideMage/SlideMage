@@ -221,7 +221,7 @@ def translation_call(deck: Deck, source_id_slug: str) -> Optional[deck_editor.Sl
     None when the deck does not call the source. A translation is called once: deck_language folds a separately
     listed partner into the slot of the original, wherever it stands, and resolves it for every repeat of the
     original, so a call per repeat would only add folded duplicates. The first call also keeps EN and DE
-    neighbours where the slide first appears."""
+    neighbors where the slide first appears."""
     source_id = slide_language.bare_id(source_id_slug)
     return next((call for call in deck_language.active_calls(deck) if call.id == source_id), None)
 

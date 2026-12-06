@@ -241,9 +241,9 @@ def prune_unused(project_root: Path, build_dir: Path, days=UNUSED_DAYS):
 # * biblatex writes the checksum of the .bbl it read into the .aux ("nohash" in the first run), and the logreq flags
 #   in .run.xml flip after biber ran; latexmk saw the .aux/.run.xml change and ran once more. It tracks the .bbl
 #   itself, so those lines are left out of its checksums.
-# * latexmk's name normalisation turns the build folder into Git-for-Windows Perl's /c/..., /tmp/... spelling while
+# * latexmk's name normalization turns the build folder into Git-for-Windows Perl's /c/..., /tmp/... spelling while
 #   LuaLaTeX's .fls says C:/...; latexmk then saw every helper file twice and the second name as newly in use.
-#   Previews give -outdir/-auxdir themselves, so nothing needs normalising.
+#   Previews give -outdir/-auxdir themselves, so nothing needs normalizing.
 # Perl single quotes: '\\\\' is a regex backslash.
 PREVIEW_LATEXMKRC = r"""# Written by SlideMage (preview_build.PREVIEW_LATEXMKRC) for preview builds; rewritten when it differs.
 $hash_calc_ignore_pattern{'aux'} = '^\\\\abx\@aux\@read\@bbl(?:\@mdfivesum|rerun)';

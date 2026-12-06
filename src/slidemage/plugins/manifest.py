@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """A plugin's plugin.toml: read it, check every field, and compare versions.
 
-The rules are the ones the plugin website's catalogue uses (PLUGINS_PLAN 2.9), so a plugin that passes here
+The rules are the ones the plugin website's catalog uses (PLUGINS_PLAN 2.9), so a plugin that passes here
 passes there. A bad manifest raises ManifestError with a sentence the Extensions tab can show as it is.
 """
 from __future__ import annotations
@@ -21,9 +21,10 @@ MANIFEST_NAME = "plugin.toml"
 ID_RE = re.compile(r"^[a-z][a-z0-9-]{1,31}$")
 # Host storage names, including legacy names and the ID-shaped forms of metadata files.
 RESERVED_IDS = frozenset({
-    "settings", "secrets", "pending", "staging", "old", "state", "catalogue",
+    "settings", "secrets", "pending", "staging", "old", "state", "catalog",
     "last-update-check", "offer-seen", "migrations-seen", "last_update_check", "offer_seen",
-    "migrations_seen.json", "state.json", "catalogue.json",
+    "migrations_seen.json", "state.json", "catalog.json",
+    "catalogue", "catalogue.json",     # american-english: allow (the old storage names)
 })
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
 # Every top-level key of plugin.toml (checked: none may end up inside a table, tex_needs.swallowed_key).

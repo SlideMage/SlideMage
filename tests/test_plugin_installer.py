@@ -279,7 +279,7 @@ def test_install_after_removal_replaces_pending_removal(tmp_path):
     assert loader.read_manifest(loader.plugins_dir() / "hello").version == "2.0.0"
 
 
-@pytest.mark.parametrize("plugin_id", ["settings", "secrets", "pending", "staging", "old", "state", "catalogue"])
+@pytest.mark.parametrize("plugin_id", ["settings", "secrets", "pending", "staging", "old", "state", "catalog"])
 def test_reserved_ids_cannot_replace_host_storage(tmp_path, plugin_id):
     settings = loader.plugins_dir() / "settings" / "other.json"
     settings.parent.mkdir(parents=True)

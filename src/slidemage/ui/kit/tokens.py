@@ -283,7 +283,7 @@ class StageTokens:
 
 STAGE = StageTokens()
 
-# ANSI greys and bright variants deliberately retain their established values.
+# ANSI grays and bright variants deliberately retain their established values.
 LIGHT_ANSI = ("#1d1d1d", LIGHT.error, ACCENTS["light"]["green"], LIGHT.warning,
               ACCENTS["light"]["blue"], ACCENTS["light"]["violet"], ACCENTS["light"]["teal"], "#6b7280",
               "#4b5563", "#dc2626", "#059669", "#d97706", "#2563eb", "#9333ea", "#0891b2", "#858b96")

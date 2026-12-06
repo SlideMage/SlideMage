@@ -11,7 +11,7 @@ license text next to the files.
 
 Every weight from 100 to 900, upright and italic, has a real face: a static file or the variable font
 (`ui/kit/fonts.py` loads every `.ttf` here, the static ones first). Without one, Qt thickens or slants a
-neighbouring style itself, and on Windows the overlapping strokes of letters such as w and W then show dark
+neighboring style itself, and on Windows the overlapping strokes of letters such as w and W then show dark
 gaps (v8.27.3). Qt may take a style from the variable font even where a static file exists (Roboto Mono
 Regular, for one); both are the same design.
 

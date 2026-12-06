@@ -21,7 +21,7 @@ class FakeWindow(QWidget):
         super().__init__()
         self.project = project
         self.edits, self.logged = [], []
-        self.centre = SimpleNamespace(is_dirty=lambda _path: False)
+        self.center = SimpleNamespace(is_dirty=lambda _path: False)
         self.assistant = SimpleNamespace(workspace=GuiWorkspace(self))
 
     def log(self, line):
@@ -53,7 +53,7 @@ def test_it_starts_on_the_open_deck_and_needs_a_file_and_clean_deck(sheet):
     sheet.import_button.click()
     assert sheet.errors == ["Choose a file to import first."] and sheet.window.edits == []
     sheet.file_edit.setText(str(sheet.tmp / "talk.pptx"))
-    sheet.window.centre.is_dirty = lambda path: path == sheet.tmp / "decks/beta.tex"
+    sheet.window.center.is_dirty = lambda path: path == sheet.tmp / "decks/beta.tex"
     sheet.import_button.click()
     assert "beta.tex has unsaved edits" in sheet.errors[-1]
     assert sheet._worker is None and sheet.window.edits == []

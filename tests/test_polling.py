@@ -256,7 +256,7 @@ def _header_poll(window):
 def test_the_timers_of_the_window_pause_while_hidden(mon, monkeypatch):
     window = build_window(monkeypatch)
     expected = {"ai_route running": window.ai_route._running,
-                "preview validation": window.centre.preview._validation_poll,
+                "preview validation": window.center.preview._validation_poll,
                 "background chip": window.background._timer,
                 "assistant header": _header_poll(window)}
     for name, timer in expected.items():

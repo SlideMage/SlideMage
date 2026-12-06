@@ -157,7 +157,7 @@ def test_a_shipped_profile_meets_its_hooks(profile, tmp_path):
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "FAIL" not in proc.stdout and out.is_file()
     assert proc.stdout.count("manual-top frame") == 3
-    assert "footer number centred" in proc.stdout and "footnote descenders" in proc.stdout and "section bar height" in proc.stdout
+    assert "footer number centered" in proc.stdout and "footnote descenders" in proc.stdout and "section bar height" in proc.stdout
 
 
 @pytest.mark.skipif(not os.environ.get("SLIDEMAGE_TEX_TESTS") or not shutil.which("latexmk"),

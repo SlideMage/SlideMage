@@ -15,8 +15,8 @@ import time
 
 from ..project import ProjectContext
 from . import tasks as ai_tasks
-from .task_result import CANCELLED, FAILED, Outcome, judge
-from .providers import Cancelled, ChatProvider, ProviderError, parse_json_object
+from .task_result import CANCELED, FAILED, Outcome, judge
+from .providers import Canceled, ChatProvider, ProviderError, parse_json_object
 
 NUM_CTX = 16384         # Ollama's context window: a slide, its findings and the answer fit with room to spare
 MAX_TOKENS = 8192       # the whole new slide source comes back
@@ -36,14 +36,14 @@ def run_task(ctx: ProjectContext, provider: ChatProvider, task: ai_tasks.Task, c
             reply = provider.chat(
                 [{"role": "user", "content": request}], system=task.rules, schema=task.schema, max_tokens=MAX_TOKENS,
                 timeout=TIMEOUT_S, num_ctx=NUM_CTX)
-        except Cancelled:
-            outcome.status, outcome.message = CANCELLED, ""
+        except Canceled:
+            outcome.status, outcome.message = CANCELED, ""
             break
         except ProviderError as exc:
             outcome.message = str(exc)
             break
         if cancel.is_set():
-            outcome.status, outcome.message = CANCELLED, ""
+            outcome.status, outcome.message = CANCELED, ""
             break
         answer = parse_json_object(reply.text) or parse_json_object(reply.thinking)
         if answer is None:

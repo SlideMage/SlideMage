@@ -24,7 +24,7 @@ class BlockView(QScrollArea):
         self._write = None
         self.setWidgetResizable(True)
         self.setFrameShape(QScrollArea.Shape.NoFrame)
-        self.setObjectName(q.SURFACE)            # on the centre's card, as the Library is a tab
+        self.setObjectName(q.SURFACE)            # on the center's card, as the Library is a tab
         self.viewport().setObjectName(q.SURFACE)
         content = Surface()
         self.setWidget(content)
@@ -205,7 +205,7 @@ class BlockView(QScrollArea):
         if deck is None:
             self.app.open_slide_editor(self.block.path, tab=True)
             return
-        self.app.centre.leave_page()          # the deck's working tab, out of the Library's tab
+        self.app.center.leave_page()          # the deck's working tab, out of the Library's tab
         if not self.app.state.set_deck(deck_scan.read_deck(deck.path)):
             self.app.slide_list.rebuild(preserve_focus=True)
         self.app.slide_list.focus(block=self.block.path.stem)

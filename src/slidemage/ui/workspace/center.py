@@ -1,12 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The workspace's centre column: a strip of tabs over Preview, Source, Split (both side by side) and
-Details (docs/UI_REDESIGN_PLAN.md, step 5; docs/plans/centre-tabs.md).
+"""The workspace's center column: a strip of tabs over Preview, Source, Split (both side by side) and
+Details (docs/UI_REDESIGN_PLAN.md, step 5; docs/plans/center-tabs.md).
 
 Each open deck has a working tab (tab-contexts.md): it follows that deck's focused slide, and showing a tab of
 another deck brings that deck's slide list, panels and top bar with it. A file opened on purpose -- a deck's own
 source, SlideMage.bib, test-slides.tex, or a slide's file (search, the slide list's Open in new tab, a frozen
-version from Details) -- has a tab of its own until it is closed (centre_tabs.py); opening a file that has a tab
+version from Details) -- has a tab of its own until it is closed (center_tabs.py); opening a file that has a tab
 shows that tab. Every tab remembers the mode it was last shown in; a file that is no slide has the Source view alone.
 The top bar's mode switch (WorkspaceState.mode) says which of the views are shown for the tab on show; the focused
 slide, view and language come from the same state. This class decides *what* each view shows and keeps them in step:
@@ -47,7 +47,7 @@ from .. import layout_settings
 from ..kit.tokens import SPACE
 from ..kit import kit_qss as q
 from ..kit.widgets import CurrentPageStack, ResetSplitterHandle, Surface
-from .centre_tabs import DECK, FILE, FOLLOW, PAGE, CentreTab, CentreTabs, TabStrip
+from .center_tabs import DECK, FILE, FOLLOW, PAGE, CenterTab, CenterTabs, TabStrip
 from .details_view import DetailsPane
 from .preview_view import PreviewPane
 from .source_file import NEW_SLIDE, OVERWRITE, RELOADED, autosave_on, prompt_version_level
@@ -62,7 +62,8 @@ DEFAULT_SPLIT = 0.5
 
 # app_settings key (per project, D7 of the plan): the open file tabs' paths relative to the project, each one's
 # mode and which was active, so they come back when the project opens again.
-CENTRE_TABS_SETTING = "centre_tabs"
+CENTER_TABS_SETTING = "center_tabs"
+OLD_CENTER_TABS_SETTING = "centre_tabs"     # american-english: allow (the old key, still read)
 # layout_settings key (this user and machine, not the project, direct instruction 2026-11-04): whether restore_tabs()
 # runs at startup at all. On by default; save_tabs() always runs regardless, so switching this back on later still
 # has the last session's tabs to restore.
@@ -145,7 +146,7 @@ def _work_from_json(data) -> Optional[DeckWork]:
 
 
 class ListPlaceholder(NamedTuple):
-    """What the slide list shows in place of the list (CentreColumn.list_placeholder)."""
+    """What the slide list shows in place of the list (CenterColumn.list_placeholder)."""
     text: str
     back: str = ""              # the button that shows the working tab again; "" for none
     decks: tuple = ()           # the decks that use the slide of a tab with no deck, each offered as "Open in <deck>"
@@ -156,10 +157,10 @@ class ListPlaceholder(NamedTuple):
 MAX_PLACEHOLDER_DECKS = 8
 
 
-class CentreColumn(QFrame):
+class CenterColumn(QFrame):
     versions_changed = Signal()   # a slide was restored or frozen as a version
     duplicate_requested = Signal(str)   # the details pane's Duplicate: the id-slug of the slide
-    context_changed = Signal(object)    # the CentreTab now on show: the left column follows its context (None: placeholder)
+    context_changed = Signal(object)    # the CenterTab now on show: the left column follows its context (None: placeholder)
     source_only_changed = Signal(bool)  # the tab shown has a file that is no slide: the Source view alone
     page_changed = Signal(str)          # a page tab is shown ("images", "library"), or "" when a slide or file tab is again
 
@@ -177,9 +178,9 @@ class CentreColumn(QFrame):
         self._holding = 0                   # > 0: showing another tab does not refresh, the caller does
         self._adopting = False              # _follow() is switching the deck under the tab on show, which stays
         self._closing = 0                   # > 0: a deck is being closed, so the tabs it activates do not switch the deck yet
-        self.tabs = CentreTabs(state.mode, self)
+        self.tabs = CenterTabs(state.mode, self)
         # A file tab's mode (D2) is shown through state.mode too (_on_tab_active), but is never the deck's own:
-        # only a working tab's mode is remembered for its deck (the bug fix of centre-tabs.md step 3).
+        # only a working tab's mode is remembered for its deck (the bug fix of center-tabs.md step 3).
         state.remember_mode = lambda: self.tabs.active.kind == DECK
         state.work_of = self._work_of           # a deck opened from anywhere comes back as its working tab left it
         state.before_switch = self._keep_work   # and the deck it replaces is kept in its working tab (the window adds the list's part)
@@ -192,7 +193,7 @@ class CentreColumn(QFrame):
 
         self.source = SourcePane(app)
         self.preview = PreviewPane(app, state, self._preview_buffer)
-        self.preview.neighbours = self._neighbour_targets
+        self.preview.neighbors = self._neighbor_targets
         self.preview.deck_targets = self._deck_targets
         self.preview.slide_requested.connect(self._go_adjacent)
         self.details = DetailsPane(app, state, self.unsaved)
@@ -228,7 +229,7 @@ class CentreColumn(QFrame):
         layout.addWidget(self.tab_strip)
         layout.addWidget(self._pages, 1)
         layout.addWidget(self.status_row)
-        self.setObjectName(q.CARD)   # the white card on the grey page
+        self.setObjectName(q.CARD)   # the white card on the gray page
 
         self.source.dirty_changed.connect(self._update_dirty)
         self.source.written.connect(self._edited.add)
@@ -279,7 +280,7 @@ class CentreColumn(QFrame):
         the Source view when `line` says where to go or the file is a frozen version, else in the mode of the tab it
         was asked from. `occurrence` is the deck row (SlideRow.key) it was opened from.
         `on_saved((before, after))` runs after each save of it; `line`
-        puts the cursor there. With the Preview alone on show (`keep_mode`) the file only becomes the centre's path:
+        puts the cursor there. With the Preview alone on show (`keep_mode`) the file only becomes the center's path:
         its editor is built when the Source view is shown (refresh()), unless `on_saved` or `line` need it now, as
         they live on the editor. The views are refreshed unless the focus click had already put them there."""
         if not _is_slide_file(path):
@@ -399,7 +400,7 @@ class CentreColumn(QFrame):
     def shown_occurrence(self) -> Optional[tuple]:
         return self.shown_slide[1]
 
-    def tab_deck(self, tab: CentreTab):
+    def tab_deck(self, tab: CenterTab):
         """The deck a tab belongs to (docs/plans/tab-contexts.md): `state.deck` for a tab not bound to a deck yet, the
         deck of that path for a tab with a deck of its own (whether it is the one on show or not), None for a tab with
         no deck or whose deck is gone."""
@@ -417,13 +418,13 @@ class CentreColumn(QFrame):
             return deck
         return next((d for d in getattr(self.app, "decks", ()) if d.path == context), None)
 
-    def _working_tab(self) -> CentreTab:
+    def _working_tab(self) -> CenterTab:
         """The working tab of the deck on show (the first one while no deck is bound yet)."""
         deck = self.state.deck
         tab = self.tabs.working_tab(deck.path) if deck is not None else None
         return tab or self.tabs.slide_tab
 
-    def _bind_working_tab(self, deck) -> CentreTab:
+    def _bind_working_tab(self, deck) -> CenterTab:
         """The working tab of `deck`, opened (after the last tab of any deck) unless it has one; the very first one,
         which no deck was bound to yet, becomes the first deck's."""
         tab = self.tabs.working_tab(deck.path)
@@ -450,13 +451,13 @@ class CentreColumn(QFrame):
         if tab is not None:
             tab.work = work if work is not None else self.state.snapshot()
 
-    def show_deck_of(self, tab: CentreTab) -> None:
+    def show_deck_of(self, tab: CenterTab) -> None:
         """The tab menu's Show in deck: the working tab of the deck `tab` belongs to."""
         work = self.tabs.working_tab(tab.context)
         if work is not None:
             self.tabs.activate(work)
 
-    def _follow(self, tab: CentreTab) -> None:
+    def _follow(self, tab: CenterTab) -> None:
         """Make the deck of `tab` the one on show (tab-contexts.md R3, I2): the tab stays, the deck under it changes, with
         what was typed saved first (state.before_switch) and the deck back as it was left (state.work_of). A tab with no
         deck leaves the deck on show as it is (E3)."""
@@ -484,7 +485,7 @@ class CentreColumn(QFrame):
         tab = self.tabs.active
         return self.tab_deck(tab) if tab.slide else self.state.deck
 
-    def _file_context(self, path: Path, slide: bool, opened_from: Optional[CentreTab] = None):
+    def _file_context(self, path: Path, slide: bool, opened_from: Optional[CenterTab] = None):
         """The context of a new file tab (tab-contexts.md O4 to O8): the deck's path, or None. A file that is no slide and
         not the source of the deck on show (SlideMage.bib, test-slides.tex, a theme's template) belongs to no deck. A
         slide belongs to the deck on show when it uses it, and to none when it does not (Go to slide and text hits outside
@@ -511,11 +512,11 @@ class CentreColumn(QFrame):
             return True
         return any(bare_id(call.id_slug) == slide_id for call in deck_language.active_calls(deck))
 
-    def _has_list(self, tab: CentreTab) -> bool:
+    def _has_list(self, tab: CenterTab) -> bool:
         """Whether the slide list is the tab's: it follows the deck on show, or has a deck of its own that is open."""
         return tab.context is FOLLOW or self.tab_deck(tab) is not None
 
-    def list_placeholder(self, tab: Optional[CentreTab] = None) -> Optional[ListPlaceholder]:
+    def list_placeholder(self, tab: Optional[CenterTab] = None) -> Optional[ListPlaceholder]:
         """What the slide list shows in place of the list for `tab` (default: the one on show); None when it shows the
         list, because the tab belongs to the deck on show. A file that is no slide says so; a slide outside the deck
         names the decks that use it, each of which `adopt_deck` opens for this tab (tab-contexts.md section 5). The
@@ -535,7 +536,7 @@ class CentreColumn(QFrame):
             decks = decks[:MAX_PLACEHOLDER_DECKS]
         return ListPlaceholder(f"{name} is not in an open deck.", back, tuple(decks), note)
 
-    def decks_using(self, tab: CentreTab) -> list:
+    def decks_using(self, tab: CenterTab) -> list:
         """The decks that call the slide of the slide file tab `tab` (the current one for a frozen version), in scan
         order, as the Used in decks panel lists them."""
         id_slug, _version = self._file_slide(tab.path) if tab.slide else ("", None)
@@ -545,7 +546,7 @@ class CentreColumn(QFrame):
         return list({d.path: d for u in slide_usage.find_usage(self.state.project, id_slug, decks)
                      for d in (u.decks if u.block else [u.deck])}.values())
 
-    def adopt_deck(self, deck, tab: Optional[CentreTab] = None) -> None:
+    def adopt_deck(self, deck, tab: Optional[CenterTab] = None) -> None:
         """The placeholder's "Open in <deck>" (tab-contexts.md E6): `tab` (default: the one on show) gets `deck` as its
         context and the deck opens underneath it. The tab stays on show with its editor, its undo history and its
         mode; the slide list shows the deck, and the tab previews as the deck calls its slide."""
@@ -1089,7 +1090,7 @@ class CentreColumn(QFrame):
         if self.active_page:
             self.show_slide_tab()
 
-    def _on_tab_active(self, tab: CentreTab) -> None:
+    def _on_tab_active(self, tab: CenterTab) -> None:
         """Another tab is on show: its file is the Source view's, its mode the state's (a file that is no slide has
         the Source view alone). The file tab left is written, as a file out of view is, as the Source view does not
         show it when the new tab is in Preview."""
@@ -1123,7 +1124,7 @@ class CentreColumn(QFrame):
         self.tab_strip.set_tabs(self.tabs.tabs, self._tab_label, self._deck_style)
         self.tab_strip.set_active(self.tabs.active)
 
-    def _deck_style(self, tab: CentreTab) -> Optional[tuple[int, str]]:
+    def _deck_style(self, tab: CenterTab) -> Optional[tuple[int, str]]:
         """(stripe, deck name) of the deck a tab belongs to; None for a tab with no deck."""
         color = self.tabs.deck_color(tab.context)
         if color is None:
@@ -1131,7 +1132,7 @@ class CentreColumn(QFrame):
         deck = self.tab_deck(tab)
         return color, deck.name if deck is not None else Path(tab.context).stem
 
-    def _tab_label(self, tab: CentreTab) -> tuple[str, str]:
+    def _tab_label(self, tab: CenterTab) -> tuple[str, str]:
         """(text, tooltip) of a tab: a file tab names its file (a slide's as "1y8 · Title", a frozen version as
         "1y8 v1.2"); a working tab names its deck's slide (E7), the deck's name when none is chosen. With several decks
         open the tooltip names the deck."""
@@ -1154,7 +1155,7 @@ class CentreColumn(QFrame):
         title = deck_outline.slide_file_title(self.state.project, path, id_slug)
         return f"{bare_id(id_slug)} · {title}" if title else bare_id(id_slug)
 
-    def _slide_label(self, tab: Optional[CentreTab] = None) -> str:
+    def _slide_label(self, tab: Optional[CenterTab] = None) -> str:
         """"1y8 · Market efficiency": the working tab's slide; the deck's name when no slide is chosen. A working tab of a
         deck that is not on show reads its slide from the work it kept."""
         tab = tab or self._working_tab()
@@ -1175,7 +1176,7 @@ class CentreColumn(QFrame):
         title = row.title if row is not None and id_slug == row.call.id_slug else deck_outline.slide_file_title(self.state.project, path, id_slug)
         return f"{bare_id(id_slug)} · {title}" if title else bare_id(id_slug)
 
-    def close_tab(self, tab: CentreTab) -> bool:
+    def close_tab(self, tab: CenterTab) -> bool:
         """Close a file tab (its "x", the middle button, Ctrl+W). Edits that would be lost are asked about: Save,
         Discard or Cancel (False: it stays open), unless the slide tab shows the same file: the buffer stays there, and
         Discard would take the edits from it too. Then the tab used before comes back, in the mode it was last shown in."""
@@ -1200,7 +1201,7 @@ class CentreColumn(QFrame):
         self._remove_tab(tab)
         return True
 
-    def _close_deck(self, work: CentreTab) -> bool:
+    def _close_deck(self, work: CenterTab) -> bool:
         """Closing a working tab closes its deck (tab-contexts.md E2): the deck's other tabs close with it, each with edits
         that could not be saved asked about as close_tab() asks, and Cancel keeps the whole deck open. The deck on show
         gives way to the one used before."""
@@ -1276,24 +1277,24 @@ class CentreColumn(QFrame):
         """Ctrl+W: close the tab on show; a working tab closes its deck, unless it is the last deck's."""
         return self.close_tab(self.tabs.active)
 
-    def close_other_tabs(self, tab: CentreTab) -> None:
+    def close_other_tabs(self, tab: CenterTab) -> None:
         """The tab strip's context menu's Close others: every other closable tab, each asked about as close_tab()
         asks."""
         for other in self.tabs.close_others(tab):
             self.close_tab(other)
 
-    def close_tabs_to_the_right(self, tab: CentreTab) -> None:
+    def close_tabs_to_the_right(self, tab: CenterTab) -> None:
         """Close all to the right: the closable tabs after `tab` in strip order."""
         for other in self.tabs.close_right(tab):
             self.close_tab(other)
 
-    def duplicate_tab(self, tab: CentreTab) -> None:
+    def duplicate_tab(self, tab: CenterTab) -> None:
         """Duplicate tab: the slide the slide tab shows, in a tab of its own (what Slide > Open in new tab was)."""
         if tab.kind != DECK or tab is not self._working_tab() or self._slide_path is None:
             return
         self.app.open_slide_editor(self._slide_path, tab=True)
 
-    def reveal_tab(self, tab: CentreTab) -> None:
+    def reveal_tab(self, tab: CenterTab) -> None:
         """Reveal in Explorer: open the folder of the tab's file (the focused slide's for the slide tab) in the
         OS's file manager."""
         if tab.kind == PAGE:
@@ -1309,7 +1310,7 @@ class CentreColumn(QFrame):
         except OSError as exc:
             QMessageBox.warning(self.app, "Cannot open the folder", f"Could not open {path.parent}: {exc}")
 
-    def _remove_tab(self, tab: CentreTab) -> None:
+    def _remove_tab(self, tab: CenterTab) -> None:
         self.tabs.close(tab)                   # shows the tab used before when this was on show
         if tab.path is not None:
             self.source.release(tab.path)      # the file goes (and `file_closed` tells the window), edits kept aside
@@ -1392,7 +1393,7 @@ class CentreColumn(QFrame):
             if tab is self.tabs.active:
                 active = len(saved)
             saved.append(entry)
-        app_settings.set(self.state.project, CENTRE_TABS_SETTING, {"v": 2, "active": active, "tabs": saved})
+        app_settings.set(self.state.project, CENTER_TABS_SETTING, {"v": 2, "active": active, "tabs": saved})
 
     def restore_tabs(self) -> None:
         """Reopen the tabs this project had last time (D7, tab-contexts.md O13): a working tab for each deck that is still
@@ -1402,7 +1403,9 @@ class CentreColumn(QFrame):
         oldest (file tabs only, `active` a path); in the old formats a deck's source belongs to that deck and a slide to the
         deck on show if it uses it. Called once, after the first deck has opened."""
         project = self.state.project
-        remembered = app_settings.get(project, CENTRE_TABS_SETTING, {})
+        remembered = app_settings.get(project, CENTER_TABS_SETTING, None)
+        if remembered is None:
+            remembered = app_settings.get(project, OLD_CENTER_TABS_SETTING, {})
         entries = remembered.get("tabs") if isinstance(remembered, dict) else None
         if not entries:
             return
@@ -1411,7 +1414,7 @@ class CentreColumn(QFrame):
         decks = {d.path: d for d in getattr(self.app, "decks", ())}
         if self.state.deck is not None:
             decks[self.state.deck.path] = self.state.deck
-        made: dict[int, CentreTab] = {}
+        made: dict[int, CenterTab] = {}
         onshow = self.state.deck
         for index, entry in enumerate(entries):                  # the working tabs first: the file tabs belong to them
             if not isinstance(entry, dict):
@@ -1546,7 +1549,7 @@ class CentreColumn(QFrame):
         return deck_outline.slide_row(state.project, deck, state.focused_slide, state.view, state.language,
                                       occurrence_key=state.focused_occurrence, outline=state.outline)
 
-    def _tab_row(self, tab: CentreTab) -> Optional[deck_outline.SlideRow]:
+    def _tab_row(self, tab: CenterTab) -> Optional[deck_outline.SlideRow]:
         """The row of the open deck that a slide file tab previews as, or None when it previews alone: the deck does not
         use the slide (any more), it is a frozen version, or there is no deck. A slide used more than once keeps the
         occurrence the tab was opened from."""
@@ -1705,7 +1708,7 @@ class CentreColumn(QFrame):
     def _english_frames(self, state, resolution: deck_language.Resolution) -> Optional[deck_outline.Outline]:
         """An outline for for_call without a language, which takes the Instructor frame numbers of the English
         resolution: the state's own when it is English, else one resolution kept for the deck text. Without it each
-        neighbour resolved every slot of the deck again (in German, six times after every Preview refresh)."""
+        neighbor resolved every slot of the deck again (in German, six times after every Preview refresh)."""
         outline = state.outline
         if outline is not None and outline.matches(state.project, state.deck, "EN", resolution=resolution):
             return outline
@@ -1721,7 +1724,7 @@ class CentreColumn(QFrame):
         self._english_frames_cache = cached
         return cached
 
-    def _neighbour_targets(self) -> list:
+    def _neighbor_targets(self) -> list:
         """[(target, row)] of the slides nearest to the one on show in the deck (one before, one after, two before,
         two after, ...) that the view typesets: the Preview counts their reveal steps while it is idle. A slide file tab
         the deck does not use has none."""
@@ -1732,7 +1735,7 @@ class CentreColumn(QFrame):
         # Kept while the slide, the view and the resolved outline stay: building them reads every slide's language
         # header of the deck six times, on this thread, and the Preview asks after every refresh (v8.52.2).
         key = (id(state.outline), state.outline is not None, deck.path, row.position, state.view, state.language)
-        cached = getattr(self, "_neighbours_cache", None)
+        cached = getattr(self, "_neighbors_cache", None)
         if cached is not None and cached[0] == key and cached[1] is state.outline:
             return cached[2]
         resolution = deck_language.resolve(state.deck)
@@ -1743,13 +1746,13 @@ class CentreColumn(QFrame):
         picks = []
         for distance in range(1, 4):
             picks += [rows[i] for i in (index - distance, index + distance) if 0 <= i < len(rows)]
-        # Built as the focused slide's target is (batch_render.plan_slide), so a neighbour's step count is found
+        # Built as the focused slide's target is (batch_render.plan_slide), so a neighbor's step count is found
         # under the same key once that slide is focused.
         frames = self._english_frames(state, resolution)
         targets = [(for_call(state.project, deck, r.call, r.position, frame_number=r.frame_number,
                              occurrence_key=r.key, hidden=r.hidden, outline=frames, resolution=resolution), r) for r in picks if not r.hidden]
         if state.outline is not None:           # without a resolved outline there is nothing that says it is still right
-            self._neighbours_cache = (key, state.outline, targets)
+            self._neighbors_cache = (key, state.outline, targets)
         return targets
 
     def _deck_targets(self) -> list:

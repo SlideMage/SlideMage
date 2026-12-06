@@ -139,7 +139,7 @@ def render_batch(service, requests, *, cancel=None, progress=None, publish=None,
                 if spec.target.hidden and not spec.options.presenter:
                     result = PreviewResult(spec, status='hidden')
                 elif cancel is not None and cancel.is_set():
-                    result = PreviewResult(spec, status='cancelled', error='Preview canceled')
+                    result = PreviewResult(spec, status='canceled', error='Preview canceled')
                 elif spec.capture_error is not None:
                     result = PreviewResult(spec, status='failed', error=spec.capture_error)
                 else:
@@ -159,11 +159,11 @@ def render_batch(service, requests, *, cancel=None, progress=None, publish=None,
                                 result = replace(result, publication_status='failed', error=str(exc))
                     except Exception as exc:  # noqa: BLE001 -- a failed view must not lose the others
                         stopped = cancel is not None and cancel.is_set()
-                        result = PreviewResult(spec, status='cancelled' if stopped else 'failed', error=str(exc))
+                        result = PreviewResult(spec, status='canceled' if stopped else 'failed', error=str(exc))
                 results[index - 1] = result
                 notify(BatchProgress(spec.view, index, len(requests), result.status), finishing=True)
             finally:
-                if prebuilt is not None and not prebuilt.used:      # cancelled, or another request of it took over
+                if prebuilt is not None and not prebuilt.used:      # canceled, or another request of it took over
                     shutil.rmtree(prebuilt.pdf.parent, ignore_errors=True)
         return run
 
@@ -195,9 +195,9 @@ def render_batch(service, requests, *, cancel=None, progress=None, publish=None,
         tasks[0]()                            # a single tool request may join the pane's foreground build
     else:
         parallel_runs.run_all(tasks, may_add=parallel_runs.cpu_has_room, cancel=cancel)
-    for index, original in enumerate(requests, 1):          # a unit that never started (cancelled first)
+    for index, original in enumerate(requests, 1):          # a unit that never started (canceled first)
         if results[index - 1] is None:
-            results[index - 1] = PreviewResult(original, status='cancelled', error='Preview canceled')
+            results[index - 1] = PreviewResult(original, status='canceled', error='Preview canceled')
     return tuple(results)
 
 
@@ -212,7 +212,7 @@ class DeckRefreshResult:
 
     @property
     def failed(self) -> tuple:
-        return tuple(result for result in self.results if result.status in ('failed', 'cancelled')
+        return tuple(result for result in self.results if result.status in ('failed', 'canceled')
                      or result.publication_status in ('failed', 'superseded'))
 
 

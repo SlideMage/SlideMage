@@ -9,7 +9,7 @@ a QThread that `background.stop_worker` can always end) and holds its route leas
 
 A job captures its route when it starts: the picked Route and the backend built from it once, so a
 switch of the AI route changes nothing about a run under way. What became of each image is noted as it
-is settled (`Job.outcomes`); a run that ends, is stopped or is cancelled by "Stop and switch" shows
+is settled (`Job.outcomes`); a run that ends, is stopped or is canceled by "Stop and switch" shows
 them in the results panel (image_results.py).
 """
 from __future__ import annotations
@@ -98,7 +98,7 @@ class ImageRunsMixin:
     def _abort_job(self, *, closing: bool = False) -> None:
         """End the running job now (Stop on a single request, "Stop and switch", closing the window): its thread
         is kept until it has ended and releases its route then. What it had done stays written; the images
-        it did not reach are cancelled, which the results panel says (not while the window closes)."""
+        it did not reach are canceled, which the results panel says (not while the window closes)."""
         job, self._job = self._job, None
         if job is None:
             return

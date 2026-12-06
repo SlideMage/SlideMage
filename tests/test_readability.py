@@ -71,7 +71,7 @@ def read_pages(path):
 
 def measure(tmp_path, *draws) -> readability.Report:
     pages = read_pages(pdf_of(tmp_path, *draws))
-    return readability.analyse(pages, [("abc", list(range(len(pages))))])
+    return readability.analyze(pages, [("abc", list(range(len(pages))))])
 
 
 def slide(draw=None, **kwargs):
@@ -102,7 +102,7 @@ def test_body_text_below_the_floor_is_an_error_near_it_a_warning_and_from_the_fl
     half_size = pdf_of(tmp_path, lambda p: body(p, pct=4.0, top=30), width=W / 2, height=H / 2)
     page, = read_pages(half_size)
     assert page.pct(size(4.0)) == pytest.approx(8.0)
-    assert readability.analyse([page], [("abc", [0])]).findings == []
+    assert readability.analyze([page], [("abc", [0])]).findings == []
 
 
 def test_headings_have_the_body_floor_and_should_not_be_smaller_than_the_body(tmp_path):
@@ -155,17 +155,17 @@ def test_sideways_small_print_is_a_citation(tmp_path):
 
 
 def test_text_inside_a_figure_has_its_own_floor(tmp_path):
-    def labelled(pct, y=150):
+    def labeled(pct, y=150):
         def draw(page):
             figure(page, (230, 90, 440, 200))
             page.insert_text((250, y), "Axis label", fontsize=size(pct))
         return slide(draw)
 
-    error, = findings(measure(tmp_path, labelled(2.3)), "text_size", FIGURE_TEXT)
+    error, = findings(measure(tmp_path, labeled(2.3)), "text_size", FIGURE_TEXT)
     assert (error.severity, error.threshold) == (ERROR, 2.6) and "larger labels" in error.suggestion
-    assert findings(measure(tmp_path, labelled(2.65)), "text_size", FIGURE_TEXT)[0].severity == WARNING
-    assert findings(measure(tmp_path, labelled(3.0)), "text_size") == []
-    assert findings(measure(tmp_path, labelled(3.2, y=240)), "text_size")[0].cls == BODY
+    assert findings(measure(tmp_path, labeled(2.65)), "text_size", FIGURE_TEXT)[0].severity == WARNING
+    assert findings(measure(tmp_path, labeled(3.0)), "text_size") == []
+    assert findings(measure(tmp_path, labeled(3.2, y=240)), "text_size")[0].cls == BODY
 
 
 def test_footers_invisible_text_and_small_glyphs_do_not_count_as_body_text(tmp_path):
@@ -179,7 +179,7 @@ def test_footers_invisible_text_and_small_glyphs_do_not_count_as_body_text(tmp_p
 
     data = readability_pdf.read_pages(pdf_of(tmp_path, slide(extra_content)))
     pages = [readability.Page.from_dict(page) for page in data]
-    assert readability.analyse(pages, [("abc", [0])]).findings == []
+    assert readability.analyze(pages, [("abc", [0])]).findings == []
     texts = [line["text"] for line in data[0]["lines"]]
     assert not any("Alt text" in text for text in texts)
     assert any("instructor deck" in text for text in texts)
@@ -201,8 +201,8 @@ def test_the_largest_image_shown_small_is_a_warning_and_the_report_names_its_pix
 
 
 def test_contrast_uses_the_topmost_background_and_headings_need_less(tmp_path):
-    grey = (0.62, 0.62, 0.62)
-    found, = findings(measure(tmp_path, slide(color=grey)), "contrast")
+    gray = (0.62, 0.62, 0.62)
+    found, = findings(measure(tmp_path, slide(color=gray)), "contrast")
     assert (found.severity, found.threshold, found.needs) == (ERROR, 4.5, readability.MIN)
     assert found.measured == pytest.approx(readability.contrast_ratio(0x9E9E9E, 0xFFFFFF), abs=0.05)
     assert "darker text color" in found.suggestion
@@ -277,7 +277,7 @@ def test_only_the_last_page_of_a_slide_is_judged_except_for_text_cut_off_earlier
     assert [page.slide_id for page in pages] == [None, "abc", "abc", "abc", "abd"]
     runs = slide_runs([page.slide_id for page in pages])
     assert runs == [("abc", [1, 2, 3]), ("abd", [4])]
-    first, second = readability.analyse(pages, runs).slides
+    first, second = readability.analyze(pages, runs).slides
     assert (first.slide_id, first.page, second.slide_id, second.page) == ("abc", 4, "abd", 5)
     assert [(f.rule, f.page) for f in first.findings] == [("clipped", 3)]
     assert second.findings == []
@@ -303,9 +303,9 @@ def test_the_thresholds_are_one_frozen_set_and_a_check_can_use_another(tmp_path)
     with pytest.raises(Exception):
         readability.DEFAULTS.body_pct = 1.0
     pages = read_pages(pdf_of(tmp_path, slide(pct=3.0)))
-    assert readability.analyse(pages, [("abc", [0])]).findings != []
+    assert readability.analyze(pages, [("abc", [0])]).findings != []
     relaxed = readability.Thresholds(body_pct=2.5)
-    assert findings(readability.analyse(pages, [("abc", [0])], relaxed), "text_size") == []
+    assert findings(readability.analyze(pages, [("abc", [0])], relaxed), "text_size") == []
 
 
 def test_the_raster_child_reads_the_same_data(tmp_path):

@@ -9,7 +9,7 @@ from slidemage import compiler, deck_scan
 from slidemage.project import ProjectContext
 
 DARK = "\\newcommand{\\SMModeOverride}{dark}"
-GREY = "\\newcommand{\\SMModeOverride}{gray}"
+GRAY = "\\newcommand{\\SMModeOverride}{gray}"
 DOC = ("\\documentclass{beamer}\n\\input{SlideMage_template_acme}\n"
        "% SlideMage view themes: after-course=acme:dark\n"
        "\\begin{document}\n\\slide{aaa-EN-One}\n\\end{document}\n")
@@ -36,7 +36,7 @@ def test_the_wrapper_writes_the_one_off_mode_and_the_base_mode_removes_it(tmp_pa
     light = compiler.wrapper_text(ctx, replace(after, mode="light"))               # the base: no override
     assert "SMModeOverride" not in light and "SlideMage_template_acme" in light
     gray = compiler.wrapper_text(ctx, replace(after, mode="gray"))
-    assert GREY in gray and DARK not in gray
+    assert GRAY in gray and DARK not in gray
     assert deck.path.read_text() == DOC                                            # the deck is not touched
 
 

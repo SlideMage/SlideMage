@@ -17,7 +17,7 @@ from ..plugin_api import AiChatRequest, AiChatResult, Route, AiChatError
 from ..project import ProjectContext
 from ..ui.background import run_in_background
 from . import ai_profile, resolver, routes
-from .providers import Cancelled, ProviderError, RouteUnavailable
+from .providers import Canceled, ProviderError, RouteUnavailable
 
 log = logging.getLogger(__name__)
 def _error(exc: BaseException) -> AiChatError:
@@ -78,7 +78,7 @@ class _Call:
     def __init__(self, ctx: ProjectContext, request: AiChatRequest, done: Callable) -> None:
         self.request, self.done = request, done
         self.provider = self.dialog = self.worker = None
-        self.cancelled = self.finished = False
+        self.canceled = self.finished = False
         self.error = None
         try:
             self.route = _request_route(ctx)
@@ -89,7 +89,7 @@ class _Call:
             self.error = _error(exc)
 
     def begin(self) -> None:
-        if self.cancelled or self.error is not None:
+        if self.canceled or self.error is not None:
             self.finish(error=self.error)
             return
         try:
@@ -102,7 +102,7 @@ class _Call:
                 finally:
                     self.dialog.deleteLater()
                     self.dialog = None
-                if not accepted or self.cancelled:
+                if not accepted or self.canceled:
                     self.finish()
                     return
             self.worker = run_in_background(self._chat, self.worker_finished, logger=log)
@@ -110,9 +110,9 @@ class _Call:
             self.finish(error=_error(exc))
 
     def cancel(self) -> None:
-        if self.finished or self.cancelled:
+        if self.finished or self.canceled:
             return
-        self.cancelled = True
+        self.canceled = True
         if self.dialog is not None:
             self.dialog.reject()
         if self.worker is not None:
@@ -126,7 +126,7 @@ class _Call:
         try:
             reply = self.provider.chat([{"role": "user", "content": self.request.text}],
                                        system=self.request.instructions, max_tokens=self.request.max_tokens)
-        except Cancelled:
+        except Canceled:
             return None
         return AiChatResult(reply.text, self.route, reply.truncated)
 
@@ -138,7 +138,7 @@ class _Call:
             return
         self.finished = True
         try:
-            self.done(None if self.cancelled else result, None if self.cancelled else error)
+            self.done(None if self.canceled else result, None if self.canceled else error)
         except (Exception, SystemExit):
             log.exception("ai.chat completion callback raised")
 

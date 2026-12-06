@@ -8,7 +8,7 @@ LaTeX.
 
 - `checker.py`: the `Checker` protocol every checker follows, `checkable()` (which words are looked up at all) and
   `SpellingUnavailable`.
-- `catalogue.py`: the dictionaries SlideMage can download, pinned by URL, size and SHA-256 (decision S6 b).
+- `catalog.py`: the dictionaries SlideMage can download, pinned by URL, size and SHA-256 (decision S6 b).
 - `dictionaries.py`: the per-user dictionary folder and the download into it.
 - `dictionary_checker.py`: the built-in checker. German is checked with spylls (Hunspell, so compounds and endings
   are understood), every other language with a pyspellchecker word list.

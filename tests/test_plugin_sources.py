@@ -14,14 +14,14 @@ import pytest
 
 from conftest import qapp as qapp, wait_until
 from slidemage import package_sources, updater
-from slidemage.plugins import catalogue, installer, loader, session, sources, updates
+from slidemage.plugins import catalog, installer, loader, session, sources, updates
 from slidemage.plugins.loader import LoadedPlugin
 from slidemage.ui.dialogs import settings_plugins
 from slidemage.ui.dialogs.settings_plugins import PluginsTab
 from slidemage.ui.workspace import maintenance
 from test_plugin_settings_tab import app as app  # noqa: F401
 from test_plugin_settings_tab import auto_answers as auto_answers  # noqa: F401
-from test_plugin_settings_tab import catalogue_json, entry, isolated as isolated  # noqa: F401
+from test_plugin_settings_tab import catalog_json, entry, isolated as isolated  # noqa: F401
 from test_plugin_updates import window as window  # noqa: F401
 
 GH = "owner-org/slidemage-plugin-secret"
@@ -94,10 +94,10 @@ def start() -> LoadedPlugin:
     return plugin
 
 
-def no_catalogue(monkeypatch):
+def no_catalog(monkeypatch):
     def fetch(*_a, **_k):
         raise AssertionError("the plugin list has nothing to say about a plugin from GitHub")
-    monkeypatch.setattr(maintenance.plugin_catalogue, "fetch", fetch)
+    monkeypatch.setattr(maintenance.plugin_catalog, "fetch", fetch)
 
 
 def test_install_takes_the_newest_release_that_passes_the_checks_with_the_token(github):
@@ -159,10 +159,10 @@ def test_the_plugin_list_neither_updates_nor_withdraws_a_plugin_from_github(gith
     github.release("1.0.0")
     install_newest()
     plugin = start()
-    listed = catalogue.parse(catalogue_json(entry("secret", version="9.0.0")))
+    listed = catalog.parse(catalog_json(entry("secret", version="9.0.0")))
     assert updates.available_updates(session.loaded(), listed) == []
     assert not updates.is_withdrawn(plugin, listed.plugins[0])
-    assert not updates.needs_catalogue(session.loaded())
+    assert not updates.needs_catalog(session.loaded())
 
 
 def test_a_skipped_version_is_not_offered_again_and_a_later_one_is(github):
@@ -180,7 +180,7 @@ def test_a_skipped_version_is_not_offered_again_and_a_later_one_is(github):
 
 @pytest.mark.parametrize("mode", ["ask", "auto"])
 def test_the_startup_check_offers_or_installs(github, window, monkeypatch, mode):
-    no_catalogue(monkeypatch)
+    no_catalog(monkeypatch)
     github.release("1.0.0")
     install_newest()
     start()
@@ -198,7 +198,7 @@ def test_the_startup_check_offers_or_installs(github, window, monkeypatch, mode)
 
 
 def test_a_failed_check_is_logged_recorded_and_tried_again(github, window, monkeypatch):
-    no_catalogue(monkeypatch)
+    no_catalog(monkeypatch)
     github.release("1.0.0")
     install_newest()
     start()
@@ -218,8 +218,8 @@ def test_a_failing_plugin_list_does_not_stop_the_github_check(github, window, mo
     session.set_loaded([secret, other])
 
     def fetch(*_a, **_k):
-        raise catalogue.CatalogueError("offline")
-    monkeypatch.setattr(maintenance.plugin_catalogue, "fetch", fetch)
+        raise catalog.CatalogError("offline")
+    monkeypatch.setattr(maintenance.plugin_catalog, "fetch", fetch)
     github.release("1.1.0")
     result = maintenance.plugin_update_work("ask")
     assert [u[0] for u in result.updates] == ["secret"] and result.unchecked == ["the plugin list: offline"]
@@ -241,8 +241,8 @@ def test_the_tab_adds_a_plugin_from_github_and_updates_it(github, app, auto_answ
     github.release("1.1.0")
     tab.refresh()
     assert tab.rows["secret"].update_button is None
-    monkeypatch.setattr(settings_plugins.catalogue, "fetch", lambda: (_ for _ in ()).throw(catalogue.CatalogueError("offline")))
-    # "Check for updates" asks the repository too, as it asks the catalogue for the other plugins (user, 2026-12-06)
+    monkeypatch.setattr(settings_plugins.catalog, "fetch", lambda: (_ for _ in ()).throw(catalog.CatalogError("offline")))
+    # "Check for updates" asks the repository too, as it asks the catalog for the other plugins (user, 2026-12-06)
     tab.check_button.click()
     wait_until(lambda: tab._job is None)
     assert tab.rows["secret"].update_button.text() == "Update to 1.1.0"

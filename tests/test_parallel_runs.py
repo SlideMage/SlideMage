@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Several preview renders at once: the cap, the CPU rule (one more only while the CPU has room), cancelling, and
+"""Several preview renders at once: the cap, the CPU rule (one more only while the CPU has room), canceling, and
 a batch that renders its views in parallel but keeps their order."""
 from __future__ import annotations
 

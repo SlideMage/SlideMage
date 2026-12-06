@@ -39,7 +39,7 @@ from .agent_types import (
     ToolStarted,
     UserMessage,
 )
-from .providers import Cancelled, ChatProvider, ProviderError
+from .providers import Canceled, ChatProvider, ProviderError
 from .tools import Tool, ToolBox, build_toolbox
 from .workspace import Workspace
 
@@ -56,7 +56,7 @@ class AgentProvider(ChatProvider, Protocol):
     ) -> AssistantMessage:
         """One model turn over the neutral history: `on_text` gets the answer as it streams, the
         result holds the finished turn (text, tool calls, stop reason). Raises ProviderError;
-        Cancelled once abort() was called."""
+        Canceled once abort() was called."""
 
 
 class Agent:
@@ -99,7 +99,7 @@ class Agent:
                                      agent_context.SCOPE_DECK: focus_scope.DECK}.get(scope)
             self._tools.ctx.focus_slide = focus_scope.slide_focus(self._tools.ctx.root, self.workspace.context().path)
             reason, message = self._run(history, request, scope)
-        except Cancelled:
+        except Canceled:
             reason, message = "stopped", ""
         except ProviderError as exc:
             message = str(exc)

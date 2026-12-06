@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The centre's tab model (ui/workspace/centre_tabs.py): which tabs are open, the one shown, the most-recently-used
+"""The center's tab model (ui/workspace/center_tabs.py): which tabs are open, the one shown, the most-recently-used
 order and the Ctrl+Tab series. No window is needed for any of it."""
 from __future__ import annotations
 
@@ -8,14 +8,14 @@ from pathlib import Path
 
 import pytest
 
-from slidemage.ui.workspace.centre_tabs import FILE, PAGE, SLIDE, CentreTabs
+from slidemage.ui.workspace.center_tabs import FILE, PAGE, SLIDE, CenterTabs
 
 DECK, BIB, TEST = Path("course.tex"), Path("SlideMage.bib"), Path("test-slides.tex")
 
 
 @pytest.fixture
 def tabs():
-    return CentreTabs("preview")
+    return CenterTabs("preview")
 
 
 def test_it_starts_with_the_slide_tab_alone_and_file_tabs_open_at_the_end_once_per_file(tabs):
@@ -65,7 +65,7 @@ def test_activating_shows_the_tab_and_makes_it_the_most_recently_used(tabs):
     assert tabs.slide_tab.mode == "split" and deck.mode == "source"
 
 
-def test_closing_the_tab_on_show_returns_to_the_most_recently_used_not_the_neighbour(tabs):
+def test_closing_the_tab_on_show_returns_to_the_most_recently_used_not_the_neighbor(tabs):
     slide = tabs.slide_tab
     deck, bib, test = tabs.add_file(DECK), tabs.add_file(BIB), tabs.add_file(TEST)
     tabs.activate(deck)

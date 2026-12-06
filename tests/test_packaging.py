@@ -23,7 +23,7 @@ def test_the_windows_build_bundles_pywinpty_s_helpers():
 
 
 def test_the_build_bundles_latex2mathml_s_symbol_table():
-    """latex2mathml reads unimathsymbols.txt when it is imported (the transcript's maths); without it the v1.2.0
+    """latex2mathml reads unimathsymbols.txt when it is imported (the transcript's math); without it the v1.2.0
     builds ended at start with FileNotFoundError."""
     hooks = pytest.importorskip("PyInstaller.utils.hooks")
     names = {Path(source).name for source, _dest in hooks.collect_data_files("latex2mathml")}

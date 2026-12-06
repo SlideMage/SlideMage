@@ -256,7 +256,7 @@ def preview_batch_output(ctx: ToolContext, path: Path, view: str | None, *, save
         if result.status == 'hidden':
             lines.append(f"{label}: hidden; no preview rendered, no image.")
             continue
-        if result.status in ('failed', 'cancelled'):
+        if result.status in ('failed', 'canceled'):
             error = result.error or result.status
             lines.append(f"{label}: {result.status}; {error[-1500:]}; no image.")
             continue
@@ -277,7 +277,7 @@ def preview_batch_output(ctx: ToolContext, path: Path, view: str | None, *, save
             detail += '; no image available'
         lines.append(f"{label}: {result.status}; {detail}.")
     text = f"{path.name} ({source}):\n" + "\n".join(lines)
-    if results and all(result.status in ('failed', 'cancelled') or (saved and result.publication_status == 'failed')
+    if results and all(result.status in ('failed', 'canceled') or (saved and result.publication_status == 'failed')
                        for result in results):
         raise ToolError(text)
     timing.event(ctx.root, "render_done", file=path.name)

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Which installed plugins have a newer release, and when the app last asked. No Qt.
 
-A plugin from the plugin list (or a file) is compared with the catalogue; one installed from a GitHub repository
+A plugin from the plugin list (or a file) is compared with the catalog; one installed from a GitHub repository
 (sources.py) is checked there instead (check_github, which blocks on the network).
 
 The check runs with the app's own startup update check and follows its mode (off / ask / auto); this module is the
@@ -20,7 +20,7 @@ from ..fileio import write_json
 from ..updater import UPDATE_MODE_AUTO
 from ..version import VERSION_NUMBER
 from . import installer, sources
-from .catalogue import Catalogue, CataloguePlugin, Release, best_release
+from .catalog import Catalog, CatalogPlugin, Release, best_release
 from .loader import LoadedPlugin, plugins_dir
 from .manifest import parse_version
 from .storage import private_file
@@ -47,13 +47,13 @@ def installed_plugins(loaded: Iterable[LoadedPlugin]) -> list[LoadedPlugin]:
     return [p for p in loaded if p.source == "installed" and p.manifest is not None]
 
 
-def available_updates(loaded: Iterable[LoadedPlugin], catalogue: Catalogue,
+def available_updates(loaded: Iterable[LoadedPlugin], catalog: Catalog,
                       app_version: str = VERSION_NUMBER) -> list[tuple[str, str, Release]]:
     """(id, installed version, release) for each installed plugin whose newest release this SlideMage can run is
     newer than the installed one. An update that waits for a restart counts as installed (the running plugin still
     has the old version, and offering it again looked as if installing had done nothing); a plugin queued for
     removal gets none."""
-    entries = {entry.id: entry for entry in catalogue.plugins}
+    entries = {entry.id: entry for entry in catalog.plugins}
     found: list[tuple[str, str, Release]] = []
     for plugin in installed_plugins(loaded):
         if installer.removal_queued(plugin.id) or sources.read_source(plugin.id) is not None:
@@ -73,8 +73,8 @@ def awaiting_restart(loaded: Iterable[LoadedPlugin]) -> list[str]:
     return [f"{name} {version}" for name, version in staged if version]
 
 
-def is_withdrawn(plugin: LoadedPlugin, entry: CataloguePlugin | None) -> bool:
-    """The catalogue knows the plugin but no longer lists the installed version (it was pulled, say for a flaw)."""
+def is_withdrawn(plugin: LoadedPlugin, entry: CatalogPlugin | None) -> bool:
+    """The catalog knows the plugin but no longer lists the installed version (it was pulled, say for a flaw)."""
     if entry is None or plugin.source != "installed" or plugin.manifest is None:
         return False
     if sources.read_source(plugin.id) is not None:
@@ -91,7 +91,7 @@ def from_github(loaded: Iterable[LoadedPlugin]) -> list[tuple[LoadedPlugin, sour
     return [(plugin, source) for plugin, source in found if source is not None]
 
 
-def needs_catalogue(loaded: Iterable[LoadedPlugin]) -> bool:
+def needs_catalog(loaded: Iterable[LoadedPlugin]) -> bool:
     """False when every installed plugin comes from GitHub, so the plugin list has nothing to say about them."""
     plugins = installed_plugins(loaded)
     return not plugins or len(from_github(plugins)) < len(plugins)

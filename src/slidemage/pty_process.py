@@ -57,7 +57,7 @@ class PtyProcess:
         signal N."""
         self._on_output, self._on_exit = on_output, on_exit
         self._done = threading.Event()
-        self._signalled = False
+        self._signaled = False
         self.exit_code: int | None = None
         if WINDOWS:
             import winpty
@@ -102,12 +102,12 @@ class PtyProcess:
                 self._signal(signal.SIGKILL if not WINDOWS else signal.SIGTERM, force=True)
                 if not self._done.wait(grace):
                     self._close()
-        elif not self._signalled:
+        elif not self._signaled:
             self._signal(signal.SIGTERM)    # the leader ended by itself; what it started may not have
         self._reader.join(grace)
 
     def _signal(self, number: int, force: bool = False) -> None:
-        self._signalled = True
+        self._signaled = True
         try:
             if WINDOWS:
                 self._proc.terminate(force=force)

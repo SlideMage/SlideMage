@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Source hover lookup and the LaTeX help catalogues."""
+"""Source hover lookup and the LaTeX help catalogs."""
 from __future__ import annotations
 
 import re
@@ -164,7 +164,7 @@ def test_help_html_of_a_version_list_says_values():
     assert "Values:" in page and "Keys:" not in page
 
 
-def test_catalogue_entries_are_complete_and_standard_names_do_not_overlap():
+def test_catalog_entries_are_complete_and_standard_names_do_not_overlap():
     standard = [*latex_help_standard.COMMANDS.values(), *latex_help_standard.ENVIRONMENTS.values()]
     framework = [*COMMANDS.values(), *ENVIRONMENTS.values()]
     for entry in [*standard, *framework]:

@@ -7,7 +7,7 @@ slide (SlideMage_base.tex). Used by the Source view's "Insert QR" dialog
 
 * What a phone reads: `payload()` turns the fields of a kind into the text the code holds --
   the URL itself, a mailto: link, a vCard 3.0, an iCalendar VEVENT, or a map link (Google Maps,
-  a geo: URI or OpenStreetMap). segno (BSD licence, pure Python) makes the code and its PNG;
+  a geo: URI or OpenStreetMap). segno (BSD license, pure Python) makes the code and its PNG;
   the vector files are drawn here, as filled rectangles (`_save_vector`).
 * Files: PDF (the project's default, vector), PNG, SVG and EPS. LuaLaTeX includes PDF and PNG;
   SVG and EPS are for a copy saved outside the project. Dark modules on a white quiet zone,

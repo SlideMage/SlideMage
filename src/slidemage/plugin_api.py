@@ -30,9 +30,9 @@ Conventions of all calls:
   new text, so a later Save of the sheet does not conflict with it.
 - Widgets. Widgets are PySide6 widgets, typed Any here so that this module needs no PySide6.
 - Lazy AI definitions. Task and the named task constants (TRANSLATE, FIX_LATEX, UPDATE_TRANSLATION, PROOFREAD,
-  CONCISE, TITLE, NOTE, SUMMARISE, READABLE, REWRITE, PROOFREAD_SELECTION and REWRITE_PRESETS) define tasks.
+  CONCISE, TITLE, NOTE, SUMMARIZE, READABLE, REWRITE, PROOFREAD_SELECTION and REWRITE_PRESETS) define tasks.
   translate_request, update_request, proofread_request, concise_request, title_request, rewrite_request,
-  proofread_selection_request, note_request, summarise_request, fix_request, readable_request, answer_note,
+  proofread_selection_request, note_request, summarize_request, fix_request, readable_request, answer_note,
   repair_request and check build requests and validate answers. SlideContext, DraftResult, TranslationResult, build_prompt, draft_from_fields,
   effective_system_prompt, IMAGE_DESCRIPTION_SCHEMA, ImageEntry, en_text_hash, PromptConfig and get_effective_prompt provide
   image drafting and translation data and prompts. address, de_address and glossary read translation style.
@@ -60,14 +60,14 @@ if TYPE_CHECKING:       # for type checkers only: at run time these load on firs
         EditRejected, TextDelta, ToolCall, ToolFinished, ToolResult, ToolResultsMessage, ToolSpec, ToolStarted,
         UserMessage,
     )
-    from .ai.providers import Cancelled, ChatProvider, ChatReply, ProviderError, parse_json_object  # noqa: F401
+    from .ai.providers import Canceled, ChatProvider, ChatReply, ProviderError, parse_json_object  # noqa: F401
     from .ai.tools import ToolBox  # noqa: F401
     from .protected_regions import protected_spans  # noqa: F401
     from .ai.tasks import (  # noqa: F401
-        Task, TRANSLATE, FIX_LATEX, UPDATE_TRANSLATION, PROOFREAD, CONCISE, TITLE, NOTE, SUMMARISE, READABLE,
+        Task, TRANSLATE, FIX_LATEX, UPDATE_TRANSLATION, PROOFREAD, CONCISE, TITLE, NOTE, SUMMARIZE, READABLE,
         REWRITE, REWRITE_PRESETS, PROOFREAD_SELECTION, answer_note, repair_request, translate_request,
         update_request, proofread_request, concise_request, title_request, rewrite_request,
-        proofread_selection_request, note_request, summarise_request, fix_request, readable_request, check,
+        proofread_selection_request, note_request, summarize_request, fix_request, readable_request, check,
     )
     from .ai.task_result import Outcome  # noqa: F401
     from .alt_draft import (  # noqa: F401
@@ -602,7 +602,7 @@ class TaskPromptRoute(Protocol):
     def task_prompt(self, ctx: RouteContext, route: Route, task_name: str, slide_path: Path | None, language: str, *,
                     language_name: str = "", instruction: str = "", deck_path: Path | None = None) -> str | None:
         """The prompt for the task `task_name` ("translate", "update_translation", "fix_latex", "proofread",
-        "concise", "title", "note", "readable", "rewrite", "proofread_selection", "summarise"), or None when the
+        "concise", "title", "note", "readable", "rewrite", "proofread_selection", "summarize"), or None when the
         route does not take this task as a prompt (core then asks `problem` as ever; image tasks are never offered).
         On one slide: `slide_path` is its file, `language` the code (capitals, "DE") and `language_name` the English
         name ("German") of what a translation goes into or the translation being updated, else "". `instruction` is
@@ -702,7 +702,7 @@ class PreviewToolContext(Protocol):
 
     def word_at(self, x_pt: float, y_pt: float) -> PageWord | None:
         """The word of page().words whose box holds the point (PDF points from the page's top-left; the nearest box
-        centre where boxes overlap); None when there is none, or the words are not read yet. Since SlideMage 1.2.2."""
+        center where boxes overlap); None when there is none, or the words are not read yet. Since SlideMage 1.2.2."""
         ...
 
 
@@ -735,7 +735,7 @@ class Host(Protocol):
         """Register a command for the command palette and menu entries. id is unique and starts with
         "<plugin id>." ("campusonline.admin_slides"); a duplicate raises ValueError. run is called with the
         current deck, only when enabled is true for it; enabled gets None when no deck is open and is asked often,
-        so it must be cheap and must not use the network. A command that is not enabled is shown greyed out. An
+        so it must be cheap and must not use the network. A command that is not enabled is shown grayed out. An
         exception in run is shown to the user as an error and logged."""
         ...
 
@@ -898,7 +898,7 @@ class Host(Protocol):
         ...
 
     def insert_positions(self, deck: Deck) -> list[InsertPosition]:
-        """The places where slides can be inserted into deck: at the beginning, after each slide call (labelled
+        """The places where slides can be inserted into deck: at the beginning, after each slide call (labeled
         with its number and id), or at the end of an empty deck. Never empty. Reads deck.text only."""
         ...
 
@@ -1027,7 +1027,7 @@ class Host(Protocol):
         ...
 
     def caption(self, text: str, tone: Literal["", "error"] = "") -> Widget:
-        """A small grey line of text; tone="error" makes it an error line. Its setText changes it later."""
+        """A small gray line of text; tone="error" makes it an error line. Its setText changes it later."""
         ...
 
     def Surface(self) -> Widget:
@@ -1364,7 +1364,7 @@ class AiChat(Protocol):
 # is the process-aware cancellation token accepted by ai_tools. Outcome is the task runner result.
 # Re-exported from SlideMage's modules, which are not standard library, so they load on first use: importing this
 # module stays cheap, and `from slidemage.plugin_api import ChatProvider` works. They are:
-#   ai.providers   ChatProvider (Protocol of a model backend), ChatReply, ProviderError, Cancelled,
+#   ai.providers   ChatProvider (Protocol of a model backend), ChatReply, ProviderError, Canceled,
 #                  parse_json_object(text) -> dict | None (the first JSON object in a model's answer)
 #   ai.agent_types the agent chat's messages (UserMessage, AssistantMessage, ToolResultsMessage, AgentMessage),
 #                  tool calls and results (ToolSpec, ToolCall, ToolResult), events (TextDelta, ToolStarted,
@@ -1373,8 +1373,10 @@ class AiChat(Protocol):
 #   protected_regions  protected_spans(text) -> [[start, end], ...]: the parts of a slide that tools and hooks
 #                  refuse to change (header comment, \setSlideVersion); read-only use.
 _LAZY = {
+    "SUMMARISE": "slidemage.ai.tasks", "summarise_request": "slidemage.ai.tasks",     # american-english: allow (old names)
+    "Cancelled": "slidemage.ai.providers",     # american-english: allow (the old name)
     **{name: "slidemage.ai.providers" for name in
-       ("ChatProvider", "ChatReply", "ProviderError", "Cancelled", "parse_json_object")},
+       ("ChatProvider", "ChatReply", "ProviderError", "Canceled", "parse_json_object")},
     **{name: "slidemage.ai.agent_types" for name in
        ("ToolSpec", "ToolCall", "ToolResult", "UserMessage", "AssistantMessage", "ToolResultsMessage", "AgentMessage",
         "TextDelta", "ToolStarted", "ToolFinished", "EditProposed", "EditApplied", "EditRejected", "Done",
@@ -1383,9 +1385,9 @@ _LAZY = {
     "protected_spans": "slidemage.protected_regions",
     **{name: "slidemage.ai.tasks" for name in (
         "Task", "TRANSLATE", "FIX_LATEX", "UPDATE_TRANSLATION", "PROOFREAD", "CONCISE", "TITLE", "NOTE",
-        "SUMMARISE", "READABLE", "REWRITE", "REWRITE_PRESETS", "PROOFREAD_SELECTION", "answer_note",
+        "SUMMARIZE", "READABLE", "REWRITE", "REWRITE_PRESETS", "PROOFREAD_SELECTION", "answer_note",
         "repair_request", "translate_request", "update_request", "proofread_request", "concise_request",
-        "title_request", "rewrite_request", "proofread_selection_request", "note_request", "summarise_request",
+        "title_request", "rewrite_request", "proofread_selection_request", "note_request", "summarize_request",
         "fix_request", "readable_request", "check")},
     **{name: "slidemage.alt_draft" for name in (
         "SlideContext", "DraftResult", "TranslationResult", "build_prompt", "draft_from_fields",

@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Find in a presented PDF: the text index, its normalising, the grouping by slide (docs/plans/presenter-find.md)."""
+"""Find in a presented PDF: the text index, its normalizing, the grouping by slide (docs/plans/presenter-find.md)."""
 from __future__ import annotations
 
 import threading
@@ -9,7 +9,7 @@ import pymupdf
 import pytest
 
 from presentation_fixtures import HEIGHT, SLIDE_WIDTH
-from slidemage.presentation.find_index import Cancelled, build_index, normalise
+from slidemage.presentation.find_index import Canceled, build_index, normalize
 from slidemage.presentation.frame_map import FrameMap
 
 
@@ -50,10 +50,10 @@ def test_without_an_outline_there_are_no_sections(tmp_path):
     assert [(hit.title, hit.section) for hit in index.search("x y")] == [("Only", "")]
 
 
-def test_normalise_ignores_case_accents_ligatures_and_spacing():
-    assert normalise("  Übersicht  der\tRésumés ") == "ubersicht der resumes"
-    assert normalise("ﬁnal STRASSE") == "final strasse"
-    assert normalise("Straße") == "strasse"
+def test_normalize_ignores_case_accents_ligatures_and_spacing():
+    assert normalize("  Übersicht  der\tRésumés ") == "ubersicht der resumes"
+    assert normalize("ﬁnal STRASSE") == "final strasse"
+    assert normalize("Straße") == "strasse"
 
 
 def test_search_ignores_case_and_accents_in_the_pdf(tmp_path):
@@ -126,14 +126,14 @@ def test_every_match_on_the_page_is_counted_and_boxed(tmp_path):
     assert hit.count == 3 and len(hit.boxes) == 3
 
 
-def test_building_reports_progress_and_can_be_cancelled(tmp_path):
+def test_building_reports_progress_and_can_be_canceled(tmp_path):
     path = make_text_pdf(tmp_path / "p.pdf", [(["a"], [])] * 3)
     seen = []
     build_index(path, None, True, report=seen.append, pause=0)
     assert seen == [(1, 3), (2, 3), (3, 3)]
     cancel = threading.Event()
     cancel.set()
-    with pytest.raises(Cancelled):
+    with pytest.raises(Canceled):
         build_index(path, None, True, cancel=cancel)
 
 

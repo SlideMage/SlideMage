@@ -2,14 +2,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The main window of the redesigned UI (docs/UI_REDESIGN_PLAN.md, step 3).
 
-A top bar (topbar.py) over three columns -- slide list, centre, side panels --
+A top bar (topbar.py) over three columns -- slide list, center, side panels --
 with the compile log underneath. The shared WorkspaceState (state.py) holds
 the current deck, view and language; the top bar and the columns read and
 write it instead of each other.
 
 The left column is the slide
-list (slide_list.py), the centre the Preview / Source / Split / Details views
-of the focused slide (centre.py), or the Images page (pages/images.py), which
+list (slide_list.py), the center the Preview / Source / Split / Details views
+of the focused slide (center.py), or the Images page (pages/images.py), which
 takes the width of all three columns while it is shown. The window's other
 duties are plain functions next to it: compile flows (compile_actions.py), deck
 actions (deck_actions.py) and project maintenance (maintenance.py). Builds belong to
@@ -70,7 +70,7 @@ from .actions import build_registry
 from .ai_fix import AiFixPanel
 from .ai_route import AiRoute
 from .ai_work import RunningWork
-from .centre import RESUME_TABS_SETTING, CentreColumn
+from .center import RESUME_TABS_SETTING, CenterColumn
 from .chat.view import ChatView
 from . import maintenance
 from .build_options import BuildOptionsDialog
@@ -111,7 +111,7 @@ class _ColumnSplitter(QSplitter):
 
 
 class _CurrentPageStack(QStackedWidget):
-    """Let the shown page, rather than the widest hidden page, size the centre."""
+    """Let the shown page, rather than the widest hidden page, size the center."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -128,7 +128,7 @@ class _CurrentPageStack(QStackedWidget):
 
 class WorkspaceWindow(QMainWindow):
     model_choices_changed = Signal(str)
-    plugin_offer_fetched = Signal(object)   # the catalogue for the first-start sheet, or the Exception
+    plugin_offer_fetched = Signal(object)   # the catalog for the first-start sheet, or the Exception
     plugin_updates_done = Signal(object)   # maintenance.PluginUpdates, or the Exception that ended the check
     update_check_done = Signal(object)   # the startup update check's result (updater.UpdatePlan or UpdateError)
     citation_updates_done = Signal(object)  # citation_sources.check_updates's (offers, errors), or the Exception
@@ -146,7 +146,7 @@ class WorkspaceWindow(QMainWindow):
         self.setMinimumSize(1024, 640)
         if updater.can_self_update():
             updater.remove_leftover_binary(Path(sys.executable))
-            if updater.install_flavour() == updater.FOLDER:
+            if updater.install_flavor() == updater.FOLDER:
                 kept = updater.remove_leftover_folder(Path(sys.executable).parent)
                 # Installed by SlideMage-Setup.exe: "Installed apps" shows this version, not the one the setup put in.
                 updater.sync_setup_version(Path(sys.executable).parent, version_mod.VERSION_NUMBER)
@@ -198,37 +198,37 @@ class WorkspaceWindow(QMainWindow):
         self.toast.action_triggered.connect(compile_actions.on_toast_action)
         self.slide_list = SlideList(self, self.state, theme, self.toast)
         self.side_panels = SidePanels(self, self.state, PanelActions(
-            slide_text=lambda path: self.centre.slide_text(path), is_dirty=lambda path: self.centre.unsaved(path),
-            edit_slide_text=lambda path, change, **kw: self.centre.edit_slide_text(path, change, **kw),
-            save_source=lambda: self.centre.save(),
-            restore_version=lambda path: self.centre.revise("restore", [path]),
-            freeze_version=lambda path, level: self.centre.revise(level, [path]),
+            slide_text=lambda path: self.center.slide_text(path), is_dirty=lambda path: self.center.unsaved(path),
+            edit_slide_text=lambda path, change, **kw: self.center.edit_slide_text(path, change, **kw),
+            save_source=lambda: self.center.save(),
+            restore_version=lambda path: self.center.revise("restore", [path]),
+            freeze_version=lambda path, level: self.center.revise(level, [path]),
             edit_deck=self.slide_list.edit, add_slide=self.slide_list.add_slide,
             translate=lambda language=None: self.assistant.translate_slide(language),
-            add_reference=lambda key: self.centre.source.add_reference(key),
-            # The panels follow the slide file tab on show (D9); SidePanels refreshes before the centre is built.
-            tab_slide=lambda: self.centre.tab_slide() if getattr(self, "centre", None) is not None else None,
-            slide_renamed=lambda old, new: self.centre.retarget_slide(old, new)))
+            add_reference=lambda key: self.center.source.add_reference(key),
+            # The panels follow the slide file tab on show (D9); SidePanels refreshes before the center is built.
+            tab_slide=lambda: self.center.tab_slide() if getattr(self, "center", None) is not None else None,
+            slide_renamed=lambda old, new: self.center.retarget_slide(old, new)))
         self.assistant = self.side_panels.assistant
-        # Centre: the views of the focused slide, or the Images page. Its first scan reads every
+        # Center: the views of the focused slide, or the Images page. Its first scan reads every
         # slide that includes an image, hashes those images' bytes (~1s) and syncs the store --
         # deferred to the first time the page is shown (_on_page_changed) rather than paid on every
         # launch, and deliberately not a launch-time *write* to media/alt-text.json.
         self.stack = _CurrentPageStack()
-        self.centre = CentreColumn(self, self.state)
-        self.centre.preview.edit_deck = self.slide_list.edit       # the ticks of the Preview's step bar edit the deck
-        self.centre.preview.compile_requested.connect(lambda view: compile_actions.compile_current(self, view))
-        self.centre.duplicate_requested.connect(lambda id_slug: self.slide_list.add_slide("duplicate", id_slug))
-        self.stack.addWidget(self.centre)
-        # The Images page and the Library are tabs of the centre (docs/plans/page-tabs.md): their tab's x closes them.
-        self.images_page = ImagesPage(self, self.state, self.centre)
-        self.centre.add_page(IMAGES, self.images_page, "Image descriptions")
+        self.center = CenterColumn(self, self.state)
+        self.center.preview.edit_deck = self.slide_list.edit       # the ticks of the Preview's step bar edit the deck
+        self.center.preview.compile_requested.connect(lambda view: compile_actions.compile_current(self, view))
+        self.center.duplicate_requested.connect(lambda id_slug: self.slide_list.add_slide("duplicate", id_slug))
+        self.stack.addWidget(self.center)
+        # The Images page and the Library are tabs of the center (docs/plans/page-tabs.md): their tab's x closes them.
+        self.images_page = ImagesPage(self, self.state, self.center)
+        self.center.add_page(IMAGES, self.images_page, "Image descriptions")
         self.library_page = LibraryPage(self)
-        self.library_page.closed.connect(lambda: self.centre.close_page(LIBRARY))
-        self.centre.add_page(LIBRARY, self.library_page, "Library")
-        self.centre.page_changed.connect(self._on_page_changed)
+        self.library_page.closed.connect(lambda: self.center.close_page(LIBRARY))
+        self.center.add_page(LIBRARY, self.library_page, "Library")
+        self.center.page_changed.connect(self._on_page_changed)
         # The left column: the slide list, or the left panel of the page tab on show, in the list's place and width
-        # (user, 2026-11-30), so the tabs above the centre stay about where they are.
+        # (user, 2026-11-30), so the tabs above the center stay about where they are.
         self.left_column = CurrentPageStack()
         self.left_column.setObjectName(q.SURFACE)
         self.left_column.setMinimumWidth(slide_list.MIN_WIDTH)
@@ -284,7 +284,7 @@ class WorkspaceWindow(QMainWindow):
         self.local_models.changed.connect(lambda: self.model_choices_changed.emit(ai_profile.OLLAMA))
         self.model_choices_changed.connect(lambda _route: self.refresh_ai_models())
         self.topbar.command.connect(self._on_command)
-        self.topbar.mode_clicked.connect(self.centre.leave_page)   # a mode clicked on a page tab shows the slides in it
+        self.topbar.mode_clicked.connect(self.center.leave_page)   # a mode clicked on a page tab shows the slides in it
         debug_log_ui.log_state_changes(self.state)
         # freezes of the window itself, in the debug log (not in a test: a window that outlives its test would
         # write `stall` lines into the timeline of the next one)
@@ -305,32 +305,32 @@ class WorkspaceWindow(QMainWindow):
         self._theme_recompile.setSingleShot(True)
         self._theme_recompile.setInterval(THEME_RECOMPILE_MS)
         self._theme_recompile.timeout.connect(self._recompile_written_themes)
-        self.centre.source.written.connect(self._theme_written)
-        self.centre.source.written.connect(lambda _path: (timing.event(self.project.root, "after_write.armed",
+        self.center.source.written.connect(self._theme_written)
+        self.center.source.written.connect(lambda _path: (timing.event(self.project.root, "after_write.armed",
                                                                        ms=AFTER_WRITE_REFRESH_MS),
                                                           self._after_write.start()))
-        self.centre.source.written.connect(self._live_render)
-        self.centre.source.preview_requested.connect(lambda path: self._live_render(path, typing=True))
-        self.centre.source.saved.connect(lambda _path: self._refresh_after_write())
-        self.centre.preview.rendered_target.connect(self.slide_list.preview_source_changed)
-        self.centre.source.file_closed.connect(self._on_source_closed)
-        self.centre.source_only_changed.connect(self.topbar.set_source_only)
-        self.centre.context_changed.connect(self._on_tab_context)
-        self.state.before_switch = self._leaving_deck       # the centre keeps the deck's work; the list's part is added here
-        self.slide_list.back_requested.connect(self.centre.show_slide_tab)
+        self.center.source.written.connect(self._live_render)
+        self.center.source.preview_requested.connect(lambda path: self._live_render(path, typing=True))
+        self.center.source.saved.connect(lambda _path: self._refresh_after_write())
+        self.center.preview.rendered_target.connect(self.slide_list.preview_source_changed)
+        self.center.source.file_closed.connect(self._on_source_closed)
+        self.center.source_only_changed.connect(self.topbar.set_source_only)
+        self.center.context_changed.connect(self._on_tab_context)
+        self.state.before_switch = self._leaving_deck       # the center keeps the deck's work; the list's part is added here
+        self.slide_list.back_requested.connect(self.center.show_slide_tab)
         self.slide_list.open_in_requested.connect(self._open_in_deck)
         self.topbar.leave_source_only.connect(self._leave_source_only)
-        self.centre.source.buffer_changed.connect(lambda _path: self.assistant.header.on_typing())
-        self.centre.source.buffer_changed.connect(self.slide_list.preview_source_changed)
-        self.centre.versions_changed.connect(self.side_panels.refresh)
+        self.center.source.buffer_changed.connect(lambda _path: self.assistant.header.on_typing())
+        self.center.source.buffer_changed.connect(self.slide_list.preview_source_changed)
+        self.center.versions_changed.connect(self.side_panels.refresh)
         # Another tab on show is another slide for the panels: a pending edit is saved against its own slide first.
-        self.centre.tabs.active_changed.connect(lambda _tab: self.side_panels.follow_tab())
-        self.centre.source.reference_added.connect(self.side_panels.refresh)
+        self.center.tabs.active_changed.connect(lambda _tab: self.side_panels.follow_tab())
+        self.center.source.reference_added.connect(self.side_panels.refresh)
         # Ctrl+S writes the file open in the Source view now and renders it, whichever view has the focus.
-        QShortcut(QKeySequence("Ctrl+S"), self).activated.connect(self.centre.save)
+        QShortcut(QKeySequence("Ctrl+S"), self).activated.connect(self.center.save)
         # Ctrl+Enter renders the editor's buffer, saved or not, and shows the page (Ctrl+R in the Source view too).
         for sequence in ("Ctrl+Return", "Ctrl+Enter"):
-            QShortcut(QKeySequence(sequence), self).activated.connect(self.centre.render_buffer)
+            QShortcut(QKeySequence(sequence), self).activated.connect(self.center.render_buffer)
         # Ctrl+Shift+F, the old project-wide text search, opens the palette, where that search is now.
         QShortcut(QKeySequence("Ctrl+Shift+F"), self).activated.connect(self.palette.toggle)
 
@@ -341,7 +341,7 @@ class WorkspaceWindow(QMainWindow):
         self.background.ingested.connect(self.slide_list._refresh_all_preview_rows)
         self.reload_decks()
         if layout_settings.get(RESUME_TABS_SETTING, True):
-            self.centre.restore_tabs()  # once, at startup (D7 of centre-tabs.md): reload_decks() alone may run again
+            self.center.restore_tabs()  # once, at startup (D7 of center-tabs.md): reload_decks() alone may run again
         self._restore_window_geometry()
 
     def _restore_window_geometry(self) -> None:
@@ -360,8 +360,8 @@ class WorkspaceWindow(QMainWindow):
 
     def changeEvent(self, event) -> None:
         super().changeEvent(event)
-        if event.type() == QEvent.Type.ActivationChange and hasattr(self, 'centre'):
-            target, _row, _title, language = self.centre._preview_context()
+        if event.type() == QEvent.Type.ActivationChange and hasattr(self, 'center'):
+            target, _row, _title, language = self.center._preview_context()
             focus = (target, self.state.view, language or self.state.language) if target and self.isActiveWindow() else None
             preview_build.set_focus(self.project, focus)
 
@@ -372,7 +372,7 @@ class WorkspaceWindow(QMainWindow):
             self.set_column_widths(left=slide_list.remembered_width(), right=side_panels.remembered_width(self.project))
 
     def set_column_widths(self, *, left: Optional[int] = None, right: Optional[int] = None) -> None:
-        """Size either column within its limits, taking the difference from the centre."""
+        """Size either column within its limits, taking the difference from the center."""
         sizes = self.splitter.sizes()
         left = min(max(sizes[0] if left is None else left, slide_list.MIN_WIDTH), slide_list.MAX_WIDTH)
         right = min(max(sizes[2] if right is None else right, side_panels.MIN_WIDTH), side_panels.MAX_WIDTH)
@@ -399,7 +399,7 @@ class WorkspaceWindow(QMainWindow):
     def _apply_column_visibility(self) -> None:
         # A page tab shows its own panel in the left column and takes the right column's room, without changing the
         # user's preferences.
-        page = self.centre.active_page
+        page = self.center.active_page
         self.left_column.setCurrentWidget(self.left_panels.get(page, self.slide_list))
         self.left_column.setVisible(not self.left_column_hidden)
         self.side_panels.setVisible(not page and not self.right_column_hidden)
@@ -418,23 +418,23 @@ class WorkspaceWindow(QMainWindow):
         of the Source view are written. Whether all of it was saved (a file in conflict with the disk is not)."""
         self.side_panels.flush()
         self.slide_list.commit_editors()
-        return self.centre.source.flush_all()
+        return self.center.source.flush_all()
 
     def _leaving_deck(self) -> None:
         """Another deck is about to replace the deck on show, whichever way it was asked for: what was typed lands in this
         deck, and its working tab keeps it as it is, the list's scroll, closed sections and Find text included."""
         self.about_to_change_context()
-        self.centre._keep_work(self.slide_list.work())
+        self.center._keep_work(self.slide_list.work())
 
     def _on_tab_context(self, tab) -> None:
         """The tab on show has a deck or none: the left column shows its slide list or a placeholder of the same size."""
-        placeholder = self.centre.list_placeholder(tab)
+        placeholder = self.center.list_placeholder(tab)
         self.slide_list.show_placeholder(*placeholder) if placeholder else self.slide_list.show_placeholder(None)
 
     def _open_in_deck(self, deck) -> None:
-        """The placeholder's "Open in <deck>": the tab on show gets that deck (CentreColumn.adopt_deck), and the side
+        """The placeholder's "Open in <deck>": the tab on show gets that deck (CenterColumn.adopt_deck), and the side
         panels show its slide as that deck calls it."""
-        self.centre.adopt_deck(deck)
+        self.center.adopt_deck(deck)
         self.side_panels.refresh()
 
     def _on_splitter_moved(self, _pos: int, _index: int) -> None:
@@ -468,9 +468,9 @@ class WorkspaceWindow(QMainWindow):
         with timing.span("reload_decks.scan"):
             self.deck_groups = load_deck_groups(self.project)
             self.decks = scan_decks(self.project)
-        self.centre.decks_rescanned(old_names, self.decks, closing)      # each working tab follows its deck, or closes with it
+        self.center.decks_rescanned(old_names, self.decks, closing)      # each working tab follows its deck, or closes with it
         self.topbar.set_decks(self.decks, self.deck_groups)
-        self.body.setCurrentWidget(self.no_decks if not self.decks and self.centre.active_page != LIBRARY
+        self.body.setCurrentWidget(self.no_decks if not self.decks and self.center.active_page != LIBRARY
                                    else self.body.widget(0))
         if not self.decks:
             self.no_decks.refresh()
@@ -485,14 +485,14 @@ class WorkspaceWindow(QMainWindow):
         first_active = next((d for d in self.decks if not d.archived), None)
         switched = self.state.set_deck(by_path or by_name or last or first_active or next(iter(self.decks), None))
         if not switched:   # a fresh scan of the open deck is no switch (state.set_deck): nothing told the views
-            self.centre.rescanning = True
+            self.center.rescanning = True
             try:
                 with timing.span("reload_decks.slide_list"):
                     self.slide_list.rebuild()
             finally:
-                self.centre.rescanning = False
-            with timing.span("reload_decks.centre"):
-                self.centre.refresh()
+                self.center.rescanning = False
+            with timing.span("reload_decks.center"):
+                self.center.refresh()
             with timing.span("reload_decks.side_panels"):
                 self.side_panels.refresh()
 
@@ -515,7 +515,7 @@ class WorkspaceWindow(QMainWindow):
         finally:
             QApplication.restoreOverrideCursor()
 
-    # -- the centre column's pages ---------------------------------------------
+    # -- the center column's pages ---------------------------------------------
 
     def _on_page_changed(self, page: str) -> None:
         """A page tab is shown (`page`), or a slide or file tab again (""). The pages take the side columns' room and load
@@ -538,32 +538,32 @@ class WorkspaceWindow(QMainWindow):
             self.library_page.ensure_loaded()
 
     def _toggle_images(self) -> None:
-        self.centre.toggle_page(IMAGES)
+        self.center.toggle_page(IMAGES)
 
     def show_library(self, *, block: str | None = None) -> None:
-        self.centre.open_page(LIBRARY)
+        self.center.open_page(LIBRARY)
         if block is not None:
             self.library_page.show_block(block)
 
     def _toggle_library(self) -> None:
-        self.centre.toggle_page(LIBRARY)
+        self.center.toggle_page(LIBRARY)
 
     def keyPressEvent(self, event) -> None:
-        if event.key() == Qt.Key.Key_Escape and self.centre.active_page == LIBRARY:
-            self.centre.close_page(LIBRARY)
+        if event.key() == Qt.Key.Key_Escape and self.center.active_page == LIBRARY:
+            self.center.close_page(LIBRARY)
             event.accept()
         else:
             super().keyPressEvent(event)
 
     def open_images_for_slide(self, id_slug: str) -> None:
         """The slide list's "Images" entry: opens the Images page and lands on that slide's images."""
-        self.centre.open_page(IMAGES)
+        self.center.open_page(IMAGES)
         self.images_page.show_slide(id_slug)
 
     def _show_chat(self) -> Optional[ChatView]:
         """The chat, with the right column in view; None (and the reason shown) on Cloud · Claude Code, where the
         conversation is the terminal."""
-        self.centre.leave_page()   # a page tab hides the right column
+        self.center.leave_page()   # a page tab hides the right column
         if self.assistant.surface_for(self.state.ai_route) is not None:
             self.toast.show_message(resolver.problem(self.project, ai_profile.Route(self.state.ai_route, ai_profile.CHAT))
                                    or resolver.CHAT_IN_TERMINAL)
@@ -590,11 +590,11 @@ class WorkspaceWindow(QMainWindow):
         that is no slide always gets one (the deck source, SlideMage.bib and test-slides.tex say so too), a
         slide's file gets one if asked (search, the slide list's Open in new tab, a frozen version from Details), else
         it is the slide tab's; `occurrence` is the deck row (SlideRow.key) the slide was opened from."""
-        returning = bool(self.centre.active_page)
-        self.centre.leave_page()
-        self.centre.open_file(path, on_saved, line, keep_mode=keep_mode, tab=tab, occurrence=occurrence)
+        returning = bool(self.center.active_page)
+        self.center.leave_page()
+        self.center.open_file(path, on_saved, line, keep_mode=keep_mode, tab=tab, occurrence=occurrence)
         if returning:
-            self.centre.refresh()   # open_file skips it when the focus click already did; the views were not on show
+            self.center.refresh()   # open_file skips it when the focus click already did; the views were not on show
 
     def _on_source_closed(self, path: Path) -> None:
         """Close-side half of the open-side sort in _on_edit_bib(): the file on disk
@@ -615,9 +615,9 @@ class WorkspaceWindow(QMainWindow):
             return
         if typing and app_settings.get(self.project, background_renders.ONLY_MAINS_KEY, True) and power_status.on_battery():
             return
-        target = self.centre.preview._target
+        target = self.center.preview._target
         if target is not None and target.source_path == path and not self.compiling:
-            self.centre.preview.render_after_save()
+            self.center.preview.render_after_save()
 
     def adopt_deck_revisions(self, edits) -> None:
         from ...deck_scan import deck_from_text
@@ -643,7 +643,7 @@ class WorkspaceWindow(QMainWindow):
         self._after_write.stop()
         with slide_language.shared_links():
             self.slide_list.rebuild(preserve_focus=True)
-            self.centre.refresh()
+            self.center.refresh()
             self.side_panels.refresh()
         for path in paths:
             self._live_render(path)
@@ -685,21 +685,21 @@ class WorkspaceWindow(QMainWindow):
             event.ignore()
             return
         preview_build.set_focus(self.project, None)
-        self.centre.source.stop_ai_checks()   # no worker thread outlives the window
+        self.center.source.stop_ai_checks()   # no worker thread outlives the window
         self.assistant.shutdown()
         self.images_page.shutdown()
         self.library_page.shutdown()
         self.palette.stop_search(5000)
         self.compile.shutdown()
         self.background.stop()
-        self.centre.save_tabs()
+        self.center.save_tabs()
         layout_settings.set("window_geometry", self.saveGeometry().toBase64().data().decode("ascii"))
         super().closeEvent(event)
 
     def _resolve_dirty_edits(self) -> bool:
         """Return False when the user cancels or any requested save fails."""
-        self.centre.source.flush_all()      # saved as you type: only what could not be written is left to ask about
-        dirty_files = self.centre.source.dirty_files()
+        self.center.source.flush_all()      # saved as you type: only what could not be written is left to ask about
+        dirty_files = self.center.source.dirty_files()
         panels = self.side_panels.dirty_panels() + ([self.images_page] if self.images_page.dirty else [])
         if dirty_files or panels:
             unsaved = [plural(len(dirty_files), "file that could not be saved")] if dirty_files else []
@@ -723,7 +723,7 @@ class WorkspaceWindow(QMainWindow):
                 except Exception as exc:  # noqa: BLE001 -- keep app open on save failure
                     QMessageBox.critical(self, "Save failed", f"Could not save image edits: {exc}")
                     return False
-                for file in self.centre.source.dirty_files():
+                for file in self.center.source.dirty_files():
                     try:
                         saved = file.write_now(explicit=True)
                     except Exception as exc:  # noqa: BLE001 -- keep app open on save failure
@@ -738,7 +738,7 @@ class WorkspaceWindow(QMainWindow):
                         return False
         # Ending leaves every slide edited on this visit, the one on show too: the Update version question of
         # leaving a changed slide, with its setting on (2026-10-26, direct request).
-        self.centre.offer_versions_on_close()
+        self.center.offer_versions_on_close()
         return True
 
     def _on_open_project(self) -> None:
@@ -758,7 +758,7 @@ class WorkspaceWindow(QMainWindow):
         sheet.exec()
         chosen_path = sheet.chosen
         if chosen_path is None or chosen_path == self.project.root:
-            return  # cancelled, or already open -- nothing to restart for
+            return  # canceled, or already open -- nothing to restart for
         self.relaunch_with_project(chosen_path)
 
     def relaunch_with_project(self, root: Path) -> None:
@@ -835,7 +835,7 @@ class WorkspaceWindow(QMainWindow):
         of the route in use (the conversations follow `state.ai_route_changed` themselves)."""
         models = self.local_models
         self.images_page.refresh_model_preferences(models.models, models.vision)
-        self.centre.refresh_model_preferences(models.models)
+        self.center.refresh_model_preferences(models.models)
         self.assistant.refresh_models()
         for menu in self.menuBar().findChildren(QMenu):
             if menu.objectName() == "menu:ai":
@@ -846,7 +846,7 @@ class WorkspaceWindow(QMainWindow):
         sources are listed in ai_work.py)."""
         work = [*self.assistant.chat.running_work(), *self.assistant.tasks.running_work(),
                 *self.images_page.running_work(),
-                *(w for panel in self.centre.findChildren(AiFixPanel) for w in panel.running_work())]
+                *(w for panel in self.center.findChildren(AiFixPanel) for w in panel.running_work())]
         if (entry := self._route_tasks.get(ai_profile.OLLAMA)) is not None and not any(w.local for w in work):
             work.append(RunningWork(entry[0].capitalize(), "Local · Ollama", True, None))
         return work
@@ -861,13 +861,13 @@ class WorkspaceWindow(QMainWindow):
         # QSyntaxHighlighter's own tag colors live on the text document,
         # outside the stylesheet mechanism entirely -- each open editor's
         # highlighter needs an explicit nudge to pick up the new palette and re-run.
-        self.centre.refresh_colors()
+        self.center.refresh_colors()
 
     def set_autosave(self, on: bool) -> None:
         """The AutoSave switch after the menu bar's Help, Settings -> General, File and Ctrl+K: this user's choice
         (layout_settings). Switched on, edits waiting in open files are saved shortly; off, they stay until Ctrl+S."""
         layout_settings.set(source_file.AUTOSAVE_KEY, bool(on))
-        self.centre.source.autosave_changed()
+        self.center.source.autosave_changed()
         self.autosave_switch.refresh()
         self.log(f"AutoSave {'on' if on else 'off: Ctrl+S saves'}")
 
@@ -876,25 +876,25 @@ class WorkspaceWindow(QMainWindow):
         the choice (app_settings.py), then nudge every already-open slide/deck-source editor to pick
         it up immediately rather than only on next open."""
         app_settings.set(self.project, latex_edit.TAB_WIDTH_SETTING_KEY, chars)
-        self.centre.set_tab_width(chars)
+        self.center.set_tab_width(chars)
 
     def set_hover_help(self, on: bool) -> None:
         """Settings -> General's "Show help for LaTeX commands on hover" (latex_help.py): persist it and switch
         every open source editor at once. Shift+F1 shows the help either way."""
         app_settings.set(self.project, latex_help.HOVER_HELP_SETTING_KEY, bool(on))
-        self.centre.set_hover_help(bool(on))
+        self.center.set_hover_help(bool(on))
 
     def set_spelling_variant(self, language: str, variant: str) -> None:
         """Settings -> General's "English spelling" and "German spelling" (spelling/settings.py, per user): every
         open slide checks again against that dictionary."""
         from ...spelling import settings as spelling_settings
         spelling_settings.set_variant(language, variant)
-        self.centre.source.recheck_spelling()
+        self.center.source.recheck_spelling()
 
     def spelling_session(self):
         """The window's SpellingSession (the Source view's): one set of dictionaries, word lists and ignored words
         for the editor, the deck's spelling list and the Images page."""
-        return self.centre.source.spelling_session()
+        return self.center.source.spelling_session()
 
     def after_deck_edit(
         self, deck_path: Path, summary: str, previous_text: DeckUndo | str | None = None
@@ -914,7 +914,7 @@ class WorkspaceWindow(QMainWindow):
     def refresh_ai_review(self) -> None:
         self.slide_list.rebuild(preserve_focus=True)
         if self.state.mode == "details":
-            self.centre.refresh()
+            self.center.refresh()
 
     def refresh_open_deck_editors(self) -> None:
         """Re-scans the decks and redraws the slide list from current disk state
@@ -967,7 +967,7 @@ class WorkspaceWindow(QMainWindow):
     def _leave_source_only(self, mode: str) -> None:
         """A click on Preview, Split or Details in a tab that has the Source view alone: back to the slide tab, in
         the view that was clicked (the tab keeps the mode it was last shown in until then)."""
-        self.centre.show_slide_tab()
+        self.center.show_slide_tab()
         self.state.set_mode(mode)
 
     def open_deck_source_editor(self, deck: Deck) -> None:
@@ -981,7 +981,7 @@ class WorkspaceWindow(QMainWindow):
             deck.path, summary, DeckUndo("Undo", {deck.path: pair})), tab=True)
 
     def open_theme_editor(self, path: Path) -> None:
-        """Settings → Extensions → a personal theme's Edit: its .tex in a tab of the centre column, like a deck's
+        """Settings → Extensions → a personal theme's Edit: its .tex in a tab of the center column, like a deck's
         source (the source view alone). Saving it renders what uses it again (_theme_written)."""
         self.open_slide_editor(path, tab=True)
 
@@ -1037,7 +1037,7 @@ class WorkspaceWindow(QMainWindow):
         one, so a mid-edit buffer is never silently reloaded out from under
         the user. The matching close-side sort lives in
         _on_source_closed()."""
-        if self.centre.source.file_for(self.project.bibliography_path) is None:
+        if self.center.source.file_for(self.project.bibliography_path) is None:
             bibliography.sort_entries(self.project.bibliography_path)
         self.open_slide_editor(self.project.bibliography_path, tab=True)
 
@@ -1053,7 +1053,7 @@ class WorkspaceWindow(QMainWindow):
     def open_add_slide_dialog(self, deck: Deck, insert_at: int, indent: str, **start) -> None:
         """The Add slide sheet for a place in `deck`; `start`: where, source, slide, target
         (AddSlideSheet)."""
-        AddSlideSheet(self, deck, insert_at, indent, is_dirty=self.centre.is_dirty, **start).exec()
+        AddSlideSheet(self, deck, insert_at, indent, is_dirty=self.center.is_dirty, **start).exec()
 
     def _build_snapshot_banner(self) -> Optional[QLabel]:
         """A line above the tabs when the open project is a deck snapshot:

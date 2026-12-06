@@ -69,7 +69,7 @@ def fake_checker(monkeypatch, result, hold=None):
         def check(self, text):
             if hold is not None:
                 hold.wait(5)
-            return SyntaxCheckResult(model="qwen3", error="Aborted.", cancelled=True) if aborted.is_set() else result
+            return SyntaxCheckResult(model="qwen3", error="Aborted.", canceled=True) if aborted.is_set() else result
 
         def abort(self):
             aborted.set()

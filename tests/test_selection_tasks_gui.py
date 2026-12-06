@@ -39,7 +39,7 @@ def select(env, piece: str) -> None:
 
 
 def source(env):
-    return env.window.centre.source
+    return env.window.center.source
 
 
 def asked(fake):  # noqa: F811
@@ -84,7 +84,7 @@ def test_selection_refuses_protected_ranges_frozen_versions_and_deck_files(fake)
         ("slides/abc-EN-Hello-v1-0-0.tex", "First point", "frozen version"),
         ("decks/test.tex", "Intro", "Open a slide"),
     ):
-        env.window.centre.open_file(env.root / path)
+        env.window.center.open_file(env.root / path)
         select(env, piece)
         with pytest.raises(selection.SelectionError, match=reason):
             source(env).selection()

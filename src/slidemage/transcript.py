@@ -972,7 +972,7 @@ def _finish(text: str) -> str:
     return _CODE_SPAN_RUN_RE.sub(span, text).replace(_BACKSLASH_SLOT, "\\")
 
 
-# Maths and symbols a reader should hear as what they are -- stripped as
+# Math and symbols a reader should hear as what they are -- stripped as
 # macros, "$\rightarrow$" left an empty "$$" and \dfrac{a}{b} became "ab".
 _SYMBOLS = {
     "rightarrow": "→", "to": "→", "Rightarrow": "⇒", "leftarrow": "←",
@@ -1028,7 +1028,7 @@ _SYMBOL_RE = re.compile(
     r"\\(" + "|".join(sorted(_SYMBOLS, key=len, reverse=True)) + r")(?![a-zA-Z])(?:\{\})?")
 _FRAC_RE = re.compile(r"\\[dt]?frac\s*\{")
 _UNDERBRACE_RE = re.compile(r"\\SMUnderbrace\s*\{")
-# Maths holding only code (the manual's labelled file name) is not maths to
+# Math holding only code (the manual's labeled file name) is not math to
 # a reader: its dollars go.
 _CODE_ONLY_MATH_RE = re.compile(r"(?<!\\)\$([^$]*\x04\d+\x04[^$]*)(?<!\\)\$")
 # ... and neither is a lone symbol: "$→$" reads as the arrow
@@ -1231,7 +1231,7 @@ def _inline_tikz(text: str, bib: dict) -> str:
     return "".join(out)
 
 
-# Display maths that aligns: the "&" of its columns and the "\\" of its rows are layout ("E[r_G] &= r_f ... &" in
+# Display math that aligns: the "&" of its columns and the "\\" of its rows are layout ("E[r_G] &= r_f ... &" in
 # IA2's ebq); a row is a line.
 _MATH_ALIGN_ENVIRONMENTS = ("align", "align*", "flalign", "flalign*", "alignat", "alignat*", "aligned", "alignedat",
                             "gather", "gather*", "gathered", "eqnarray", "eqnarray*", "multline", "multline*", "split")
@@ -1305,7 +1305,7 @@ _FIGURE_COMMAND_RE = re.compile(
 _PROGRESS_STRIP_RE = re.compile(r"\\progressstrip\s*\{")
 _WARNING_SIGN_RE = re.compile(r"\\SMWarningSign\s*(?:\[[^\]]*\])?\s*\{")
 # \SMTextBox<overlay>[keys]{text}: the text is slide text, a paragraph of its own; the overlay and the keys
-# (place, colours, font) are not.
+# (place, colors, font) are not.
 _TEXT_BOX_RE = re.compile(r"\\SMTextBox\s*(?:<[^>]*>)?\s*(?:\[[^\]]*\])?\s*\{")
 # \parbox[pos][height][inner]{width}{text} and \rotatebox[opts]{angle}{text}: the position, size and angle are
 # not slide text (they showed as "[t]" and "90"); the text's own brace group stays and is unwrapped later.
@@ -1432,7 +1432,7 @@ def _convert_body(text: str, bib: dict, depth: int = 0) -> str:
     # Table rows are skipped: their cells were already converted in
     # _render_table, and re-running inline conversion turns the separator
     # "|---|---|" into "|—|—|" (the em-dash rule), which stops the row being
-    # recognised as a table at all -- every cell then renders as a stray
+    # recognized as a table at all -- every cell then renders as a stray
     # paragraph beginning with a pipe.
     lines = [line.rstrip() if _TABLE_LINE_RE.match(line)
              else _inline_markdown(line, bib).rstrip()
@@ -2026,10 +2026,10 @@ _CODE_RE = re.compile(r"`([^`]+)`")
 _LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)]+)\)")
 
 
-# Maths in the Markdown is LaTeX between dollars, \( \) or \[ \]. Code spans are
+# Math in the Markdown is LaTeX between dollars, \( \) or \[ \]. Code spans are
 # matched so that a dollar inside them is left alone. A single-dollar span
 # follows TeX's rule (no space just inside the dollars, no digit just after the
-# closing one), so "costs $5 and $10" is not taken for maths.
+# closing one), so "costs $5 and $10" is not taken for math.
 _MATH_SPAN_RE = re.compile(
     r"`[^`\n]*`"
     r"|\$\$(?P<display>[^\n]+?)\$\$"
@@ -2039,7 +2039,7 @@ _MATH_SPAN_RE = re.compile(
 
 
 def _mathml(tex: str, display: bool) -> str:
-    """MathML for one LaTeX formula, so a screen reader reads it as maths.
+    """MathML for one LaTeX formula, so a screen reader reads it as math.
 
     A formula the converter cannot read is kept as its own text (the LaTeX
     without its delimiters) rather than dropped."""

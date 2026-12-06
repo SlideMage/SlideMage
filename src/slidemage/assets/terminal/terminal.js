@@ -46,7 +46,7 @@ function keyHandler(event) {
     || (event.shiftKey && key === "insert");
   // Returning false only keeps xterm from reading the key: the browser still runs its own paste for Ctrl+V,
   // and xterm's listener for that paste event would insert the clipboard a second time (reported bug: every
-  // paste came out twice). So the default action is cancelled here, and Python pastes through the bridge once.
+  // paste came out twice). So the default action is canceled here, and Python pastes through the bridge once.
   if (copy && term.hasSelection()) { event.preventDefault(); bridge.copy_text(term.getSelection()); return false; }
   if (paste) { event.preventDefault(); bridge.paste_requested(); return false; }
   return true;

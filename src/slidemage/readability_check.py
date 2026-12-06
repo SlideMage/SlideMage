@@ -68,7 +68,7 @@ def check_pdf(ctx: ProjectContext, pdf: Path, slide: Optional[str] = None,
         runs = slide_snapshot.slide_runs([page.slide_id for page in pages])
     else:
         runs = [(slide, list(range(len(pages))))] if pages else []
-    report = readability.analyse(pages, runs, thresholds)
+    report = readability.analyze(pages, runs, thresholds)
     for entry in report.slides:
         path = slide_language.current_path_for_bare_id(ctx, entry.slide_id)
         if path is None:

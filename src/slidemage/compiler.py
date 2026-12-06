@@ -181,7 +181,7 @@ def resolve_output_location(ctx: project.ProjectContext, job: "CompileJob") -> t
     resolved = path if path.is_absolute() else ctx.root / path
     if resolved.suffix:
         if key is None:
-            # One file name for every output: each version, the presenter PDF, a chapter, a language and a colour
+            # One file name for every output: each version, the presenter PDF, a chapter, a language and a color
             # mode keep their own ending (what follows the deck's name in the default file name).
             return resolved.parent, resolved.stem + job.jobname[len(job.deck.name):]
         return resolved.parent, resolved.stem + (f"-{job.mode}" if job.mode else "")

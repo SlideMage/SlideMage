@@ -4,8 +4,8 @@
 
 A step list is the pages of an all-steps render (slide_preview `all_steps`) as PNG bytes. Jobs run on one
 worker thread, never two at once. A foreground job (the selected slide in the view being looked at) starts
-at once; a background job (another version's count, a neighbouring slide) waits until the Preview has no
-render of its own running (`busy()`), and is cancelled and put back when one starts (`preempt()`), so the
+at once; a background job (another version's count, a neighboring slide) waits until the Preview has no
+render of its own running (`busy()`), and is canceled and put back when one starts (`preempt()`), so the
 user's own renders are never slowed by it (docs/plans/reveal-step-slider.md, 5.1).
 """
 from __future__ import annotations
@@ -66,7 +66,7 @@ class StepRenderQueue:
             if running is not None and running.key == key:
                 return False
             if priority == FOREGROUND and running is not None and running.priority == BACKGROUND:
-                running.requeue = True          # a neighbour's count must not make the slide on show wait
+                running.requeue = True          # a neighbor's count must not make the slide on show wait
                 running.cancel.request_stop()
             self._jobs.append(_Job(key, priority, pdf))
             if self._thread is None:

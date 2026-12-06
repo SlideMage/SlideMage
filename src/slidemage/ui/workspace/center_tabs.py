@@ -1,9 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The tabs of the centre column (docs/plans/centre-tabs.md): which of them are open, which one is shown, and the
+"""The tabs of the center column (docs/plans/center-tabs.md): which of them are open, which one is shown, and the
 order in which they were last used; and the strip that draws them.
 
-`CentreTabs` is the model and needs no window. Each open deck has one working tab (docs/plans/tab-contexts.md, E1): it
+`CenterTabs` is the model and needs no window. Each open deck has one working tab (docs/plans/tab-contexts.md, E1): it
 shows that deck's focused slide, as the one slide tab did before; closing it closes the deck (E2), except the last one.
 A deck's tabs stay together, its working tab first, each tab carrying a stripe in the color of its deck (E7). A file
 tab holds a file of its own, opened on purpose (a deck's
@@ -16,7 +16,7 @@ Library. It belongs to no deck, can always be closed, and there is at most one p
 
 `TabStrip` draws the tabs and says what the user did to them (activate, close with the "x", the middle button or a
 tab's right-click menu: Close, Close others, Close all to the right, Duplicate tab, Show in Explorer, D5 of the plan); what that
-means is the centre's (centre.py).
+means is the center's (center.py).
 """
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ TAB_MAX_WIDTH = 260
 
 
 @dataclass(eq=False)
-class CentreTab:
+class CenterTab:
     kind: str                                       # DECK (a deck's working tab) or FILE
     path: Optional[Path] = None                     # None for a working tab, which follows its deck's focused slide
     mode: str = "preview"                           # the mode it was last shown in
@@ -53,7 +53,7 @@ class CentreTab:
     occurrence: Optional[tuple] = None              # the deck row (SlideRow.key) it was opened from, if any
     context: object = FOLLOW                        # the deck it belongs to: a deck's Path, or None; FOLLOW (the deck on show) only before the window binds it
     work: Optional[DeckWork] = None                 # a working tab: its deck as it was left (kept when another deck is shown)
-    deck_closable: bool = False                     # a working tab can be closed while another deck is open (set by CentreTabs)
+    deck_closable: bool = False                     # a working tab can be closed while another deck is open (set by CenterTabs)
     page: str = ""                                  # a page tab: which page ("images", "library")
 
     @property
@@ -66,46 +66,46 @@ class CentreTab:
         return self.kind == FILE and not self.slide
 
 
-class CentreTabs(QObject):
+class CenterTabs(QObject):
     """The open tabs in strip order, the one shown and the most-recently-used order (Ctrl+Tab)."""
 
     tabs_changed = Signal()         # a tab was added or closed
-    active_changed = Signal(object)     # the CentreTab now shown
+    active_changed = Signal(object)     # the CenterTab now shown
 
     def __init__(self, mode: str = "preview", parent: QObject | None = None) -> None:
         super().__init__(parent)
-        slide = CentreTab(DECK, mode=mode)             # the first deck's working tab, bound to its deck by the window
-        self._tabs: list[CentreTab] = [slide]
-        self._mru: list[CentreTab] = [slide]            # most recently used first
+        slide = CenterTab(DECK, mode=mode)             # the first deck's working tab, bound to its deck by the window
+        self._tabs: list[CenterTab] = [slide]
+        self._mru: list[CenterTab] = [slide]            # most recently used first
         self._active = slide
         self._colors: dict[Path, int] = {}             # a deck's stripe, by the order the decks were opened
-        self._cycle: Optional[list[CentreTab]] = None   # the MRU order while Ctrl is held through a Ctrl+Tab series
+        self._cycle: Optional[list[CenterTab]] = None   # the MRU order while Ctrl is held through a Ctrl+Tab series
         self._cycle_at = 0
 
     @property
-    def tabs(self) -> list[CentreTab]:
+    def tabs(self) -> list[CenterTab]:
         return list(self._tabs)
 
     @property
-    def slide_tab(self) -> CentreTab:
+    def slide_tab(self) -> CenterTab:
         """The first working tab (the only one while a single deck is open)."""
         return next(t for t in self._tabs if t.kind == DECK)
 
     @property
-    def working_tabs(self) -> list[CentreTab]:
+    def working_tabs(self) -> list[CenterTab]:
         return [t for t in self._tabs if t.kind == DECK]
 
-    def working_tab(self, context) -> Optional[CentreTab]:
+    def working_tab(self, context) -> Optional[CenterTab]:
         """The working tab of the deck `context` (its Path)."""
         return next((t for t in self._tabs if t.kind == DECK and t.context == context), None)
 
-    def add_deck(self, context: Path, mode: str = "preview") -> CentreTab:
+    def add_deck(self, context: Path, mode: str = "preview") -> CenterTab:
         """The working tab of the deck `context`, opened after the last tab of any deck (tab-contexts.md E7) unless it
         has one; it is not shown yet."""
         tab = self.working_tab(context)
         if tab is not None:
             return tab
-        tab = CentreTab(DECK, mode=mode, context=context)
+        tab = CenterTab(DECK, mode=mode, context=context)
         last = max((i for i, t in enumerate(self._tabs) if isinstance(t.context, Path)), default=-1)
         self._tabs.insert(last + 1, tab)
         self._mru.append(tab)
@@ -148,7 +148,7 @@ class CentreTabs(QObject):
     def regroup(self) -> None:
         """Put the tabs in the order of E7: each deck's working tab, then the other tabs of that deck in their order, then
         the tabs of no deck."""
-        ordered: list[CentreTab] = []
+        ordered: list[CenterTab] = []
         for work in self.working_tabs:
             ordered.append(work)
             ordered += [t for t in self._tabs if t.kind == FILE and isinstance(t.context, Path) and t.context == work.context]
@@ -163,11 +163,11 @@ class CentreTabs(QObject):
             tab.deck_closable = many
 
     @property
-    def active(self) -> CentreTab:
+    def active(self) -> CenterTab:
         return self._active
 
     @property
-    def mru(self) -> list[CentreTab]:
+    def mru(self) -> list[CenterTab]:
         return list(self._mru)
 
     @property
@@ -175,25 +175,25 @@ class CentreTabs(QObject):
         """A Ctrl+Tab series is under way (cycle() without end_cycle())."""
         return self._cycle is not None
 
-    def tab_for(self, path: Path) -> Optional[CentreTab]:
+    def tab_for(self, path: Path) -> Optional[CenterTab]:
         return next((t for t in self._tabs if t.kind == FILE and t.path == path), None)
 
-    def page_tab(self, page: str) -> Optional[CentreTab]:
+    def page_tab(self, page: str) -> Optional[CenterTab]:
         return next((t for t in self._tabs if t.kind == PAGE and t.page == page), None)
 
-    def add_page(self, page: str) -> CentreTab:
+    def add_page(self, page: str) -> CenterTab:
         """The tab of the page `page`, opened at the end of the strip unless it has one; it is not shown yet."""
         tab = self.page_tab(page)
         if tab is not None:
             return tab
-        tab = CentreTab(PAGE, mode="", context=None, page=page)
+        tab = CenterTab(PAGE, mode="", context=None, page=page)
         self._tabs.append(tab)
         self._mru.append(tab)
         self.tabs_changed.emit()
         return tab
 
     def add_file(self, path: Path, on_saved: Optional[Callable[[tuple[str, str]], None]] = None, *, slide: bool = False,
-                 occurrence: Optional[tuple] = None, mode: str = "source") -> CentreTab:
+                 occurrence: Optional[tuple] = None, mode: str = "source") -> CenterTab:
         """The file tab of `path`, opened at the end of the strip unless it has one; it is not shown yet. `slide`:
         the file is a slide's, so the tab has every mode; it starts in `mode`."""
         tab = self.tab_for(path)
@@ -201,18 +201,18 @@ class CentreTabs(QObject):
             if on_saved is not None:
                 tab.on_saved = on_saved
             return tab
-        tab = CentreTab(FILE, path, mode if slide else "source", on_saved, slide, occurrence)
+        tab = CenterTab(FILE, path, mode if slide else "source", on_saved, slide, occurrence)
         self._tabs.append(tab)
         self._mru.append(tab)
         self.tabs_changed.emit()
         return tab
 
-    def activate(self, tab: CentreTab) -> None:
+    def activate(self, tab: CenterTab) -> None:
         """Show `tab`; it becomes the most recently used."""
         self._cycle = None
         self._set_active(tab, touch=True)
 
-    def close(self, tab: CentreTab) -> Optional[CentreTab]:
+    def close(self, tab: CenterTab) -> Optional[CenterTab]:
         """Close a file tab, or a working tab while another is open (the window closes the deck's other tabs first). When
         it was the one shown, the most recently used of the others is shown instead and returned; else None."""
         if not tab.closable or tab not in self._tabs:
@@ -228,23 +228,23 @@ class CentreTabs(QObject):
         self._set_active(self._mru[0], touch=False)
         return self._active
 
-    def step(self, direction: int) -> CentreTab:
+    def step(self, direction: int) -> CenterTab:
         """Ctrl+PgDn (`direction` 1) and Ctrl+PgUp (-1): the next (previous) tab in strip order, wrapping past
         either end; shown and made the most recently used, as a click does."""
         index = self._tabs.index(self._active)
         self.activate(self._tabs[(index + direction) % len(self._tabs)])
         return self._active
 
-    def close_others(self, tab: CentreTab) -> list[CentreTab]:
+    def close_others(self, tab: CenterTab) -> list[CenterTab]:
         """The other file and page tabs (the tab strip's context menu's Close others), in strip order; a deck is closed
         from its own working tab."""
         return [t for t in self._tabs if t.kind in (FILE, PAGE) and t is not tab]
 
-    def close_right(self, tab: CentreTab) -> list[CentreTab]:
+    def close_right(self, tab: CenterTab) -> list[CenterTab]:
         """The file and page tabs after `tab` in strip order (Close all to the right)."""
         return [t for t in self._tabs[self._tabs.index(tab) + 1:] if t.kind in (FILE, PAGE)]
 
-    def cycle(self, step: int = 1) -> CentreTab:
+    def cycle(self, step: int = 1) -> CenterTab:
         """Ctrl+Tab (`step` 1) and Ctrl+Shift+Tab (-1): show the next (previous) tab in most-recently-used order.
         A series of calls walks on through that order; end_cycle() (Ctrl released) makes the tab it stopped at the
         most recently used, so that a single Ctrl+Tab goes back and forth between the last two tabs."""
@@ -259,7 +259,7 @@ class CentreTabs(QObject):
             self._cycle = None
             self._touch(self._active)
 
-    def _set_active(self, tab: CentreTab, *, touch: bool) -> None:
+    def _set_active(self, tab: CenterTab, *, touch: bool) -> None:
         if tab not in self._tabs:
             raise ValueError("not an open tab")
         if touch:
@@ -268,7 +268,7 @@ class CentreTabs(QObject):
             self._active = tab
             self.active_changed.emit(tab)
 
-    def _touch(self, tab: CentreTab) -> None:
+    def _touch(self, tab: CenterTab) -> None:
         self._mru.remove(tab)
         self._mru.insert(0, tab)
 
@@ -284,7 +284,7 @@ class _TabButton(ClickFrame):
     show_in_deck_requested = Signal()
     duplicate_requested = Signal()
 
-    def __init__(self, tab: CentreTab) -> None:
+    def __init__(self, tab: CenterTab) -> None:
         super().__init__()
         self.tab = tab
         self.setObjectName(q.TAB)
@@ -412,11 +412,11 @@ class _TabScroll(QScrollArea):
 
 
 class TabStrip(Surface):
-    """The tabs above the centre column's views. It draws what the centre tells it (set_tabs, set_active,
+    """The tabs above the center column's views. It draws what the center tells it (set_tabs, set_active,
     set_label) and reports clicks; with more tabs than fit, they shrink to TAB_MIN_WIDTH, then the row scrolls."""
 
-    activate_requested = Signal(object)     # the CentreTab clicked
-    close_requested = Signal(object)        # the CentreTab whose "x" or middle button was pressed
+    activate_requested = Signal(object)     # the CenterTab clicked
+    close_requested = Signal(object)        # the CenterTab whose "x" or middle button was pressed
     close_others_requested = Signal(object)     # its context menu's Close others
     close_right_requested = Signal(object)      # its context menu's Close all to the right
     reveal_requested = Signal(object)           # its context menu's Show in Explorer
@@ -426,7 +426,7 @@ class TabStrip(Surface):
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self.setObjectName(q.TAB_STRIP)
-        self._buttons: dict[CentreTab, _TabButton] = {}
+        self._buttons: dict[CenterTab, _TabButton] = {}
         outer = QHBoxLayout(self)
         outer.setContentsMargins(SPACE.md, 0, SPACE.md, 0)
         outer.setSpacing(SPACE.s_2xs)
@@ -451,7 +451,7 @@ class TabStrip(Surface):
         outer.addWidget(self._left)
         outer.addWidget(self._scroll, 1)
         outer.addWidget(self._right)
-        self._active: Optional[CentreTab] = None
+        self._active: Optional[CenterTab] = None
         # Once the layout has the new sizes: the arrows, and the tab on show scrolled into view.
         self._settle = QTimer(self)
         self._settle.setSingleShot(True)
@@ -462,11 +462,11 @@ class TabStrip(Surface):
         self._arrows()
 
     def tab_buttons(self) -> list[_TabButton]:
-        """The tabs' widgets in strip order (tests, and the centre's labels)."""
+        """The tabs' widgets in strip order (tests, and the center's labels)."""
         return list(self._buttons.values())
 
-    def set_tabs(self, tabs: list[CentreTab], labels: Callable[[CentreTab], tuple[str, str]],
-                 decks: Optional[Callable[[CentreTab], Optional[tuple[int, str]]]] = None) -> None:
+    def set_tabs(self, tabs: list[CenterTab], labels: Callable[[CenterTab], tuple[str, str]],
+                 decks: Optional[Callable[[CenterTab], Optional[tuple[int, str]]]] = None) -> None:
         """Show exactly `tabs`, in this order; `labels(tab)` is (text, tooltip) for a tab that is new, `decks(tab)` the
         (stripe, name) of the deck a tab belongs to, if any."""
         for tab in [t for t in self._buttons if t not in tabs]:
@@ -499,13 +499,13 @@ class TabStrip(Surface):
         self.set_active(self._active)
         self._settle.start()
 
-    def set_active(self, tab: Optional[CentreTab]) -> None:
+    def set_active(self, tab: Optional[CenterTab]) -> None:
         self._active = tab
         for other, button in self._buttons.items():
             button.set_active(other is tab)
         self._settle.start()
 
-    def set_label(self, tab: CentreTab, text: str, tooltip: str = "") -> None:
+    def set_label(self, tab: CenterTab, text: str, tooltip: str = "") -> None:
         button = self._buttons.get(tab)
         if button is not None and (button.label.full_text() != text or button.label.toolTip() != (tooltip or text)):
             button.set_label(text, tooltip)

@@ -190,7 +190,7 @@ def test_an_install_re_renders_only_when_the_open_deck_uses_the_key():
     renderer = SimpleNamespace(replan=lambda: calls.append("replan"))
     preview = SimpleNamespace(render_after_save=lambda: calls.append("render"))
     deck = SimpleNamespace(preamble_text="\\input{SlideMage_template_other}\n")
-    window = SimpleNamespace(background=SimpleNamespace(renderer=renderer), centre=SimpleNamespace(preview=preview),
+    window = SimpleNamespace(background=SimpleNamespace(renderer=renderer), center=SimpleNamespace(preview=preview),
                              state=SimpleNamespace(deck=deck))
     maintenance.on_theme_installed(window, "sample-theme")
     assert calls == ["replan"]

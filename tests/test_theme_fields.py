@@ -40,7 +40,7 @@ def test_the_catalog_reader_agrees_with_the_catalog_tests_own_reading():
 
 
 def test_every_role_of_the_mode_layer_has_a_field():
-    roles = set(re.findall(r"\\SM@role(?:colour|hook)\{(\w+)\}", SETUP))
+    roles = set(re.findall(r"\\SM@role(?:color|hook)\{(\w+)\}", SETUP))
     assert len(roles) > 40
     fields = {field.name[5:] for field in theme_fields.FIELDS if field.name.startswith("role:")}
     assert roles == fields, (sorted(roles - fields), sorted(fields - roles))

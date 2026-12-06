@@ -60,10 +60,10 @@ def test_background_job_survives_a_dropped_handle_and_reports_on_the_gui_thread(
 
     def work(cancel):
         workers.append(threading.get_ident())
-        cancelled = cancel.wait(5)
+        canceled = cancel.wait(5)
         if failure:
             raise error
-        return cancelled
+        return canceled
 
     main = threading.get_ident()
     handle = background.run_in_background(work, lambda r, e: calls.append((r, e, threading.get_ident())))

@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Optional, Protocol
 
 from . import alt_blocks, alt_images, draft_prompts, languages, media_render, tikz_render, translation_prompts
-from .batch_result import CANCELLED, DONE, FAILED, KEPT, ItemOutcome
+from .batch_result import CANCELED, DONE, FAILED, KEPT, ItemOutcome
 from .ai.providers import ChatProvider, ProviderError, parse_json_object
 from .project import ProjectContext
 from .tex_source import COMMENT_RE, braced_argument
@@ -83,7 +83,7 @@ def _resolve_for_drafting(ctx: ProjectContext, reference: str) -> Path | None:
 
 
 # The schema Ollama constrains the model's output to. Structured output
-# rather than prose-plus-parsing: a vision model asked for four labelled
+# rather than prose-plus-parsing: a vision model asked for four labeled
 # fields in free text will reformat them differently every few images, and
 # a parser for that is a permanent source of silent corruption.
 RESPONSE_SCHEMA = {
@@ -788,7 +788,7 @@ def run_batch(
     What became of each image is its `ItemOutcome` in `summary.outcomes`, and is
     handed to `on_item_done(image, outcome)` as soon as it is settled. An image
     whose text a person wrote (or reviewed) since the run began keeps it (KEPT);
-    one whose request was ended by `should_stop` is CANCELLED, not failed.
+    one whose request was ended by `should_stop` is CANCELED, not failed.
     """
     summary = BatchSummary()
     started = time.monotonic()
@@ -818,7 +818,7 @@ def run_batch(
             summary.errors.append(f"{job.image}: {result.error}")
             if should_stop is not None and should_stop():     # the request was ended with the run
                 summary.stopped_early = True
-                outcome = ItemOutcome(CANCELLED)
+                outcome = ItemOutcome(CANCELED)
             else:
                 summary.failed += 1
                 outcome = ItemOutcome(FAILED, result.error or "")
@@ -1175,7 +1175,7 @@ def run_translation_batch(
             summary.errors.append(f"{image}: {result.error}")
             if should_stop is not None and should_stop():     # the request was ended with the run
                 summary.stopped_early = True
-                outcome = ItemOutcome(CANCELLED)
+                outcome = ItemOutcome(CANCELED)
             else:
                 summary.failed += 1
                 outcome = ItemOutcome(FAILED, result.error or "")
@@ -1212,7 +1212,7 @@ def run_translation_batches(ctx: ProjectContext, queues: dict[str, list[str]], b
     image's outcome is its worst of the languages (a failure stays visible)."""
     total = TranslationBatchSummary()
     done, count = 0, sum(len(queue) for queue in queues.values())
-    rank = {FAILED: 0, CANCELLED: 1, KEPT: 2, DONE: 3}
+    rank = {FAILED: 0, CANCELED: 1, KEPT: 2, DONE: 3}
     for language, queue in queues.items():
         progress = None if on_progress is None else (
             lambda index, _n, image, before=done: on_progress(before + index, count, image))

@@ -38,7 +38,7 @@ from ... import slide_preview, slide_rename, timing, updater
 from ... import citation_sources, diagnostics, theme_sources, view_themes
 from ... import version as version_mod
 from ...progress import Progress
-from ...plugins import catalogue as plugin_catalogue
+from ...plugins import catalog as plugin_catalog
 from ...plugins import session as plugin_session
 from ...plugins import sources as plugin_sources
 from ...plugins import updates as plugin_updates
@@ -222,8 +222,8 @@ def show_compat(window, evaluation, *, review: bool) -> None:
 
 def compat_update(window, evaluation) -> None:
     app_version = version_mod.VERSION_NUMBER
-    window.centre.source.flush_all()      # saved as you type: only what could not be written is left
-    if window.centre.source.dirty_files():
+    window.center.source.flush_all()      # saved as you type: only what could not be written is left
+    if window.center.source.dirty_files():
         QMessageBox.information(
             window, "Update project",
             "Some edits in the Source view could not be saved. Resolve that first, so the update and "
@@ -759,7 +759,7 @@ def download_and_install_update(window, release: updater.Release) -> None:
     """Downloads and installs on a worker behind a BusySheet; Cancel ends the download, not the install."""
     executable = Path(sys.executable)
     binary_name = updater.asset_names()[1]
-    folder_build = updater.install_flavour() == updater.FOLDER
+    folder_build = updater.install_flavor() == updater.FOLDER
     cancel = threading.Event()
     canceled = object()                  # work's result when Cancel ended the download (None: installed, no staging)
 
@@ -948,16 +948,16 @@ def schedule_plugin_offer(window) -> None:
 
 @_logged
 def show_plugin_offer(window) -> None:
-    """Fetch the catalogue on a thread first; `window.plugin_offer_fetched` carries it to on_plugin_offer_fetched.
-    The sheet is for a list with something in it: the public catalogue may still be empty."""
+    """Fetch the catalog on a thread first; `window.plugin_offer_fetched` carries it to on_plugin_offer_fetched.
+    The sheet is for a list with something in it: the public catalog may still be empty."""
     if plugin_upgrade.offer_seen() and not plugin_upgrade.migrations_due(window.project):
         return
 
-    _deliver(window, window.plugin_offer_fetched, plugin_catalogue.fetch, "Plugin catalogue fetch")   # failures: only logged
+    _deliver(window, window.plugin_offer_fetched, plugin_catalog.fetch, "Plugin catalog fetch")   # failures: only logged
 
 
 def on_plugin_offer_fetched(window, result) -> None:
-    """Open the sheet, with the fetched catalogue, only when something is offerable: the onboarding (not seen yet)
+    """Open the sheet, with the fetched catalog, only when something is offerable: the onboarding (not seen yet)
     and/or the plugins of due migrations (preselected, with their reason). Both due: one onboarding sheet.
     Offline, too new, or nothing to offer: no sheet and no flag, so a later start tries again (Help → Extensions…
     is always there)."""
@@ -979,7 +979,7 @@ def on_plugin_offer_fetched(window, result) -> None:
     if QApplication.activeModalWidget() is not None:       # another question is open: try again later
         QTimer.singleShot(PLUGIN_OFFER_DELAY_MS, partial(on_plugin_offer_fetched, window, result))
         return
-    sheet = PluginOfferSheet(window, preselected=due, catalogue_data=result, onboarding=onboarding)
+    sheet = PluginOfferSheet(window, preselected=due, catalog_data=result, onboarding=onboarding)
     if plugin_upgrade.CAMPUSONLINE in due:
         window._course_migration_shown = True
     sheet.exec()
@@ -1019,7 +1019,7 @@ def schedule_plugin_update_check(window) -> None:
 
 @_logged
 def plugin_update_check(window) -> None:
-    """At most once a day, and only when a plugin was installed through SlideMage. The catalogue is fetched on
+    """At most once a day, and only when a plugin was installed through SlideMage. The catalog is fetched on
     a thread (and, in auto mode, the updates installed there); `window.plugin_updates_done` carries the outcome."""
     if not plugin_updates.installed_plugins(plugin_session.loaded()) or not plugin_updates.check_due():
         return
@@ -1032,7 +1032,7 @@ def plugin_update_check(window) -> None:
 
 class PluginUpdates:
     """What one plugin update check or install found: (id, installed version, release) for each update to offer (not
-    skipped, not installed automatically; a catalogue Release or a plugin_sources.GitHubUpdate), the "name version"
+    skipped, not installed automatically; a catalog Release or a plugin_sources.GitHubUpdate), the "name version"
     texts just installed, what failed, those still waiting for a restart (`waiting`), whether the user chose this
     install (`asked`), and the checks that could not be made (`unchecked`: the plugin list's or a repository's)."""
 
@@ -1043,16 +1043,16 @@ class PluginUpdates:
 
 
 def plugin_update_work(mode: str) -> PluginUpdates | Exception:
-    """Fetch the catalogue and compare, and ask the repository of each plugin installed from GitHub (a worker
+    """Fetch the catalog and compare, and ask the repository of each plugin installed from GitHub (a worker
     thread's job). A plugin that updates automatically (its own choice, else the app's update mode) is downloaded and
     installed here, hash checked; the others are returned to be offered, without the versions the user skipped.
     Failures are returned, not raised: they are only logged."""
     loaded = plugin_session.loaded()
     fresh, unchecked = None, []
-    if plugin_updates.needs_catalogue(loaded):
+    if plugin_updates.needs_catalog(loaded):
         try:
-            fresh = plugin_catalogue.fetch()
-        except plugin_catalogue.CatalogueError as exc:
+            fresh = plugin_catalog.fetch()
+        except plugin_catalog.CatalogError as exc:
             if not plugin_updates.from_github(loaded):
                 return exc
             unchecked.append(f"the plugin list: {exc}")
@@ -1088,7 +1088,7 @@ def plugin_update_work(mode: str) -> PluginUpdates | Exception:
 
 
 def install_plugin_release(release):
-    """Download and install the offered `release` of a plugin (catalogue or GitHub): a worker thread's job."""
+    """Download and install the offered `release` of a plugin (catalog or GitHub): a worker thread's job."""
     if isinstance(release, plugin_sources.GitHubUpdate):
         return release.install()
     return install_downloaded(download_release(release), release)
@@ -1371,7 +1371,7 @@ def on_citation_installed(window, key: str) -> None:
     if renderer is not None:
         renderer.replan()
     if window.state.deck is not None:
-        window.centre.preview.render_after_save()
+        window.center.preview.render_after_save()
 
 
 def on_theme_installed(window, key: str) -> None:
@@ -1383,7 +1383,7 @@ def on_theme_installed(window, key: str) -> None:
         renderer.replan()
     deck = window.state.deck
     if deck is not None and key in view_themes.templates_used(deck.preamble_text):
-        window.centre.preview.render_after_save()
+        window.center.preview.render_after_save()
 
 
 def on_plugin_toast_action(window, key: str) -> None:

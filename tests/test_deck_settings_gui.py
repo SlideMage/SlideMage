@@ -102,7 +102,7 @@ def test_settings_action_refuses_while_the_deck_source_has_edits_that_could_not_
     deck = make_deck(tmp_path)
     told = []
     monkeypatch.setattr(QMessageBox, "information", lambda *args: told.append(args[2]))
-    window = SimpleNamespace(centre=SimpleNamespace(unsaved=lambda path: path == deck.path), project=EXAMPLE_PROJECT)
+    window = SimpleNamespace(center=SimpleNamespace(unsaved=lambda path: path == deck.path), project=EXAMPLE_PROJECT)
     deck_actions.on_deck_settings(window, deck)
     assert told and deck.path.read_text(encoding="utf-8") == DECK_TEXT
 
@@ -120,7 +120,7 @@ def test_footer_changes_render_the_visible_preview_after_reloading(tmp_path, qap
     events = []
     window = action_window(events)
     window.state = SimpleNamespace(deck=deck, mode=mode)
-    window.centre.preview = SimpleNamespace(render_after_save=lambda: events.append("render"))
+    window.center.preview = SimpleNamespace(render_after_save=lambda: events.append("render"))
     deck_actions.save_deck_settings(window, deck, old, new)
     assert getattr(deck_settings.read_settings(deck.path.read_text()), field) == value
     assert field.replace("_", " ") in events[0]
@@ -190,7 +190,7 @@ def accepted_sheet(deck, tags=(), **changes):
 
 def action_window(events):
     return SimpleNamespace(
-        centre=SimpleNamespace(unsaved=lambda _path: False), project=EXAMPLE_PROJECT,
+        center=SimpleNamespace(unsaved=lambda _path: False), project=EXAMPLE_PROJECT,
         deck_groups=DEFAULT_GROUPS, log=events.append,
         refresh_open_deck_editors=lambda: events.append("editors"), reload_decks=lambda: events.append("reload"),
     )

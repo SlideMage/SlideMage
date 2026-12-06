@@ -365,7 +365,7 @@ class PluginHost(Registrar):
             workspace = Workspace(self.ctx)
             window = getattr(self.ui, "window", None)
             if window is not None and window.project.root.resolve() == self.ctx.root.resolve():
-                workspace._preview_service = window.centre.preview._renders
+                workspace._preview_service = window.center.preview._renders
         return agent_toolbox(workspace, scope, focus_slide, cancel, mode)
 
     def focus(self) -> plugin_api.Focus:

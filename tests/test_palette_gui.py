@@ -115,17 +115,17 @@ def test_a_slide_from_outside_the_deck_opens_a_tab_and_keeps_the_focus_when_it_i
     palette.open()
     palette.input.setText(outside)
     palette._run(palette._entries.index(next(e for e in palette._entries if e.label == outside)))
-    tab = window.centre.tabs.active
+    tab = window.center.tabs.active
     assert tab.kind == "file" and tab.slide and tab.path.name.startswith(outside)
     assert window.state.focused_slide == before                        # a tab does not move the focus
     assert window.slide_list.tree.data_of(window.slide_list.tree.currentItem()).call.id == before
     window.state.set_mode("source")                                   # the tab opened in the mode it came from
-    window.centre.source.current.editor.insertPlainText("% edit\n")
-    window.centre.save()                                            # Ctrl+S, which also renders
+    window.center.source.current.editor.insertPlainText("% edit\n")
+    window.center.save()                                            # Ctrl+S, which also renders
     window.slide_list.rebuild()                                       # what a save does after its pause
     assert window.state.focused_slide == before
     window.state.set_focused_slide(rows[1].call.id)                   # another slide: the slide tab, the file tab stays
-    assert window.centre.tabs.active is window.centre.tabs.slide_tab and tab in window.centre.tabs.tabs
+    assert window.center.tabs.active is window.center.tabs.slide_tab and tab in window.center.tabs.tabs
 
 
 def test_another_deck_is_found_by_name_and_switched_to(window):

@@ -5,7 +5,7 @@ r"""Speaker notes: the \note{...} calls of the focused slide, as plain editable 
 Beamer's notes are the instructor's and never reach a student transcript. The parsing and the
 edits of the source text are slide_source's (note_calls, replace_note, remove_note, add_note).
 An edit does not write the file itself: it goes into the Source view's buffer of the slide
-(CentreColumn.edit_slide_text), and "Save notes" then saves that buffer the way Save in the
+(CenterColumn.edit_slide_text), and "Save notes" then saves that buffer the way Save in the
 Source view does -- with its version prompt, backup and deck questions -- so a note is never
 saved by a route that skips them. Pending text is put into the slide's buffer and written (off-stage, so the Source
 view stays where it is; a blocked buffer stays open) when the slide, the deck or the panel changes. A frozen version is read-only here, as in the Source view."""

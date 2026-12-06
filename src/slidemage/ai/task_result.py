@@ -6,12 +6,12 @@ from dataclasses import dataclass
 from ..project import ProjectContext
 from . import tasks as ai_tasks
 
-DONE, NOTHING, FAILED, CANCELLED = "done", "nothing to change", "failed", "cancelled"
+DONE, NOTHING, FAILED, CANCELED = "done", "nothing to change", "failed", "canceled"
 
 
 @dataclass
 class Outcome:
-    status: str                      # DONE, NOTHING, FAILED or CANCELLED
+    status: str                      # DONE, NOTHING, FAILED or CANCELED
     text: str = ""                   # the new text, for DONE
     message: str = ""                # why, for FAILED
     attempts: int = 0                # processes started: 2 when the first answer needed a repair

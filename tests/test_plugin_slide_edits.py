@@ -137,7 +137,7 @@ def test_an_open_slide_is_edited_in_its_buffer_as_one_undo_step(window, pctx):
     host = host_for(pctx, HOST_UI)
     path = pctx.slides_dir / CURRENT
     on_disk = path.read_bytes()
-    file = window.centre.source.file_for(window.project.root / "slides" / CURRENT)
+    file = window.center.source.file_for(window.project.root / "slides" / CURRENT)
     file.editor.replace_all_text(file.editor.text().replace("First point", "First point, typed"))   # unsaved typing
     typed = file.editor.text()
     assert host.slide_text(path) == typed                        # the buffer, unsaved edits included
@@ -160,5 +160,5 @@ def test_a_window_of_another_project_is_not_used(window, pctx, tmp_path, monkeyp
     path = other.slides_dir / CURRENT
     host_for(other, HOST_UI).edit_slide_text(path, add_point)
     assert "Third point" in path.read_text(encoding="utf-8")
-    file = window.centre.source.file_for(window.project.root / "slides" / CURRENT)
+    file = window.center.source.file_for(window.project.root / "slides" / CURRENT)
     assert "Third point" not in file.editor.text()

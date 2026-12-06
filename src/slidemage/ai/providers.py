@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Chat provider types shared by core and the AI plugins: the ChatProvider protocol, ChatReply, the
-errors (ProviderError, RouteUnavailable, Cancelled) and parse_json_object().
+errors (ProviderError, RouteUnavailable, Canceled) and parse_json_object().
 
 The HTTP transports live in the plugins (Ollama, Claude); core makes no AI HTTP requests itself. A
 provider is bound to one model; callers hold prompts and result checks, never HTTP.
@@ -43,7 +43,7 @@ class RouteUnavailable(ProviderError):
     routes' backends; nothing falls back to another route or model when it is."""
 
 
-class Cancelled(ProviderError):
+class Canceled(ProviderError):
     """abort() ended the request -- the user asked for it, not a failure."""
 
 
@@ -77,7 +77,7 @@ class ChatProvider(Protocol):
         service cannot be reached."""
 
     def abort(self) -> None:
-        """Ends a running chat() from another thread (it raises Cancelled).
+        """Ends a running chat() from another thread (it raises Canceled).
         One-shot: make a new provider for the next abortable operation."""
 
 
@@ -100,3 +100,5 @@ def parse_json_object(text: str) -> dict | None:
         except json.JSONDecodeError:
             return None
     return parsed if isinstance(parsed, dict) else None
+
+Cancelled = Canceled     # american-english: allow (the old plugin API name)

@@ -96,7 +96,7 @@ def refresh_deck_previews(ctx: ToolContext, args: dict) -> str:
         details = result.details
         lines.append(f"{details.scope} views, {details.language}: " + ", ".join(
             f"{details.count(status)} {status}" for status in
-            ('rendered', 'cached', 'hidden', 'failed', 'cancelled')))
+            ('rendered', 'cached', 'hidden', 'failed', 'canceled')))
         for item in details.failed:
             spec = item.request
             lines.append(f"Failed frame {spec.target.frame_number} ({spec.view}, "

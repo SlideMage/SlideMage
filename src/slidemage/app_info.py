@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
 # SPDX-License-Identifier: GPL-3.0-or-later
 """What the About sheet (ui/dialogs/about.py) shows besides the release history of version.py:
-SlideMage's licences, and the one-line form of a history entry.
+SlideMage's licenses, and the one-line form of a history entry.
 
 Free of Qt.
 """
@@ -30,8 +30,8 @@ SUMMARY_MAX_CHARS = 200
 
 
 def license_text() -> str:
-    """SlideMage's licences for the About sheet: the LICENSE overview, the third-party notices, then the full text of
-    every licence in LICENSES/."""
+    """SlideMage's licenses for the About sheet: the LICENSE overview, the third-party notices, then the full text of
+    every license in LICENSES/."""
     overview = _legal("LICENSE")
     if overview is None:
         return "License text not found (not installed, and not in a source checkout)."

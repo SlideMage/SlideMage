@@ -226,7 +226,7 @@ class AssistantArea(Card):
     def _selection_ready(self) -> bool:
         """Whether the Source view has a selection to work on; if not, the toast says why."""
         try:
-            self.app.centre.source.selection()
+            self.app.center.source.selection()
         except SelectionError as exc:
             self.app.toast.show_message(str(exc))
             return False
@@ -237,7 +237,7 @@ class AssistantArea(Card):
         (which asks for the instruction in a popover); with no choice, a menu of them under the selection."""
         if not self._selection_ready():
             return
-        source = self.app.centre.source
+        source = self.app.center.source
         if not choice:
             menu = rewrite_menu(source)
             menu.triggered.connect(self.rewrite_selection)
@@ -273,8 +273,8 @@ class AssistantArea(Card):
         if in_view and not self.header.can_check(SCOPE_SLIDE):
             self.app.toast.show_message("Open a slide first: Make readable works on a slide that was measured.")
             return
-        path = path or self.app.centre.path
-        if not self.app.readability_known.fixable(path, self.app.centre.slide_text(path)):
+        path = path or self.app.center.path
+        if not self.app.readability_known.fixable(path, self.app.center.slide_text(path)):
             if in_view:
                 self.check_readability(SCOPE_SLIDE)
             else:

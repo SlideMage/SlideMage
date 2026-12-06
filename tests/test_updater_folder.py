@@ -16,8 +16,8 @@ from conftest import make_zip, write_test_file
 
 
 def test_a_source_checkout_or_a_single_file_is_not_a_folder_installation(monkeypatch):
-    monkeypatch.delenv(updater.FLAVOUR_ENV_VAR, raising=False)
-    assert updater.install_flavour() == updater.SINGLE
+    monkeypatch.delenv(updater.FLAVOR_ENV_VAR, raising=False)
+    assert updater.install_flavor() == updater.SINGLE
 
 
 def test_the_update_is_unpacked_next_to_the_folder_without_touching_it(tmp_path):
@@ -163,10 +163,10 @@ def test_the_windows_helper_gives_up_on_a_folder_it_cannot_move_and_starts_the_o
     assert install.is_dir() and staging.is_dir() and not script.exists()
 
 
-@pytest.mark.parametrize("flavour, suffix", [("single", ""), ("folder", "-folder")])
-def test_the_asset_digest_and_signature_follow_the_installation_flavour(monkeypatch, flavour, suffix):
+@pytest.mark.parametrize("flavor, suffix", [("single", ""), ("folder", "-folder")])
+def test_the_asset_digest_and_signature_follow_the_installation_flavor(monkeypatch, flavor, suffix):
     monkeypatch.setattr(sys, "platform", "win32")
-    monkeypatch.setenv(updater.FLAVOUR_ENV_VAR, flavour)
+    monkeypatch.setenv(updater.FLAVOR_ENV_VAR, flavor)
     assert updater.asset_names() == (f"SlideMage-windows{suffix}.zip", "SlideMage.exe")
     data = {"tag_name": "v9", "assets": [
         {"name": "SlideMage-windows.zip", "url": "single", "size": 1, "digest": "sha256:" + "1" * 64},
@@ -176,7 +176,7 @@ def test_the_asset_digest_and_signature_follow_the_installation_flavour(monkeypa
     ]}
     release = updater._release_from(data)
     assert release.asset_name == f"SlideMage-windows{suffix}.zip"
-    assert (release.asset_url, release.signature_url) == (flavour, f"{flavour}-sig")
+    assert (release.asset_url, release.signature_url) == (flavor, f"{flavor}-sig")
     assert release.asset_digest == "sha256:" + ("2" if suffix else "1") * 64
 
 
