@@ -100,7 +100,7 @@ the first two characters are the extension's **block**, so one block holds 32 sl
   digit-first id) is not synced; the log and the extension's row say which.
 - **On a computer:** if two installed extensions claim the same block, both install, but only one's manual slides
   are synced: the one the project already has, else the first by kind and key (`extension_sync.block_clashes`, a log
-  line at project start). Settings → Extensions showing it on the row is still to do.
+  line at project start); Settings → Extensions says so on the row left out (`block_clash_notes`, 2026-12-07).
 
 ### 4.4 Tools
 
@@ -267,7 +267,7 @@ Each macro draws a gray box "Sample is being prepared" when its file is missing,
 `maintenance.schedule_manual_renders` (12 s after start, and 2 s after a change in Settings -> Extensions; one render at
 a time; waits while `busy.is_busy()` or a presentation runs, but not for the full idle gate, which could hold renders
 back for a whole working session); Try again on the row (`_add_manual_sample_line`). A theme takes about 20 s, a
-citation format about 20 s. Not done: trigger 3 (after a TeX package install), lower process priority.
+citation format about 20 s. Trigger 3 (2026-12-07): after a TeX package install, failed renders are forgotten and tried again (`manual_renders.forget_failures`, `tex_needs_ui.render_samples_again`). Not done: lower process priority.
 
 ### 6.3 When: in the background, once per computer (decision 9.3, user 2026-12-06)
 

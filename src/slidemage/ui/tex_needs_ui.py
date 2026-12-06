@@ -190,10 +190,39 @@ def run_install(parent: QWidget | None, manager: Manager, say: Callable[[str, bo
                 last = output.strip().splitlines()[-1] if output.strip() else "no output"
                 say(f"The TeX packages could not be installed ({last}). The log has the package manager's output.",
                     True)
+            if ok or cancel.is_set():
+                render_samples_again(parent)
         if then is not None:
             then()
 
     BusySheet.run(parent, "Installing TeX packages", work, done, cancel=cancel)
+
+
+def render_samples_again(parent: QWidget | None) -> None:
+    """After a TeX package install: the manual's sample pictures that could not be made (a theme or citation format
+    may have needed the package) are made again, in the background (manual_renders, maintenance)."""
+    from .. import extension_sync, manual_renders
+    try:
+        failed = manual_renders.forget_failures(extension_sync.installed_extensions())
+    except OSError as exc:
+        log.warning("Manual samples after a TeX install: %s", exc)
+        return
+    if not failed:
+        return
+    window = _main_window(parent)
+    if window is not None:
+        from .workspace import maintenance
+        maintenance.schedule_manual_renders(window, 0)
+
+
+def _main_window(parent: QWidget | None):
+    """The SlideMage window (the one with extensions_changed), from `parent` or else the application's windows."""
+    candidates = [parent.window()] if parent is not None else []
+    candidates += QApplication.topLevelWidgets()
+    for widget in candidates:
+        if hasattr(widget, "extensions_changed") and hasattr(widget, "project"):
+            return widget
+    return None
 
 
 RETRY_HINTS = {

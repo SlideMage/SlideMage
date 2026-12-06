@@ -535,3 +535,17 @@ def test_update_stages_the_new_release_without_asking_again(app, tmp_path, monke
     assert 'version = "0.2.0"' in (base / ".pending" / "hello" / "plugin.toml").read_text()
     assert "starts after a restart" in tab.rows["hello"].state_chip.text()
     assert tab.rows["hello"].update_button is None and not auto_answers.what
+
+
+def test_a_row_says_when_another_extension_keeps_its_manual_slides_out(app, monkeypatch):
+    load_dev(monkeypatch, "hello")
+    notes = {"plugin-hello": "Its manual slides are not added to the manual: the Other plugin 1.0.0 uses the same "
+                             "slide ids (3b..)."}
+    monkeypatch.setattr(settings_plugins.extension_sync, "block_clash_notes", lambda root: notes)
+    tab = PluginsTab(app)
+    tab._apply_block_notes()
+    row = tab.rows["hello"]
+    assert row.block_note_label is not None and "the Other plugin 1.0.0" in row.block_note_label.text()
+    notes.clear()
+    tab._apply_block_notes()
+    assert row.block_note_label is None

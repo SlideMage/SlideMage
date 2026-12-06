@@ -86,6 +86,15 @@ def forget_failure(ext: Extension) -> None:
     (cache_dir(ext) / FAILED).unlink(missing_ok=True)
 
 
+def forget_failures(extensions: Iterable[Extension]) -> list[Extension]:
+    """After a TeX package install: every failed render is tried again (it may have failed for the missing
+    package). Returns the extensions whose failure was forgotten."""
+    failed = [e for e in extensions if e.kind in RENDERED_KINDS and state(e) == "failed"]
+    for ext in failed:
+        forget_failure(ext)
+    return failed
+
+
 # -- rendering ---------------------------------------------------------------
 
 def render(ext: Extension, cancel: Optional[compiler.CancelToken] = None,

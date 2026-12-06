@@ -78,16 +78,52 @@ def read_manifest(kind: PackageKind, folder: Path) -> PackageManifest:
 
 def folder_names(kind: PackageKind, folder: Path, skip_hidden: bool = False) -> list[str]:
     """The POSIX names check_names() takes, with folders ending in /. `skip_hidden` leaves out repository
-    metadata (.git/, .github/, .gitignore), which the package tools do not pack."""
-    names = []
+    metadata (.git/, .github/, .gitignore) and, in a git checkout, what git ignores there (a dist/ of earlier
+    builds, caches): the package tools do not pack them."""
+    paths = []
     for path in sorted(Path(folder).rglob("*")):
         rel = path.relative_to(folder).as_posix()
         if skip_hidden and any(part.startswith(".") for part in PurePosixPath(rel).parts):
+            continue
+        paths.append((path, rel))
+    ignored = git_ignored(Path(folder), [rel for _path, rel in paths]) if skip_hidden else set()
+    names = []
+    for path, rel in paths:
+        if rel in ignored or any(parent in ignored for parent in _parents(rel)):
             continue
         if path.is_symlink():
             raise kind.error(f"The {kind.contents_name} contains a symbolic link: {rel!r}.")
         names.append(rel + "/" if path.is_dir() else rel)
     return names
+
+
+def _parents(rel: str) -> list[str]:
+    parts = rel.split("/")
+    return ["/".join(parts[:i]) for i in range(1, len(parts))]
+
+
+def git_ignored(folder: Path, rels: list[str]) -> set[str]:
+    """Which of `rels` (POSIX paths relative to `folder`) git ignores, when `folder` is in a git checkout; an empty
+    set outside one, without git, or when git fails (then everything is packed, as before)."""
+    import subprocess
+
+    from .processes import GIT_TIMEOUT_S, no_console_kwargs
+
+    if not rels or shutil.which("git") is None:
+        return set()
+    try:
+        inside = subprocess.run(["git", "-C", str(folder), "rev-parse", "--is-inside-work-tree"],
+                                capture_output=True, text=True, timeout=GIT_TIMEOUT_S, **no_console_kwargs())
+        if inside.returncode != 0 or inside.stdout.strip() != "true":
+            return set()
+        result = subprocess.run(["git", "-C", str(folder), "check-ignore", "--stdin", "-z"],
+                                input="\0".join(rels) + "\0", capture_output=True, text=True,
+                                encoding="utf-8", timeout=GIT_TIMEOUT_S, **no_console_kwargs())
+    except (OSError, subprocess.SubprocessError):
+        return set()
+    if result.returncode not in (0, 1):         # 1: nothing is ignored
+        return set()
+    return {name for name in result.stdout.split("\0") if name}
 
 
 def check_folder(kind: PackageKind, folder: Path, app_version: str = VERSION_NUMBER,
