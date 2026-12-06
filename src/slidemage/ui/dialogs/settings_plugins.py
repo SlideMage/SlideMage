@@ -51,7 +51,7 @@ from PySide6.QtCore import QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout,
                                QInputDialog, QLabel, QLineEdit, QMessageBox, QPlainTextEdit,
-                               QScrollArea, QVBoxLayout, QWidget)
+                               QApplication, QScrollArea, QVBoxLayout, QWidget)
 
 from ... import (citation_sources, citations, deck_snapshot, extension_sync, manual_renders, open_path, packages,
                  slide_templates, theme_export, theme_source_folder, theme_sources, themes, updater)
@@ -883,6 +883,9 @@ class PluginsTab(Page):
         self.new_theme_button.clicked.connect(self.new_theme_from_dialog)
         layout.addWidget(title_line([self._heading("Themes")], [self.new_theme_button, self.theme_file_button,
                                                                 self.github_button]))
+        # What a section's buttons and rows are doing and did, under its heading rather than in the status line at
+        # the top, so the tab stays scrolled where the user clicked (user, 2026-12-06 and 2026-12-07).
+        self.theme_status = self._section_status(layout)
         self._themes_box = QVBoxLayout()
         self._themes_box.setSpacing(LIST_GAP)
         layout.addLayout(self._themes_box)
@@ -899,6 +902,7 @@ class PluginsTab(Page):
         self.citation_github_button.clicked.connect(self.add_citation_from_dialog)
         layout.addWidget(title_line([self._heading("Citation formats")],
                                     [self.citation_file_button, self.citation_github_button]))
+        self.citation_status = self._section_status(layout)
         self._citations_box = QVBoxLayout()
         self._citations_box.setSpacing(LIST_GAP)
         layout.addLayout(self._citations_box)
@@ -926,11 +930,15 @@ class PluginsTab(Page):
                                           [self.page_button, self.check_button, self.file_button,
                                            self.plugin_github_button])
         layout.addWidget(self.plugins_heading)
-        # What "Check for updates" is doing and found, here rather than in the status line at the top, so the tab
-        # stays scrolled where the user clicked (user, 2026-12-06).
-        self.plugin_status = caption("")
-        self.plugin_status.hide()
-        layout.addWidget(self.plugin_status)
+        self.plugin_status = self._section_status(layout)
+        # The banner's offer again, where a plugin was just installed, enabled or removed: the banner is at the top,
+        # and the tab is not scrolled there (user, 2026-12-07).
+        self.plugin_restart_button = Button("Restart now", kind="primary", compact=True)
+        self.plugin_restart_button.clicked.connect(self.restart_now)
+        self.plugin_restart = row(caption("Changes take effect after a restart."), self.plugin_restart_button)
+        layout.addWidget(self.plugin_restart)
+        self._here: QLabel | None = None            # the section line of what the user did last (_at)
+        self._job_checking = False
         self.github_updates: dict[str, plugin_sources.GitHubUpdate] = {}
         layout.addWidget(self._subheading("Installed"))
         self._installed_box = QVBoxLayout()
@@ -960,6 +968,14 @@ class PluginsTab(Page):
         """A list's label inside a section (Installed, Available): a field label, set off from the gray captions."""
         label = QLabel(text)
         label.setObjectName(q.FIELD_LABEL)
+        return label
+
+    @staticmethod
+    def _section_status(layout: QVBoxLayout) -> QLabel:
+        """A section's status line, under its heading: hidden until something is said in it."""
+        label = caption("")
+        label.hide()
+        layout.addWidget(label)
         return label
 
     @staticmethod
@@ -1005,10 +1021,7 @@ class PluginsTab(Page):
             self._installed_box.addWidget(caption("No plugins are installed."))
         self.refresh_themes()
         self.refresh_citations()
-        pending = installer.pending_restart()
-        if pending and not self.banner.isVisibleTo(self):
-            self._show_top()        # it says what to do next, and the plugins are at the bottom of the tab
-        self.banner.setVisible(pending)
+        self._show_restart()
         self._set_busy(self._job is not None)
 
     def _extensions_changed(self) -> None:
@@ -1031,6 +1044,7 @@ class PluginsTab(Page):
     def retry_manual_sample(self, ext) -> None:
         """Try again: forget the failure and let the window render the sample pictures again."""
         manual_renders.forget_failure(ext)
+        self._at(self.theme_status if ext.kind == "theme" else self.citation_status)
         self._say(f"Making the sample pictures of {ext.label} again, in the background.")
         notify = getattr(self.app, "extensions_changed", None)
         if notify is not None:
@@ -1263,6 +1277,7 @@ class PluginsTab(Page):
             QMessageBox.warning(self, "Cannot open the folder", f"Could not show {path}: {exc}")
 
     def remove_theme(self, key: str, name: str) -> None:
+        self._at(self.theme_status)
         if QMessageBox.question(self, "Remove theme", f"Remove the theme {name}? Decks that use the template "
                                 f"{key!r} need a copy of it in their project to compile."
                                 ) != QMessageBox.StandardButton.Yes:
@@ -1291,6 +1306,7 @@ class PluginsTab(Page):
 
     def add_theme_from_github(self, text: str) -> None:
         """Install the newest eligible release of the repository `text` (owner/name) after the user has seen it."""
+        self._at(self.theme_status)
         try:
             repo = theme_sources.parse_repository(text)
         except theme_sources.SourceError as exc:
@@ -1314,6 +1330,7 @@ class PluginsTab(Page):
 
     def check_theme_update(self, key: str) -> None:
         """Look for a newer eligible release of the GitHub theme `key` now, and offer it."""
+        self._at(self.theme_status)
         source = theme_sources.read_source(key)
         theme = next((t for t in themes.installed() if t.key == key and t.manifest is not None), None)
         if source is None or theme is None:
@@ -1341,6 +1358,7 @@ class PluginsTab(Page):
     def revert_theme_to_online(self, key: str) -> None:
         """Put the GitHub theme `key` back to its newest online release: installed again over the installed one, and the
         project's copy of it (from "Copy to my project and edit") in the Recycle Bin, so no edit stays in force."""
+        self._at(self.theme_status)
         source = theme_sources.read_source(key)
         theme = next((t for t in themes.installed() if t.key == key and t.manifest is not None), None)
         if source is None or theme is None:
@@ -1437,6 +1455,7 @@ class PluginsTab(Page):
     def install_citation_release(self, entry: CatalogCitation, release: CitationRelease) -> None:
         """Download the catalog's `release` of a citation format and install it when its SHA-256 is the one the
         catalog promised (the catalog vouches for it, as for plugins, so there is no question first)."""
+        self._at(self.citation_status)
         def work() -> citations.CitationManifest:
             folder = download_citation(release)
             try:
@@ -1458,6 +1477,7 @@ class PluginsTab(Page):
         self._start(work, done, f"Downloading {entry.name}…")
 
     def remove_citation(self, key: str, name: str) -> None:
+        self._at(self.citation_status)
         if QMessageBox.question(self, "Remove citation format", f"Remove the citation format {name}? Decks that "
                                 f"choose {key!r} need a copy of its file in their project to compile."
                                 ) != QMessageBox.StandardButton.Yes:
@@ -1484,6 +1504,7 @@ class PluginsTab(Page):
 
     def add_citation_from_github(self, text: str) -> None:
         """Install the newest eligible release of the repository `text` (owner/name) after the user has seen it."""
+        self._at(self.citation_status)
         try:
             repo = citation_sources.parse_repository(text)
         except citation_sources.SourceError as exc:
@@ -1507,6 +1528,7 @@ class PluginsTab(Page):
 
     def check_citation_update(self, key: str) -> None:
         """Look for a newer eligible release of the GitHub citation format `key` now, and offer it."""
+        self._at(self.citation_status)
         source = citation_sources.read_source(key)
         item = next((c for c in citations.installed() if c.key == key and c.manifest is not None), None)
         if source is None or item is None:
@@ -1585,7 +1607,8 @@ class PluginsTab(Page):
 
     def check_tex(self, manifest) -> None:
         """After `manifest`'s package was installed: offer what it needs and this computer lacks."""
-        tex_needs_ui.after_install(self, manifest, self._say, kind_of(manifest), then=self.refresh_tex_notes)
+        tex_needs_ui.after_install(self, manifest, partial(self._say, line=self._line_for(manifest)), kind_of(manifest),
+                                   then=self.refresh_tex_notes)
 
     def refresh_tex_notes(self) -> None:
         """Check the installed rows' TeX needs off the GUI thread and note on each row what is missing. Each list
@@ -1594,6 +1617,11 @@ class PluginsTab(Page):
             return
         self._tex_pending = True
         QTimer.singleShot(0, self._check_tex_notes)
+
+    def _offer_tex(self, manifest, report) -> None:
+        """A row's "Install …" for the TeX packages its package needs: the outcome under its section's heading."""
+        self._at(self._line_for(manifest))
+        tex_needs_ui.offer(self, report, self._say, then=self.refresh_tex_notes)
 
     def _check_tex_notes(self) -> None:
         self._tex_pending = False
@@ -1614,8 +1642,7 @@ class PluginsTab(Page):
                 try:
                     if report.missing:
                         target.set_tex_missing(describe(report.combined),
-                                               partial(tex_needs_ui.offer, self, report, self._say,
-                                                       then=self.refresh_tex_notes))
+                                               partial(self._offer_tex, target.manifest, report))
                     else:
                         target.set_tex_missing("", None)
                 except RuntimeError:        # the row was deleted meanwhile
@@ -1623,22 +1650,61 @@ class PluginsTab(Page):
 
         background.run_in_background(work, done, parent=self, logger=log)
 
+    def _at(self, line: QLabel) -> None:
+        """The user acted in the section whose status line is `line`: what follows (progress, result, errors, the
+        TeX question's outcome) is said there, and what an earlier action said elsewhere goes away."""
+        for other in (self.status, self.theme_status, self.citation_status, self.plugin_status):
+            if other is not line:
+                self._say("", line=other)
+        self._here = line
+
+    def _line_for(self, manifest) -> QLabel:
+        """The status line of the section `manifest`'s package is listed in."""
+        return {"theme": self.theme_status, "citation format": self.citation_status}.get(kind_of(manifest),
+                                                                                       self.plugin_status)
+
+    def _show_restart(self) -> None:
+        """The restart offer, in the banner at the top and under the Plugins heading, while a change waits for it.
+        Never scrolled to: the result of what the user did says it, where they did it."""
+        pending = installer.pending_restart()
+        self.banner.setVisible(pending)
+        self.plugin_restart.setVisible(pending)
+
     def _say(self, text: str, error: bool = False, *, line: QLabel | None = None) -> None:
-        """Show `text` in the status line at the top (scrolled to), or in `line` where the user is."""
-        label = self.status if line is None else line
+        """Show `text` in `line`, else in the status line of the section the user acted in last (_at), both without
+        scrolling; else in the status line at the top, scrolled to."""
+        label = line or self._here or self.status
         label.setText(text)
         label.setVisible(bool(text))
-        if text and line is None:
+        if text and label is self.status:
             self._show_top()
         label.setProperty("tone", "error" if error else "")
         label.style().unpolish(label)
         label.style().polish(label)
 
+    def _hold_focus(self, busy: bool) -> None:
+        """Take the keyboard focus off the tab's control while a job runs, and give it back after. Disabling the
+        focused button (the one just clicked) would hand the focus to the next control, and the scroll area scrolls
+        to show it: from "Install from file…" down or up to wherever that is (user, 2026-12-07)."""
+        if busy:
+            focused = QApplication.focusWidget()
+            if focused is not None and focused is not self and self.isAncestorOf(focused):
+                self._refocus = focused
+                focused.clearFocus()
+            return
+        focused, self._refocus = getattr(self, "_refocus", None), None
+        try:
+            if focused is not None and focused.isEnabled() and focused.isVisible():
+                focused.setFocus()          # setFocus does not scroll; only moving the focus along the chain does
+        except RuntimeError:                # the control was deleted meanwhile (a rebuilt row)
+            pass
+
     def _set_busy(self, busy: bool) -> None:
         """While a download or a check runs, the buttons that start another one wait."""
+        if busy:
+            self._hold_focus(True)
         self.check_button.setEnabled(not busy)
-        self.check_button.setText("Checking…" if busy and self._job_line is self.plugin_status else
-                                  "Check for updates")
+        self.check_button.setText("Checking…" if busy and self._job_checking else "Check for updates")
         for button in (self.file_button, self.theme_file_button, self.github_button, self.citation_file_button,
                        self.citation_github_button, self.plugin_github_button):
             button.setEnabled(not busy)
@@ -1653,10 +1719,13 @@ class PluginsTab(Page):
             for button in (installed_row.update_button,):
                 if button is not None:
                     button.setEnabled(not busy)
+        if not busy:
+            self._hold_focus(False)
 
     # -- installed plugins
 
     def set_plugin_enabled(self, plugin_id: str, enabled: bool) -> None:
+        self._at(self.plugin_status)
         try:
             loader.set_enabled(plugin_id, enabled)
         except OSError as exc:
@@ -1664,9 +1733,10 @@ class PluginsTab(Page):
             return
         installer.mark_changed(plugin_id)
         self._say("")
-        self.banner.setVisible(True)
+        self._show_restart()
 
     def remove_plugin(self, plugin_id: str, name: str) -> None:
+        self._at(self.plugin_status)
         if QMessageBox.question(self, "Remove plugin", f"Remove {name}? It is gone after the next start."
                                 ) != QMessageBox.StandardButton.Yes:
             return
@@ -1686,8 +1756,9 @@ class PluginsTab(Page):
 
     def check_catalog(self) -> None:
         """"Check for updates": the catalog and every GitHub plugin's repository, on a worker."""
-        self._start(partial(_check_everything, session.loaded()), self._on_catalog,
-                    "Checking for updates…", line=self.plugin_status)
+        self._at(self.plugin_status)
+        self._start(partial(_check_everything, session.loaded()), self._on_catalog, "Checking for updates…",
+                    checking=True)
 
     def _on_catalog(self, result: CheckResult | None, error: Exception | None) -> None:
         if error is not None:           # _check_everything catches what it expects
@@ -1720,6 +1791,7 @@ class PluginsTab(Page):
 
     def install_update(self, name: str, release: Release | plugin_sources.GitHubUpdate) -> None:
         """Download and install the update `release` of the installed plugin `name` (from the catalog or GitHub)."""
+        self._at(self.plugin_status)
         from ..workspace.maintenance import install_plugin_release
         self._start(partial(install_plugin_release, release), self._plugin_installed, f"Downloading {name}…")
 
@@ -1730,6 +1802,7 @@ class PluginsTab(Page):
     def install_release(self, plugin: CatalogPlugin, release: Release, *, ask_auto: bool = False) -> None:
         """Download `release`, then install it when its SHA-256 is the one the catalog promised. A new install
         (`ask_auto`, the Install button; not an update) asks whether later releases install automatically."""
+        self._at(self.plugin_status)
         self._start(partial(download_and_install, release), partial(self._plugin_installed, ask_auto=ask_auto),
                     f"Downloading {plugin.name}…")
 
@@ -1759,6 +1832,7 @@ class PluginsTab(Page):
 
     def add_plugin_from_github(self, text: str) -> None:
         """Install the newest eligible release of the repository `text` (owner/name) after the user has seen it."""
+        self._at(self.plugin_status)
         try:
             repo = plugin_sources.parse_repository(text)
         except plugin_sources.SourceError as exc:
@@ -1795,7 +1869,11 @@ class PluginsTab(Page):
     def install_from_file(self, path: Path) -> None:
         """Install `path` after the user has seen what it is. A plugin installed from a file is updated from the
         plugin list like any other, so it is asked about automatic updates too; a theme or citation format from a
-        file is never updated, so nothing is asked."""
+        file is never updated, so nothing is asked. What happens is said under the heading of the section it goes
+        in, without scrolling (user, 2026-12-07)."""
+        suffix = path.suffix.lower()
+        self._at(self.theme_status if suffix == themes.PACKAGE_SUFFIX else
+                 self.citation_status if suffix == citations.PACKAGE_SUFFIX else self.plugin_status)
         plan = prepare_file(self, path, self._say)
         if plan is None:
             return
@@ -1861,23 +1939,29 @@ class PluginsTab(Page):
     # -- work on a thread
 
     def _start(self, work: Callable[[], object], on_done: Callable[[object, Exception | None], None],
-               message: str, *, line: QLabel | None = None) -> None:
-        """Run `work()` on a worker, one at a time: the BusyIndicator at the top says `message` (or `line`, where the
-        user clicked, and the tab is not scrolled) and the buttons that start another job wait. `on_done(result,
-        error)` runs on the GUI thread."""
+               message: str, *, checking: bool = False) -> None:
+        """Run `work()` on a worker, one at a time: the status line of the section the user acted in (_at) says
+        `message`, without scrolling (with no section, the BusyIndicator at the top, scrolled to), and the buttons
+        that start another job wait; `checking`: it is "Check for updates". `on_done(result, error)` runs on the GUI
+        thread."""
         if self._job is not None:
             return
-        self._say("")
+        line = self._here
         if line is None:
+            self._say("")
             self._show_top()
             self.busy.start(message)
         else:
             self._say(message, line=line)
         self._job_line = line
+        self._job_checking = checking
 
         def finished(result: object, error: Exception | None) -> None:
             self._job = None
             self._job_line = None
+            self._job_checking = False
+            if line is not None:
+                self._here = line           # its outcome goes where it started, even if the user acted elsewhere
             if line is None:
                 self.busy.finish()
             try:

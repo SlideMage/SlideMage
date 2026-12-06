@@ -70,8 +70,8 @@ def test_install_from_file_takes_a_package_after_showing_its_manifest(tab, packa
     asked = answer(monkeypatch, True)
     tab.install_from_file(package)
     idle(tab)
-    assert list(tab.citation_rows) == ["sample"] and "is installed" in tab.status.text()
-    assert "SMCitationFormat" in tab.status.text() and not installer.pending_restart()
+    assert list(tab.citation_rows) == ["sample"] and "is installed" in tab.citation_status.text()
+    assert "SMCitationFormat" in tab.citation_status.text() and not installer.pending_restart()
     tab.install_from_file(package)
     idle(tab)
     assert "replaces the installed version 1.0.0" in asked[-1]
@@ -81,7 +81,7 @@ def test_a_failing_checksum_installs_nothing(tab, package, monkeypatch):
     Path(str(package) + ".sha256").write_text("0" * 64 + f"  {package.name}\n", encoding="utf-8")
     answer(monkeypatch, True)
     tab.install_from_file(package)
-    assert citations.installed() == [] and "does not match" in tab.status.text()
+    assert citations.installed() == [] and "does not match" in tab.citation_status.text()
 
 
 def test_the_row_says_where_it_came_from_and_remove_deletes_it(tab, package, monkeypatch):
@@ -134,7 +134,7 @@ def test_the_catalogs_formats_are_listed_until_installed(tab, package, monkeypat
     _run_now(tab, monkeypatch)
     tab.available_citations["sample"].install_button.click()
     assert list(tab.citation_rows) == ["sample"] and tab.available_citations == {}
-    assert "is installed" in tab.status.text() and tab.app.installed_keys == ["sample"]
+    assert "is installed" in tab.citation_status.text() and tab.app.installed_keys == ["sample"]
     assert "installed" in tab.citation_available_note.text()
 
 
@@ -143,7 +143,7 @@ def test_a_download_that_does_not_match_the_catalogs_hash_installs_nothing(tab, 
     monkeypatch.setattr(installer, "download", lambda url, dest, **kw: shutil.copy(package, dest))
     _run_now(tab, monkeypatch)
     tab.available_citations["sample"].install_button.click()
-    assert citations.installed() == [] and "does not match" in tab.status.text()
+    assert citations.installed() == [] and "does not match" in tab.citation_status.text()
     assert list(tab.available_citations) == ["sample"]
 
 
