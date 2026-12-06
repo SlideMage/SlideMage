@@ -6,7 +6,8 @@
 
 The folder holds theme.toml, SlideMage_template_<key>.tex, README.md, CHANGELOG.md, LICENSE and, as the theme has
 them, schemes/scheme_<key>/, its own SlideMage_layout_<name>.tex, preview.png and LICENSES/; what starts with a dot
-(.git/, .github/, .gitignore) is left out. It is checked with the
+(.git/, .github/, .gitignore) is left out, and so, in a git checkout, is what git ignores (a dist/ of earlier
+builds). It is checked with the
 rules SlideMage's "Install from file…" applies (slidemage.themes.check_folder), so a package this writes installs.
 Written to <dir>: <key>-<version>.smtheme (a zip, theme.toml at its top) and <key>-<version>.smtheme.sha256 in the
 `sha256sum` format ("<64 hex>  <file name>"). Files are stored in name order with a fixed date, so the same folder

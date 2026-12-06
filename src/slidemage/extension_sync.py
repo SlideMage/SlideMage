@@ -208,27 +208,51 @@ def plan(project_root: Path, extensions: Optional[list[Extension]] = None) -> li
     return [p for p in parts if p.pending]
 
 
-def _block_winners(extensions: list[Extension], recorded: dict) -> tuple[list[Extension], list[str]]:
+def _block_owners(extensions: list[Extension], recorded: dict) -> tuple[list[Extension], list[tuple[Extension,
+                                                                                                    Extension]]]:
     """One block, one extension: the one the project already has, else the first by kind and key. Returns the
-    extensions whose slides are synced and one sentence per extension left out."""
+    extensions whose slides are synced and, for each one left out, (it, the extension that holds its block)."""
     owners: dict[str, Extension] = {}
-    notes = []
+    left_out = []
     for ext in sorted(extensions, key=lambda e: (e.part_name not in recorded, e.kind, e.key)):
         holder = owners.get(ext.spec.block)
         if holder is None:
             owners[ext.spec.block] = ext
         else:
-            notes.append(f"{ext.label[0].upper()}{ext.label[1:]}: its manual slides are not added, because "
-                         f"{holder.label} uses the same slide ids ({ext.spec.block}..).")
-    return list(owners.values()), notes
+            left_out.append((ext, holder))
+    return list(owners.values()), left_out
+
+
+def _block_winners(extensions: list[Extension], recorded: dict) -> tuple[list[Extension], list[str]]:
+    """_block_owners with one sentence per extension left out."""
+    winners, left_out = _block_owners(extensions, recorded)
+    return winners, [f"{ext.label[0].upper()}{ext.label[1:]}: its manual slides are not added, because "
+                     f"{holder.label} uses the same slide ids ({ext.spec.block}..)." for ext, holder in left_out]
+
+
+def _recorded_parts(project_root: Optional[Path]) -> dict:
+    if project_root is None:
+        return {}
+    return dict.fromkeys(n for n in bundled_copies.read_manifest(project_root) if is_extension_part(n))
 
 
 def block_clashes(project_root: Path, extensions: Optional[list[Extension]] = None) -> list[str]:
     """Why an installed extension's manual slides are left out of this project (another took its id block)."""
     if extensions is None:
         extensions = installed_extensions()
-    recorded = {n for n in bundled_copies.read_manifest(project_root) if is_extension_part(n)}
-    return _block_winners(extensions, dict.fromkeys(recorded))[1]
+    return _block_winners(extensions, _recorded_parts(project_root))[1]
+
+
+def block_clash_notes(project_root: Optional[Path], extensions: Optional[list[Extension]] = None) -> dict[str, str]:
+    """For the rows of Settings -> Extensions: per extension left out (by Extension.owner, "plugin-ollama"), the
+    sentence that says why its manual slides are not in the manual. With no project open, the order alone decides,
+    as in a project that has none of them yet."""
+    if extensions is None:
+        extensions = installed_extensions()
+    where = "this project's manual" if project_root is not None else "the manual"
+    return {ext.owner: f"Its manual slides are not added to {where}: {holder.label} uses the same slide ids "
+                       f"({ext.spec.block}..)."
+            for ext, holder in _block_owners(extensions, _recorded_parts(project_root))[1]}
 
 
 # -- after a part was applied ------------------------------------------------
