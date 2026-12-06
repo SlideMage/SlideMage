@@ -139,13 +139,6 @@ def _refuse_lost_links(ctx: ProjectContext, kept: str, other: str) -> None:
     reference = re.compile(rb"(?<![A-Za-z0-9])" + re.escape(other.encode()) + rb"(?![A-Za-z0-9])")
     paths = [p for p in ctx.settings_dir.rglob("*") if p.relative_to(ctx.settings_dir).parts[0] not in CORE_SETTINGS
              and not p.name.startswith("library (conflict")]
-    # TODO(C1): remove once Exam Forge with add_slide_reference_check is in the catalogue.
-    # Also while Exam Forge is installed but not loaded (disabled, failed): its remembered bank folders are still
-    # there, and only a loaded Exam Forge with the check answers for them.
-    if not any(p.id == "exam-forge" and p.state == "loaded" and p.contributions.slide_reference_checks
-               for p in loaded):
-        for folder in _legacy_exam_forge_folders():
-            paths.extend(folder.rglob("*.json"))
     for path in sorted(set(paths)):
         try:
             if path.is_file() and reference.search(path.name.encode() + b"\0" + path.read_bytes()):
@@ -153,20 +146,6 @@ def _refuse_lost_links(ctx: ProjectContext, kept: str, other: str) -> None:
                                  f"SlideMage cannot transfer these links. {_SCOPE}")
         except OSError as exc:
             raise ValueError(f"Cannot check plugin links in {path}: {exc}. {_SCOPE}") from exc
-
-
-def _legacy_exam_forge_folders() -> list[Path]:
-    """The bank folders an Exam Forge without the reference check remembers in its settings."""
-    settings = project.config_dir() / "plugins" / "settings" / "exam-forge.json"
-    try:
-        choices = json.loads(settings.read_text(encoding="utf-8")).get("bank_folders", {}) if settings.exists() else {}
-        folders = [Path(value).expanduser() for value in choices.values()]
-        for folder in folders:
-            if not folder.is_dir():
-                raise OSError(f"Remembered bank is unavailable: {folder}")
-    except (OSError, ValueError, TypeError, AttributeError) as exc:
-        raise ValueError(f"Cannot check Exam Forge links: {exc}. {_SCOPE}") from exc
-    return folders
 
 
 def replacement_files(ctx: ProjectContext, kept: str, other: str) -> dict[Path, deck_scan.Deck]:
