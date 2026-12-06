@@ -14,4 +14,4 @@ write the key too. Tests: tests/test_version_scheme.py (replaces test_zero_x_str
 NEW: SlideMage is ready for version 2 numbers.
 - Plugins and themes must state the SlideMage version they need in the current numbering (">=1.0"); one that still
   says ">=9.0" is shown as needing a newer SlideMage. Update such a plugin to its newest release.
-- Projects last opened with a very old SlideMage are recognised as before; nothing changes for them.
+- Projects last opened with a very old SlideMage are recognized as before; nothing changes for them.
