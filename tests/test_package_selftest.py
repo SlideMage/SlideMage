@@ -18,6 +18,8 @@ THEME = FIXTURES / "theme_package" / "sample-theme"
 def test_a_missing_file_says_to_declare_it():
     text = package_selftest.hint("! LaTeX Error: File `biblatex-apa.sty' not found.", "citation.toml")
     assert "biblatex-apa.sty" in text and "needs_tex of citation.toml" in text
+    style = package_selftest.hint("Package biblatex Error: Style 'apa' not found.", "citation.toml")
+    assert "biblatex style apa (apa.bbx)" in style and "needs_tex of citation.toml" in style
     assert package_selftest.hint("! Undefined control sequence.", "theme.toml") == "! Undefined control sequence."
 
 

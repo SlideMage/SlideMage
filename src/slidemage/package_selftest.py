@@ -25,6 +25,7 @@ from pathlib import Path
 EXIT_TEX_MISSING = 2                # no latexmk on PATH: nothing was compiled
 EXIT_NOT_A_PACKAGE = 3              # no theme.toml or citation.toml, or the package breaks a rule
 _MISSING_FILE_RE = re.compile(r"File `([^']+)' not found")
+_MISSING_STYLE_RE = re.compile(r"biblatex Error: (?:Bibliography |Citation )?[Ss]tyle '([^']+)' not found")
 _REQUIRES_MIN_RE = re.compile(r">=\s*v?([0-9][^,\s]*)")
 PREFIX = "SlideMage package self-test:"
 
@@ -116,9 +117,14 @@ def _install(module, source: Path, key: str) -> Path:
 def hint(reason: str, manifest_name: str) -> str:
     """`reason`, with what to do when TeX missed a file: declare its package in needs_tex."""
     found = _MISSING_FILE_RE.search(reason)
-    if not found:
+    style = _MISSING_STYLE_RE.search(reason)
+    if found:
+        missing = found.group(1)
+    elif style:
+        missing = f"the biblatex style {style.group(1)} ({style.group(1)}.bbx)"
+    else:
         return reason
-    return (f"{reason} -- TeX has no {found.group(1)}: if the package uses it, declare it in needs_tex of "
+    return (f"{reason} -- TeX has no {missing}: if the package uses it, declare it in needs_tex of "
             f"{manifest_name} (docs/THEME_PACKAGE.md, docs/CITATION_PACKAGE.md)")
 
 
