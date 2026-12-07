@@ -1,10 +1,18 @@
 name: CI
 
-# Python tests on every pull request and on pushes to main (the repository is public, so GitHub-hosted runners
-# cost nothing; CI ran on request only while it was private, to save Actions minutes). The LaTeX jobs install a
-# full TeX distribution and stay on request: Actions tab > CI > Run workflow.
+# Merge queue (the user, 2026-12-07: less compute, and each PR tested once against what main will be):
+# - a pull request runs only ruff (job lint), so pushing fixes to a PR costs a minute, not the suite;
+# - `gh pr merge <n> --merge` puts the PR into main's merge queue, which tests main + the PRs ahead + this one on
+#   Linux 3.12 and 3.14 (event merge_group) and merges it when green; a red PR leaves the queue alone;
+# - pushes to main and a manual run test the whole matrix (Windows 3.12/3.14, Linux 3.12/3.13/3.14);
+# - the label full-ci runs the whole matrix on a pull request (a Qt or lock upgrade, a Windows-only change).
+# The ruleset "Protect main" requires the job "CI result", which passes on a PR when lint passes and in the queue
+# only when the tests pass. Admins keep a bypass (gh pr merge --admin; the release script uses it).
+# The LaTeX jobs install a full TeX distribution and stay on request: Actions tab > CI > Run workflow.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+  merge_group:
   push:
     branches: [main]
   workflow_dispatch:
@@ -14,9 +22,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      # The ruff version uv.lock pins, so lint here says what it says in the test jobs.
+      - run: uvx "ruff@$(awk '/^name = "ruff"$/ {getline; gsub(/version = |"/, ""); print}' uv.lock)" check .
+
   python:
     name: Python ${{ matrix.python }} (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    # On a pull request only with the label full-ci, and not on a draft.
+    if: >-
+      github.event_name != 'pull_request' || (!github.event.pull_request.draft &&
+      contains(github.event.pull_request.labels.*.name, 'full-ci'))
     # A passing job takes about 10 minutes on Linux and 25 on Windows. Without a limit a hung job runs for GitHub's
     # six hours (Python 3.13, 2026-11-30).
     timeout-minutes: 60
@@ -27,11 +48,11 @@ jobs:
         # 2026-12-04: a Windows job takes 20-25 minutes). Not 3.11: with PySide6 6.12 test workers died in garbage
         # collection there on Linux ("bool_dealloc" / "none_dealloc: refcount error in a C extension", 2026-11-30); the
         # user dropped it from CI, and requires-python is >=3.12 since.
-        os: [ubuntu-latest, windows-latest]
-        python: ["3.12", "3.14"]
-        include:
-          - os: ubuntu-latest
-            python: "3.13"
+        # The merge queue: Linux 3.12 and 3.14 only (see the top of this file).
+        include: >-
+          ${{ fromJSON(github.event_name != 'merge_group'
+          && '[{"os":"ubuntu-latest","python":"3.12"},{"os":"ubuntu-latest","python":"3.13"},{"os":"ubuntu-latest","python":"3.14"},{"os":"windows-latest","python":"3.12"},{"os":"windows-latest","python":"3.14"}]'
+          || '[{"os":"ubuntu-latest","python":"3.12"},{"os":"ubuntu-latest","python":"3.14"}]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -63,6 +84,24 @@ jobs:
           # Above --timeout, so pytest-timeout's report comes first when it can run (tests/conftest.py).
           SLIDEMAGE_TEST_HANG_LIMIT: "300"
         run: pytest -q -n ${{ runner.os == 'Windows' && '2' || 'auto' }} --timeout=180 --reruns 1 -rfER
+
+  # The one check the ruleset requires (a skipped matrix job cannot be required). Green when lint passed and the
+  # tests passed or did not run; in the merge queue the tests must have passed.
+  result:
+    name: CI result
+    if: always()
+    needs: [lint, python]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          LINT: ${{ needs.lint.result }}
+          TESTS: ${{ needs.python.result }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          echo "lint: $LINT, tests: $TESTS ($EVENT)"
+          [ "$LINT" = success ] || exit 1
+          if [ "$EVENT" = merge_group ]; then [ "$TESTS" = success ] || exit 1; fi
+          case "$TESTS" in success|skipped) ;; *) exit 1 ;; esac
 
   latex-linux:
     name: LaTeX (Linux, TeX Live)
