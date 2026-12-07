@@ -58,6 +58,9 @@ def tree(tmp_path: Path, fragments: dict[str, str]) -> Path:
     (package / "version.py").write_text('X = 1\nVERSION_NUMBER = "v0.17.38"\n', encoding="utf-8")
     (package / "compat_sample.py").write_text('CHANGE = Change(id="renamed-macro", since="NEXT")\n'
                                               "OTHER = Change(id='x', since='v0.1.0')\n", encoding="utf-8")
+    (tmp_path / "latex").mkdir()
+    (tmp_path / "latex" / "SlideMage_base.tex").write_text(
+        "% base\n\\newcommand{\\SMAppVersion}{0.17.38}\n\\other\n", encoding="utf-8")
     (tmp_path / "changes").mkdir()
     (tmp_path / "changes" / "README.md").write_text("# Fragments\n", encoding="utf-8")
     for name, text in fragments.items():
@@ -102,6 +105,15 @@ def test_several_fragments_give_one_entry_biggest_kind_first(tmp_path, registry)
     assert [p.name for p in (root / "changes").iterdir()] == ["README.md"]
     sample = (package / "compat_sample.py").read_text(encoding="utf-8")
     assert 'since="v0.18.0"' in sample and "since='v0.1.0'" in sample and "NEXT" not in sample
+    base = (root / "latex" / "SlideMage_base.tex").read_text(encoding="utf-8")
+    assert base == "% base\n\\newcommand{\\SMAppVersion}{0.18.0}\n\\other\n"
+
+
+def test_the_framework_names_the_app_version_it_ships_with():
+    """The manual's title slide prints \\SMAppVersion; make_release.py keeps it in step with VERSION_NUMBER."""
+    base = (Path(__file__).resolve().parents[1] / "latex" / "SlideMage_base.tex").read_text(encoding="utf-8")
+    found = make_release._APP_VERSION_RE.search(base)
+    assert found and base[found.end(1):found.end()] == version.VERSION_NUMBER.removeprefix("v") + "}"
 
 
 def test_without_a_summary_the_counts_stand_in(tmp_path):

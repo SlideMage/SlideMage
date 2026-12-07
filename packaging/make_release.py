@@ -26,6 +26,7 @@ The script then
    release's leads its bullets), then the BREAKING: paragraphs. The NEW: summary is --summary, else the one
    fragment summary there is; without one the release is refused;
 2. sets VERSION_NUMBER in src/slidemage/version.py;
+2b. sets the app version macro in latex/SlideMage_base.tex (the manual's title slide prints it);
 3. writes the version over ``since="NEXT"`` in src/slidemage/compat*.py;
 4. deletes the fragments (not changes/README.md);
 5. builds the release notes (packaging/release_notes.py) as the last check.
@@ -51,6 +52,7 @@ from slidemage import change_fragments as cf  # noqa: E402
 from slidemage import version  # noqa: E402
 
 _VERSION_RE = re.compile(r'^VERSION_NUMBER = "(v[^"]*)"', re.MULTILINE)
+_APP_VERSION_RE = re.compile(r"^(\\newcommand\{\\SMAppVersion\}\{)[^}]*\}", re.MULTILINE)
 _NEXT_RE = re.compile(r"""(since\s*=\s*)(["'])NEXT\2""")
 LABELS = {"breaking": "Breaking", "new": "New", "fixed": "Fixed"}
 
@@ -156,6 +158,16 @@ def apply(root: Path, number: str, entry: str, fragments: list[cf.Fragment]) -> 
     text = _read(version_py)
     _write(version_py, _VERSION_RE.sub(f'VERSION_NUMBER = "{number}"', text, count=1))
     touched.append(version_py)
+
+    base = root / "latex" / "SlideMage_base.tex"
+    if base.is_file():
+        text = _read(base)
+        new = _APP_VERSION_RE.sub(lambda m: f"{m.group(1)}{number.removeprefix('v')}}}", text, count=1)
+        if new == text and not _APP_VERSION_RE.search(text):
+            raise ReleaseError("no \\SMAppVersion in latex/SlideMage_base.tex")
+        if new != text:
+            _write(base, new)
+            touched.append(base)
 
     for path in sorted((root / "src" / "slidemage").glob("compat*.py")):
         text = _read(path)
