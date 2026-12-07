@@ -1,0 +1,33 @@
+%% Included in decks: slidemage-manual, slidemage-workshop
+%%
+
+% SlideMage manual, chapter "Installing SlideMage": installing Ollama itself, for local AI models. Choosing and
+% managing the models is on the Ollama plugin's own slides, in Part C ("Your plugins") once the plugin is installed.
+\setSlideVersion{1-0-2}
+\begin{standardframe}{Local AI models: Ollama}
+	\small
+	With the \emph{Ollama} plugin, descriptions, translations, syntax fixes and the AI chat can use models that
+	run on your own computer -- nothing is sent online. Without the plugin or Ollama, everything else works as usual.
+	\par\medskip
+	\begin{columns}[T,onlytextwidth]
+		\begin{column}{0.49\linewidth}
+			\shrinklists{1}
+			\textbf{Installation}
+			\begin{enumerate}
+				\item Ollama: the installer from \SMCode{ollama.com/download}; it then runs in the background
+				\item A first model, in a terminal, e.g., \SMCode{ollama pull gemma4:12b}
+				\item The plugin: \emph{Settings} $\rightarrow$ \emph{Extensions}, \emph{Ollama},
+				      \emph{Install}
+			\end{enumerate}
+		\end{column}
+		\begin{column}{0.47\linewidth}
+			\shrinklists{1}
+			\textbf{Then}
+			\begin{itemize}
+				\item The plugin's own slides join this manual, in \emph{Your plugins}: which model for which
+				      task, setting it up, managing the models
+				\item Larger models write better but need a graphics card with enough memory
+			\end{itemize}
+		\end{column}
+	\end{columns}
+\end{standardframe}
