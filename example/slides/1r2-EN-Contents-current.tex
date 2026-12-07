@@ -24,6 +24,7 @@
 \setbeamertemplate{section in toc}[SMPlainEnumerate]
 \begin{standardframe}{Contents}
 	\small
+	\ifnumgreater{\SMManualPartCSections}{0}{\footnotesize}{}% extensions add a heading and up to three entries: smaller type keeps the page
 	\SMDeckAgenda
 	\par\medskip
 	\begin{columns}[t,onlytextwidth]
