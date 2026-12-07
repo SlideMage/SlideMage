@@ -5537,3 +5537,126 @@ NEW: Plugins can now be installed and updated from your own GitHub repositories,
 - In Settings → Extensions, "Add from GitHub…" under Plugins takes owner/name and installs the repository's newest release, using the GitHub token of Settings → General.
 - Such plugins are checked for updates like the others, can update automatically, and have "Check for update".
 - A release the repository marks as a pre-release is offered too, so plugin betas can be installed this way.
+
+v1.3.0 (2026-12-07, release of 9 changes): Extensions now explain themselves in the manual, installing them keeps your place in Settings, and the app uses American English throughout.
+
+New (direct request: "Develop a way in which plugins can add slides to the manual deck ... When a user installs a plugin, these slides should be added to the manual ... and when they uninstall, the slides should be removed again", one slide per citation style and showcase slides for themes; "Can we make all manual slides non-editable?"; "If the user cannot touch the manual, they should be updated without notice"; plan docs/plans/extension-manual-slides.md): Package side (manual_slides.py): plugin.toml, theme.toml and citation.toml take `manual_block` (a two-character id
+block: a digit 3-9 and a letter, slide_ids.EXTENSION_FIRST_DIGITS, extension_id_reason, block_reason) and
+`manual_slides` (deck order); a package's manual/ folder holds slides/, snippets/ and media/, checked by the
+installer and the packing tools. tools/make_theme_package.py and make_citation_package.py refuse a release without
+manual slides (the in-app theme export does not) and take `--scaffold-manual BLOCK` (manual_slides.scaffold: one
+plugin slide, three theme slides, two citation slides).
+
+Project side (extension_sync.py): one part `ext:<kind>:<key>` per installed extension in
+.slidemage/bundled_copies.json, planned and applied by bundled_copies (Part got per-file `sources`; backups under
+`ext-<kind>-<key>`); slide ids added to and removed from slide_ids.csv; image descriptions merged; the manual deck's
+Part C written between `% >>> SlideMage extensions` markers (and `\SMManualPartCSections` in the preamble), left out
+of the deck's hash, markers inserted into older decks. Runs at project start (maintenance.check_bundled_copies) and
+after every change in Settings > Extensions (window.extensions_changed). New dividers 1cq, 1ii, 1me; the contents
+slide 1r2 shows "Part C: Your extensions".
+
+Read-only manual (slide_protection.manual_reason): every file SlideMage copied in as the manual or an extension's
+slides, and the deck tagged manual, refuse edits in the Source view, the slide list (Duplicate makes an own copy),
+plugin edits, the AI tools, rename and delete; off in a SlideMage checkout's example/ and with
+SLIDEMAGE_EDIT_MANUAL=1. Plugin API addition: HookContext.read_only_reason (since 1.3). Manual and framework updates
+are applied without asking (bundled_copies.silent_parts, rescue_changed_manual copies a manual slide changed outside
+SlideMage to a slide of the user's own first); only a framework adopted without a baseline is still asked about.
+Help > Add the SlideMage manual replaces the start-up offer.
+
+Samples (manual_renders.py): \SMThemeFrames, \SMThemeColors, \SMSwatch and \SMCitationSample in SlideMage_base.tex
+show pictures rendered once per computer into config_dir()/manual-renders/ (the theme sample deck per color mode, the
+theme's colors, the new assets/citation_sample deck with an invented .bib) and copied into media/extensions/; a gray
+box until then, the reason after a failure, Try again on the row. render_evidence.PROBES covers media/extensions/*.
+Docs: PLUGIN_GUIDE "Manual slides", THEME_PACKAGE and CITATION_PACKAGE. Tests: test_extension_sync.py,
+test_manual_renders.py, test_manual_slides.py, test_manual_read_only.py, test_bundled_copies.py.
+
+Fixed (v1.0 plan step 3 sub-step 3, direct request: "Remove the old numbering reading now."): The numbering before v0.11.0 (vX.Y.Z with X from 2 to 10) is no longer read as 0.x: version.to_zero_x,
+LEGACY_FIRST_MAJOR and zero_x_string are gone, and updater.parse_version, version.release_key and
+plugins/manifest.parse_app_version read plain numbers, so a SlideMage 2 sorts above every 1.x and a plugin or theme
+range such as ">=9.0" now asks for SlideMage 9. The one conversion left is per project file: project.json written
+before this release (no "version_scheme" key) is read through project.stored_version, which turns an old-numbering
+version into its 0.x form, in project_status, compat.checked_version and compat.evaluate; record_project_open
+rewrites those values once and writes version_scheme = 1, after which the file is read as written. Deck snapshots
+write the key too. Tests: tests/test_version_scheme.py (replaces test_zero_x_string.py), test_beta_versions.py
+(v2.0.0 from v1.x is a major step), test_project_format.py.
+
+Fixed (direct request: a plugin installed from GitHub had its controls on a line of their own in Settings > Extensions and a check button the other plugins lack; the check scrolled the tab to the top; the link to the plugin page did not look like a button): settings_plugins: "Check for plugins" is "Check for updates" and also asks the repository of each plugin from GitHub
+(`_check_everything`: the catalog and `updates.check_github` on one worker, a failure of one not stopping the
+other); a newer release gets "Update to …" on the row, as for catalog plugins (`install_update` installs either
+kind through `maintenance.install_plugin_release`). The per-row "Check for update" of GitHub plugins is gone, so
+their title line has the same controls as the others. The check reports on a line under the Plugins heading
+(`plugin_status`; `_start` and `_say` take a `line`) and its button says "Checking…", so the tab is not scrolled to
+the status line at the top. "See all plugins and what they do" is a regular button "Explore plugins on
+SlideMage.org", here and on the first-start sheet. README and manual slide 1iz name the new buttons. Tests in
+test_plugin_settings_tab.py and test_plugin_sources.py.
+
+Fixed (direct request: remove core's Exam Forge fallback, marked TODO C1, now that Exam Forge 0.14.0 checks slide references itself): slide_similarity._refuse_lost_links no longer searches the bank folders that an Exam Forge without add_slide_reference_check remembers in its settings (`_legacy_exam_forge_folders` and the TODO(C1) branch are gone, with their test). A loaded Exam Forge answers through its registered check; the search of the project's plugin data stays.
+
+Fixed (direct request: the lint check failed on an import left unused by the removal of the Exam Forge fallback): slide_similarity: the unused `project` import is removed.
+
+Fixed (direct request: the whole project, code, comments, docs and the app's text, is written in American English, with a check that keeps it so): All British spellings in the repository became American: identifiers, module and file names (`ui/workspace/center.py`, `center_tabs.py`, `plugins/catalog.py`, `spelling/catalog.py`, the tests and fixtures of the same names), comments, docs, LaTeX (`\SM@rolecolor`, `SMMidGray`), the theme "Grayscale", the AI task name "summarize". Old names that users' files, plugins or settings may still carry keep working: the `centre_tabs` app setting, `SLIDEMAGE_FLAVOUR` and `SLIDEMAGE_PLUGIN_CATALOGUE`, the plugin API names `SUMMARISE`, `summarise_request` and `Cancelled` (aliases, recorded in tests/fixtures/plugin_api_1.json), the `SMMidGrey` color, the manifest ids "catalogue" and "catalogue.json". An old Claude plugin that does not know the task "summarize" returns nothing for it, and the app runs the task itself. `tools/check_american_english.py` finds British spellings (also inside identifiers) in the tracked files; `.american-english-allow` lists what stays, with reasons; tests/test_american_english.py runs it, so a new British spelling fails the tests.
+
+Fixed (direct request, handover task plugin-requirements, user 2026-12-06: a compile check in the theme and citation repositories' CI on a minimal TeX, so a TeX package a package uses but does not declare in needs_tex fails there): New `package_selftest.py`: `slidemage --self-test --compile --package <folder>` (also `python -m
+slidemage.package_selftest <folder>`) checks a theme or citation format folder as an install does (in a git checkout
+only the files git keeps, so a local dist/ is left out; a requires_slidemage above this version is a note and the
+check runs as that version), installs it into a temporary configuration folder, renders it through
+`manual_renders.render` (theme: every color mode; citation format: the sample deck with biber), and, with manual
+slides, copies them into a fresh project through `extension_sync.plan` / `bundled_copies.apply_update` and compiles a
+deck of the manual's preamble and Part C alone. A missing TeX file is reported with the advice to declare it in
+needs_tex. `--tlmgr-packages <folder>` prints the TeX Live names of SlideMage's own list plus the package's needs.
+`compile_selftest.compile_deck` is the compile step of the existing self-test, factored out for this. New reusable
+workflow `.github/workflows/package-compile.yml` (TeX Live scheme-basic plus exactly those names, through
+setup-texlive-action), which the package repositories call. Tests in tests/test_package_selftest.py.
+
+Fixed (direct request: installing a plugin trial build with Settings > Extensions > "Install from file…" threw the tab back to the top each time; 0dccedef had fixed this for "Check for updates" only): settings_plugins: each section of the Extensions tab (Themes, Citation formats, Plugins) has a status line under its
+heading (`theme_status`, `citation_status`, `plugin_status`). An action marks its section (`PluginsTab._at`):
+install from a file (by the file's suffix), add from GitHub, install or update from the list, check, revert, remove,
+enable, a row's TeX install and the manual-sample retry; `_say` and `_start` then report progress and the result in
+that line without scrolling, and a job's result goes to the section it started in. Only a message with no section
+uses the status line at the top and scrolls to it. The restart banner no longer scrolls up when it appears
+(`_show_restart`); the Plugins section has its own "Restart now" line while a change waits for a restart. Starting a
+job no longer moves the keyboard focus along the tab (`_hold_focus`): disabling the clicked button handed the focus
+to the next control and the scroll area scrolled to it; the focus goes back to the button afterwards. Tests in
+test_plugin_settings_tab.py (plugin, theme and citation format from a file, the restart offer, a job's result in
+its own section); the theme, citation format and GitHub tests read the section lines.
+
+Fixed (direct request: the small leftovers of the manual slides from extensions, docs/plans/extension-manual-slides.md): Settings -> Extensions notes on an installed plugin's, theme's or citation format's row when its manual slides are
+left out because another installed extension uses the same id block (extension_sync.block_clash_notes, from the same
+choice as block_clashes via the new _block_owners; settings_plugins: _ListRow.owner and set_block_note,
+PluginsTab.refresh_block_notes after each list refresh). After a TeX package install (or a canceled one that
+installed some), the manual's sample pictures that failed are made again (manual_renders.forget_failures,
+tex_needs_ui.render_samples_again, which schedules maintenance.schedule_manual_renders on the window). The package
+tools (make_theme_package.py, make_citation_package.py, the theme export) leave out what git ignores when the folder
+is in a git checkout (packages.folder_names with skip_hidden, packages.git_ignored via git check-ignore), so a
+repository's dist/ of earlier builds no longer stops a release. The manual's slide 1hi (installing Ollama) keeps
+the install steps and points to the Ollama plugin's own slides for the models. Tests: test_extension_sync,
+test_manual_renders, test_packages, test_plugin_settings_tab.
+
+NEW: Extensions now explain themselves in the manual, installing them keeps your place in Settings, and the app uses American English throughout.
+- Plugins, themes and citation formats explain themselves in the SlideMage manual.
+- Installing a plugin, theme or citation format that brings manual slides adds them to your manual, in a new part "Your extensions"; an update brings its new slides and removing it takes them away.
+- A theme's slides show its frames and colors, and a citation format's slides show what you type and what the citations and the reference list look like; SlideMage prepares these pictures in the background.
+- The manual can no longer be changed by accident: its slides are read-only, and "Duplicate slide" gives you your own copy to change.
+- Manual updates no longer ask: they arrive by themselves. To add the manual to a project, use Help > Add the SlideMage manual.
+- SlideMage is ready for version 2 numbers.
+- Plugins and themes must state the SlideMage version they need in the current numbering (">=1.0"); one that still says ">=9.0" is shown as needing a newer SlideMage. Update such a plugin to its newest release.
+- Projects last opened with a very old SlideMage are recognized as before; nothing changes for them.
+- Plugin updates are checked with one button.
+- In Settings > Extensions, "Check for updates" looks for updates of every plugin, also the ones installed from GitHub, which now look like the other plugins' rows.
+- Checking no longer scrolls the page back to the top: the result is shown under the Plugins heading.
+- "Explore plugins on SlideMage.org" opens the plugin page; it is now clearly a button.
+- Replacing a duplicate slide asks Exam Forge, not its remembered folders, whether a question still uses the slide.
+- Exam Forge 0.14.0 or newer answers for its question banks when a duplicate slide is replaced by its original.
+- Nothing users notice changes.
+- Internal clean-up after the Exam Forge fallback was removed; nothing changes in the app.
+- The app and its documentation use American English throughout.
+- The theme "Greyscale" is now called "Grayscale"; other visible texts that used British spellings are changed to American ones.
+- Theme and citation format authors can check that their package compiles.
+- `slidemage --self-test --compile --package <folder>` compiles a theme or citation format package and its manual slides, and names any TeX package it uses without declaring it.
+- Installing extensions keeps your place in Settings > Extensions.
+- Installing, updating or removing a plugin, theme or citation format no longer scrolls Settings > Extensions back to the top: the result is shown under the section's heading.
+- When a plugin change needs a restart, "Restart now" is also offered under the Plugins heading.
+- Small improvements around the manual's extension slides.
+- Settings → Extensions says when an extension's manual slides are left out because another one uses the same slide ids.
+- After TeX packages are installed, the manual's sample pictures that could not be made are made again.
+- The manual's slide on installing Ollama is shorter; the Ollama plugin's own slides cover the models.

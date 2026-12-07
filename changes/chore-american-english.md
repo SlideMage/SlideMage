@@ -1,7 +1,0 @@
-kind: fixed
-reason: direct request: the whole project, code, comments, docs and the app's text, is written in American English, with a check that keeps it so
-
-All British spellings in the repository became American: identifiers, module and file names (`ui/workspace/center.py`, `center_tabs.py`, `plugins/catalog.py`, `spelling/catalog.py`, the tests and fixtures of the same names), comments, docs, LaTeX (`\SM@rolecolor`, `SMMidGray`), the theme "Grayscale", the AI task name "summarize". Old names that users' files, plugins or settings may still carry keep working: the `centre_tabs` app setting, `SLIDEMAGE_FLAVOUR` and `SLIDEMAGE_PLUGIN_CATALOGUE`, the plugin API names `SUMMARISE`, `summarise_request` and `Cancelled` (aliases, recorded in tests/fixtures/plugin_api_1.json), the `SMMidGrey` color, the manifest ids "catalogue" and "catalogue.json". An old Claude plugin that does not know the task "summarize" returns nothing for it, and the app runs the task itself. `tools/check_american_english.py` finds British spellings (also inside identifiers) in the tracked files; `.american-english-allow` lists what stays, with reasons; tests/test_american_english.py runs it, so a new British spelling fails the tests.
-
-NEW: The app and its documentation use American English throughout.
-- The theme "Greyscale" is now called "Grayscale"; other visible texts that used British spellings are changed to American ones.
