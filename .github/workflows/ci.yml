@@ -1,10 +1,15 @@
 name: CI
 
-# Python tests on every pull request and on pushes to main (the repository is public, so GitHub-hosted runners
-# cost nothing; CI ran on request only while it was private, to save Actions minutes). The LaTeX jobs install a
-# full TeX distribution and stay on request: Actions tab > CI > Run workflow.
+# Python tests on pull requests and on pushes to main. The LaTeX jobs install a full TeX distribution and stay on
+# request: Actions tab > CI > Run workflow.
+# Lighter pull request checks (the user, 2026-12-07: less compute; a PR merges on a local full suite plus green
+# Linux jobs anyway): a PR runs Linux 3.12 and 3.14 only, not while it is a draft, and not at all when it changes
+# only docs, Markdown or changelog fragments (changelog-check.yml still checks those). The label full-ci adds the
+# Windows jobs and 3.13 to a PR. Pushes to main and a manual run test the whole matrix.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+    paths-ignore: ["docs/**", "**.md", "changes/**"]
   push:
     branches: [main]
   workflow_dispatch:
@@ -17,6 +22,10 @@ jobs:
   python:
     name: Python ${{ matrix.python }} (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    # Not on a draft, and not for a label other than full-ci (adding any label sends "labeled").
+    if: >-
+      github.event_name != 'pull_request' || (!github.event.pull_request.draft &&
+      (github.event.action != 'labeled' || github.event.label.name == 'full-ci'))
     # A passing job takes about 10 minutes on Linux and 25 on Windows. Without a limit a hung job runs for GitHub's
     # six hours (Python 3.13, 2026-11-30).
     timeout-minutes: 60
@@ -27,11 +36,11 @@ jobs:
         # 2026-12-04: a Windows job takes 20-25 minutes). Not 3.11: with PySide6 6.12 test workers died in garbage
         # collection there on Linux ("bool_dealloc" / "none_dealloc: refcount error in a C extension", 2026-11-30); the
         # user dropped it from CI, and requires-python is >=3.12 since.
-        os: [ubuntu-latest, windows-latest]
-        python: ["3.12", "3.14"]
-        include:
-          - os: ubuntu-latest
-            python: "3.13"
+        # A pull request without the label full-ci: Linux 3.12 and 3.14 only (see the top of this file).
+        include: >-
+          ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci'))
+          && '[{"os":"ubuntu-latest","python":"3.12"},{"os":"ubuntu-latest","python":"3.13"},{"os":"ubuntu-latest","python":"3.14"},{"os":"windows-latest","python":"3.12"},{"os":"windows-latest","python":"3.14"}]'
+          || '[{"os":"ubuntu-latest","python":"3.12"},{"os":"ubuntu-latest","python":"3.14"}]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
