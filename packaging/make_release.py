@@ -26,7 +26,7 @@ The script then
    release's leads its bullets), then the BREAKING: paragraphs. The NEW: summary is --summary, else the one
    fragment summary there is; without one the release is refused;
 2. sets VERSION_NUMBER in src/slidemage/version.py;
-2b. sets \SMAppVersion in latex/SlideMage_base.tex (the manual's title slide prints it);
+2b. sets the app version macro in latex/SlideMage_base.tex (the manual's title slide prints it);
 3. writes the version over ``since="NEXT"`` in src/slidemage/compat*.py;
 4. deletes the fragments (not changes/README.md);
 5. builds the release notes (packaging/release_notes.py) as the last check.
