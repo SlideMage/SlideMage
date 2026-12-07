@@ -218,7 +218,7 @@ def test_file_install_requires_a_valid_archive_checksum_and_confirmation(app, tm
     bad = tmp_path / "bad.smplugin"
     bad.write_bytes(b"not a zip")
     tab.install_from_file(bad)
-    assert "not a valid zip" in tab.status.text()
+    assert "not a valid zip" in tab.plugin_status.text()
 
     archive = zip_plugin(tmp_path, network='"api.example.org"', needs='"Ollama"')
     monkeypatch.setattr(settings_plugins.QFileDialog, "getOpenFileName", lambda *a, **kw: (str(archive), ""))
@@ -229,7 +229,7 @@ def test_file_install_requires_a_valid_archive_checksum_and_confirmation(app, tm
         sidecar.write_text(text)
         tab.file_button.click()
         assert not asked and tab._job is None and not installed.exists()
-        assert message in tab.status.text() and tab.status.property("tone") == "error"
+        assert message in tab.plugin_status.text() and tab.plugin_status.property("tone") == "error"
 
     sidecar.write_text(f"{sha(archive)}  {archive.name}\n")
     tab.file_button.click()
@@ -242,7 +242,7 @@ def test_file_install_requires_a_valid_archive_checksum_and_confirmation(app, tm
     idle(tab)
     # A plugin that was not there at start starts at once (app.start_installed_plugin): no restart banner.
     assert installed.is_file() and not tab.banner.isVisibleTo(tab) and not installer.pending_restart()
-    assert "hello fixture 0.1.0 is installed and ready." in tab.status.text()
+    assert "hello fixture 0.1.0 is installed and ready." in tab.plugin_status.text()
     assert [p.id for p in session.active()] == ["hello"]
     row = tab.rows["hello"]
     assert "starts after a restart" not in row.state_chip.text()
@@ -335,12 +335,12 @@ def test_catalog_install_checks_download_and_hash_and_asks_about_updates(app, tm
     monkeypatch.setattr(installer, "download", Mock(side_effect=installer.InstallError("offline")))
     tab.available["hello"].install_button.click()
     idle(tab)
-    assert "offline" in tab.status.text() and not installer.pending_restart()
+    assert "offline" in tab.plugin_status.text() and not installer.pending_restart()
 
     calls = fake_download(monkeypatch, archive)
     tab.available["hello"].install_button.click()
     idle(tab)
-    assert "checksum" in tab.status.text() and tab.status.property("tone") == "error"
+    assert "checksum" in tab.plugin_status.text() and tab.plugin_status.property("tone") == "error"
     assert not installed.exists() and not installer.pending_restart() and "hello" in tab.available
 
     write_cache(entry("hello", sha256=sha(archive), size=archive.stat().st_size))
@@ -353,7 +353,7 @@ def test_catalog_install_checks_download_and_hash_and_asks_about_updates(app, tm
     assert calls == [("https://example.org/hello-0.1.0.smplugin", archive.stat().st_size)]
     assert installed.is_file() and "hello" in tab.rows and "hello" not in tab.available
     assert not installer.pending_restart() and tab.check_button.isEnabled()      # new: started at once
-    assert "is installed and ready" in tab.status.text()
+    assert "is installed and ready" in tab.plugin_status.text()
     assert auto_answers.what == ["the plugin hello fixture"] and updates.auto_choice("hello") is True
 
     installer._changed.clear()
@@ -489,6 +489,105 @@ def test_check_for_updates_leaves_the_tab_where_it_is(app, qapp, monkeypatch):
     assert tab.check_button.text() == "Check for updates" and tab.check_button.isEnabled()
     area.close()
 
+
+
+def scrolled(tab, qapp, height=160):
+    """`tab` in a scroll area `height` high, scrolled to the bottom: (area, its scroll bar, the value)."""
+    area = QScrollArea()
+    area.setWidget(tab)
+    area.resize(700, height)
+    area.show()
+    qapp.processEvents()
+    bar = area.verticalScrollBar()
+    bar.setValue(bar.maximum())
+    assert bar.value() > 0
+    return area, bar, bar.value()
+
+
+def _theme_package(tmp_path):
+    from test_theme_sources import ASSET
+    path = tmp_path / ASSET.name
+    path.write_bytes(ASSET.read_bytes())
+    return path
+
+
+def _citation_package(tmp_path):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+    import make_citation_package
+    folder = tmp_path / "src" / "sample-format"
+    shutil.copytree(Path(__file__).parent / "fixtures" / "citation_package" / "sample-format", folder)
+    return make_citation_package.pack(folder, tmp_path / "dist")
+
+
+@pytest.mark.parametrize("kind", ["plugin", "theme", "citation"])
+def test_installing_from_a_file_leaves_the_tab_where_it_is(app, qapp, tmp_path, monkeypatch, kind):
+    """What an install from a file does and did is said under its section's heading, and the tab stays scrolled
+    where the user clicked (user, 2026-12-07: each trial build of a plugin threw them back to the top)."""
+    archive = {"plugin": zip_plugin, "theme": _theme_package, "citation": _citation_package}[kind](tmp_path)
+    monkeypatch.setattr(settings_plugins.QFileDialog, "getOpenFileName", lambda *a, **kw: (str(archive), ""))
+    answer(monkeypatch, True)
+    tab = PluginsTab(app)
+    button, line, done = {
+        "plugin": (tab.file_button, tab.plugin_status, "hello fixture 0.1.0 is installed and ready."),
+        "theme": (tab.theme_file_button, tab.theme_status, "is installed"),
+        "citation": (tab.citation_file_button, tab.citation_status, "is installed"),
+    }[kind]
+    area, bar, _ = scrolled(tab, qapp)
+    bar.setValue(max(1, button.mapTo(tab, button.rect().topLeft()).y() - 20))   # the section's heading in view
+    where = bar.value()
+    button.setFocus()                       # as after a real click: disabling it while the job runs moves focus
+    button.click()
+    assert "Installing" in line.text() and not button.isEnabled()
+    idle(tab)
+    qapp.processEvents()
+    assert done in line.text() and line.isVisibleTo(tab) and line.property("tone") == ""
+    assert bar.value() == where and not tab.status.isVisibleTo(tab) and not tab.busy.isVisibleTo(tab)
+    assert button.hasFocus()                # given back once the job is over
+    others = {tab.theme_status, tab.citation_status, tab.plugin_status} - {line}
+    assert not any(other.isVisibleTo(tab) for other in others)
+
+    bad = tmp_path / f"bad{archive.suffix}"
+    bad.write_bytes(b"not a zip")
+    tab.install_from_file(bad)
+    assert "not a valid zip" in line.text() and line.property("tone") == "error" and bar.value() == where
+    area.close()
+
+
+def test_a_change_waiting_for_a_restart_is_offered_under_the_plugins_too(app, qapp, monkeypatch):
+    """The restart banner is at the top; the Plugins section offers the restart too, so nothing scrolls there."""
+    load_dev(monkeypatch, "hello")
+    left = []
+    tab = PluginsTab(app, left.append)
+    assert not tab.plugin_restart.isVisibleTo(tab)
+    area, bar, where = scrolled(tab, qapp)
+    tab.rows["hello"].enable_check.setChecked(False)
+    qapp.processEvents()
+    assert installer.pending_restart() and bar.value() == where
+    assert tab.banner.isVisibleTo(tab) and tab.plugin_restart.isVisibleTo(tab)
+    tab.plugin_restart_button.click()
+    assert len(left) == 1
+    tab.refresh()                           # a later rebuild (an install, a check) does not scroll up either
+    qapp.processEvents()
+    assert bar.value() == where and tab.plugin_restart.isVisibleTo(tab)
+    area.close()
+
+
+def test_a_job_started_in_one_section_ends_in_it(app, tmp_path, monkeypatch):
+    """A result goes to the section the job started in, even when the user acted in another one meanwhile."""
+    gate, real = threading.Event(), installer.install
+
+    def install(*args, **kwargs):
+        gate.wait(5)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(installer, "install", install)
+    answer(monkeypatch, True)
+    tab = PluginsTab(app)
+    tab.install_from_file(zip_plugin(tmp_path))
+    tab._at(tab.theme_status)
+    gate.set()
+    idle(tab)
+    assert "is installed" in tab.plugin_status.text() and not tab.theme_status.text()
 
 def test_opening_for_a_plugin_scrolls_to_the_plugins(app, qapp):
     app.project = ProjectContext.at(app.project.root)

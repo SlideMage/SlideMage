@@ -248,13 +248,13 @@ def test_the_tab_adds_a_plugin_from_github_and_updates_it(github, app, auto_answ
     assert tab.rows["secret"].update_button.text() == "Update to 1.1.0"
     tab.rows["secret"].update_button.click()
     wait_until(lambda: installer.staged_version("secret") == "1.1.0" and tab._job is None)
-    assert "starts after a restart" in tab.status.text()
+    assert "starts after a restart" in tab.plugin_status.text()
 
 
 def test_the_tab_says_why_a_repository_cannot_be_added(github, app):
     tab = PluginsTab(app)
     tab.add_plugin_from_github("not a repository")
-    assert "owner/name" in tab.status.text()
+    assert "owner/name" in tab.plugin_status.text()
     tab.add_plugin_from_github(GH)
     wait_until(lambda: tab._job is None)
-    assert "no release SlideMage can install" in tab.status.text() and "secret" not in tab.rows
+    assert "no release SlideMage can install" in tab.plugin_status.text() and "secret" not in tab.rows

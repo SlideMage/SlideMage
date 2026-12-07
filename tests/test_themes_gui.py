@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 from PySide6.QtWidgets import QWidget
 
-from conftest import answer, pause, qapp as qapp, wait_until
+from conftest import answer, qapp as qapp, wait_until
 from slidemage import themes
 from slidemage.plugins import installer, session
 from slidemage.ui.dialogs import settings_plugins
@@ -74,13 +74,12 @@ def test_install_from_file_confirms_the_manifest_and_unpacks_on_a_worker(tab, pa
     monkeypatch.setattr(themes, "install_file", unpack)
     asked = answer(monkeypatch, True)
     tab.theme_file_button.click()
-    pause(tab.busy.SHOW_AFTER_MS + 100)
-    assert tab.busy.isVisibleTo(tab) and not tab.theme_file_button.isEnabled()
+    # What runs is said under the Themes heading, not by the busy indicator at the top (user, 2026-12-07).
+    assert "Installing Sample Theme" in tab.theme_status.text() and not tab.theme_file_button.isEnabled()
     gate.set()
     idle(tab)
     assert threads and threads[0] is not threading.main_thread() and list(tab.theme_rows) == ["sample-theme"]
-    assert "is installed" in tab.status.text()
-    wait_until(lambda: not tab.busy.isVisibleTo(tab))
+    assert "is installed" in tab.theme_status.text() and not tab.busy.isVisibleTo(tab)
     assert not installer.pending_restart()
     tab.install_from_file(package)
     idle(tab)
@@ -91,14 +90,14 @@ def test_a_theme_that_does_not_match_its_sha256_file_is_not_even_offered(tab, pa
     asked = answer(monkeypatch, True)
     Path(str(package) + ".sha256").write_text(f"{'1' * 64}  {package.name}\n")
     tab.install_from_file(package)
-    assert asked == [] and "does not match" in tab.status.text() and themes.installed() == []
+    assert asked == [] and "does not match" in tab.theme_status.text() and themes.installed() == []
 
 
 def test_a_broken_theme_is_a_caption(tab, tmp_path):
     bad = tmp_path / "bad.smtheme"
     bad.write_bytes(b"no zip")
     tab.install_from_file(bad)
-    assert "not a valid zip" in tab.status.text() and tab.status.property("tone") == "error"
+    assert "not a valid zip" in tab.theme_status.text() and tab.theme_status.property("tone") == "error"
 
 
 def test_remove_asks_and_removes(tab, package, monkeypatch):
@@ -109,4 +108,4 @@ def test_remove_asks_and_removes(tab, package, monkeypatch):
     assert [t.key for t in themes.installed()] == ["sample-theme"]
     answer(monkeypatch, True)
     tab.theme_rows["sample-theme"].remove_button.click()
-    assert themes.installed() == [] and tab.theme_rows == {} and "removed" in tab.status.text()
+    assert themes.installed() == [] and tab.theme_rows == {} and "removed" in tab.theme_status.text()

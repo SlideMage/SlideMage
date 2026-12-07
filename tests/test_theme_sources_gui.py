@@ -65,18 +65,18 @@ def test_add_theme_from_github_installs_the_newest_eligible_release_after_asking
 
 def test_a_wrong_name_or_a_refusal_is_a_caption(tab, github):
     tab.add_theme_from_github("not a repository")
-    assert "owner/name" in tab.status.text() and tab._job is None
+    assert "owner/name" in tab.theme_status.text() and tab._job is None
     github.error = 404
     tab.add_theme_from_github(GH)
     idle(tab)
-    assert "No published release found" in tab.status.text() and tab.status.property("tone") == "error"
+    assert "No published release found" in tab.theme_status.text() and tab.theme_status.property("tone") == "error"
 
 
 def test_a_repository_without_an_eligible_release_says_why(tab, github, tmp_path):
     github.release("1.0.0", build(tmp_path, "1.0.0", requires=">=1.99"))
     tab.add_theme_from_github(GH)
     idle(tab)
-    assert "no release SlideMage can install" in tab.status.text() and "needs SlideMage >=1.99" in tab.status.text()
+    assert "no release SlideMage can install" in tab.theme_status.text() and "needs SlideMage >=1.99" in tab.theme_status.text()
 
 
 def test_a_file_installed_theme_has_no_update_button(tab):
@@ -101,7 +101,7 @@ def test_manual_check_reports_failure_and_can_skip_or_install_an_update(
     assert label is not None and "Contents: Read-only" in label.text() and "keeps working" in label.text()
     github.error = None
     check()
-    assert "up to date" in tab.status.text()
+    assert "up to date" in tab.theme_status.text()
     github.release("1.1.0", build(tmp_path, "1.1.0"))
     offered = choose(monkeypatch, "skip")
     check()
@@ -246,7 +246,7 @@ def test_revert_to_online_installs_the_release_again_and_trashes_the_projects_co
     row.revert_button.click()
     idle(tab)
     assert template.read_bytes() == online and not copy.exists()
-    assert themes.template_file("sample-theme") in trashed and "back to the release" in tab.status.text()
+    assert themes.template_file("sample-theme") in trashed and "back to the release" in tab.theme_status.text()
     assert tab.app.installed_keys == ["sample-theme", "sample-theme"]
 
 
