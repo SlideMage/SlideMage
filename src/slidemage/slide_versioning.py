@@ -250,13 +250,15 @@ def mark_external_edit(ctx: ProjectContext, path: Path) -> bool:
 
 
 def _live_slides(ctx: ProjectContext, deck, language: str):
-    from . import deck_language, slide_language
+    """The deck's live slides the user can change. The manual's slides (and an extension's) are left out: the user
+    cannot edit them, so a "+" there is no edit of theirs to ask about, and they compile as shipped."""
+    from . import deck_language, slide_language, slide_protection
 
     slugs = dict.fromkeys(slot.call.id_slug for slot in deck_language.deck_slots(ctx, deck, language)
                           if slot.call.version is None)
     for slug in slugs:
         path = ctx.slides_dir / slide_language.current_name(slug)
-        if path.is_file():
+        if path.is_file() and slide_protection.manual_reason(ctx, path) is None:
             yield slug, path
 
 

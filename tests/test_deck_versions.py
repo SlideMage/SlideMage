@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Edits made outside the app get the "+", and a deck's changed slides are found (slide_versioning)."""
+import json
 import pytest
 
 from slidemage import app_settings, compiler, deck_scan, partial_compile
@@ -107,3 +108,16 @@ def test_partial_wrapper_substitutes_the_language_selected_for_the_job(ctx, tmp_
     for text in (compiler.wrapper_text(ctx, job), partial_compile.wrapper_text(plan)):
         assert substitution in text
         assert r"\declare@file@substitution{slides/abc-EN-Demo-current.tex}" not in text
+
+
+def test_a_changed_slide_of_the_manual_is_not_the_users_to_ask_about(ctx, tmp_path):
+    """The manual's slides cannot be edited in a project, so a "+" in one is the shipped state: no question, and the
+    deck compiles the slide as it is (not its last version)."""
+    _project(tmp_path, HEADER + "\\setSlideVersion{1-0-0+}\nedited\n", HEADER + "\\setSlideVersion{1-0-0}\noriginal\n")
+    deck = next(d for d in deck_scan.scan_decks(ctx) if d.name == "talk")
+    (tmp_path / ".slidemage").mkdir(exist_ok=True)
+    (tmp_path / ".slidemage" / "bundled_copies.json").write_text(
+        json.dumps({"manual": {"files": {"slides/abc-EN-Demo-current.tex": "x"}}}), encoding="utf-8")
+    assert sv.changed_slides(ctx, deck, "en") == []
+    assert sv.saved_versions(ctx, deck, "EN") == {}
+    assert sv.saved_version_lines(ctx, deck, "EN") == []

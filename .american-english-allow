@@ -45,3 +45,11 @@ docs/plans/extension-manual-slides.md:catalogue
 docs/PLUGIN_GUIDE.md:catalogue
 tools/make_citation_package.py:catalogue
 tools/make_theme_package.py:catalogue
+
+# The v1.3.0 entry is that fragment made into a changelog entry: it quotes the old names.
+src/slidemage/CHANGELOG.md:CATALOGUE
+src/slidemage/CHANGELOG.md:FLAVOUR
+src/slidemage/CHANGELOG.md:Grey
+src/slidemage/CHANGELOG.md:SUMMARISE
+src/slidemage/CHANGELOG.md:catalogue
+src/slidemage/CHANGELOG.md:summarise
