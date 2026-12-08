@@ -423,8 +423,11 @@ def _merge_image_descriptions(ctx: ProjectContext, part: Part, store: Optional[P
         changed = False
         for image, entry in bundled.items():
             current = entries.get(image)
-            if current is None or (image in replaced
-                                   and current.status != alt_images.STATUS_REVIEWED):
+            # An extension's images are read-only in the project, so an extension update that changes only a
+            # description (a fixed credit, the picture the same) replaces an unreviewed one too.
+            follows = image in replaced or bool(prefix and current is not None
+                                                and _described_differently(current, entry))
+            if current is None or (follows and current.status != alt_images.STATUS_REVIEWED):
                 entries[image] = entry
                 if current is not None:   # a replaced entry whose citation differs is to review
                     alt_images.flag_source_change(entry, alt_images.sources(current))
@@ -432,6 +435,18 @@ def _merge_image_descriptions(ctx: ProjectContext, part: Part, store: Optional[P
         return changed
 
     alt_images.update_store(ctx, mutate)
+
+
+def _described_differently(current, shipped) -> bool:
+    """Whether the shipped description of an image (role, every language's texts and source) differs from the
+    project's; where it is used, who drafted it and the review states do not count."""
+    from . import alt_images
+
+    def described(entry) -> dict:
+        d = alt_images.entry_to_dict(entry)
+        texts = {code: {k: v for k, v in text.items() if k != "status"} for code, text in d.get("text", {}).items()}
+        return {"role": d.get("role"), "text": texts}
+    return described(current) != described(shipped)
 
 
 def summary_lines(part: Part) -> list[str]:

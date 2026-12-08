@@ -157,6 +157,27 @@ def test_the_source_to_review_filter_lists_slides_but_does_not_change_their_stat
     assert counts[labels.index("Source to review")] == 1 and counts[labels.index("Needs attention")] == 0
 
 
+def test_an_extension_update_that_changes_only_a_description_replaces_the_unreviewed_one(root, tmp_path):
+    # TikZ drawing 0.8.1 fixed its pictures' credit; the pictures stayed the same, so the project kept the old one.
+    ctx = ProjectContext.at(root)
+    prefix = "media/extensions/plugin-x/"
+    same, kept, reviewed = prefix + "a.png", prefix + "b.png", prefix + "c.png"
+    shipped = {same: {"short": "A box.", "source": "Own illustration (plugin)."},
+               kept: {"short": "Unchanged.", "source": "Own illustration (plugin)."},
+               reviewed: {"short": "New text.", "source": "Own illustration (plugin)."}}
+    alt_images.update_store(ctx, lambda entries: entries.update({
+        same: ImageEntry(image=same, short="A box.", source="Own illustration (plugin, tools/x_y.py)."),
+        kept: ImageEntry(image=kept, short="Unchanged.", source="Own illustration (plugin)."),
+        reviewed: ImageEntry(image=reviewed, short="Checked by hand.", source="Own illustration (plugin).",
+                             status=alt_images.STATUS_REVIEWED)}) or True)
+    store = tmp_path / "manual" / STORE
+    write_store(store, shipped)
+    part = type("Part", (), {"source": tmp_path / "manual", "update": [], "add": []})()
+    bundled_copies._merge_image_descriptions(ctx, part, store=store, prefix=prefix)
+    entries = alt_images.load_store(ctx)
+    assert entries[same].source == "Own illustration (plugin)."
+    assert entries[kept].source_status == SOURCE_REVIEWED
+    assert entries[reviewed].short == "Checked by hand."
 @pytest.mark.parametrize(("source", "written"), [
     ("Own illustration (tools/manual_images.py).", r"Own illustration (tools/manual\_images.py)."),
     ("R&D, 50% of #3", r"R\&D, 50\% of \#3"),
