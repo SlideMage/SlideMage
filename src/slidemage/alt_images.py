@@ -64,6 +64,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import threading
 from dataclasses import dataclass, field, replace
 from datetime import date
@@ -622,6 +623,48 @@ def save_store(ctx: ProjectContext, entries: dict[str, ImageEntry]) -> None:
 # the columns by position keeps working, and SlideMage_alt.lua reads them by the header's names.
 
 
+# Commands whose first braced argument is a key or a URL, not text: a citation key or label may hold `_`, and a URL
+# may too (hyperref takes it as it is; only `#` and `%` need escaping there, inside another command's argument).
+_KEY_ARGUMENT_RE = re.compile(r"\\(?P<name>[A-Za-z]*cite[A-Za-z]*\*?|ref|eqref|autoref|label|href|url)"
+                              r"(?P<options>(?:\[[^\]]*\])*)\{")
+
+
+def tex_safe_source(text: str) -> str:
+    r"""`text`, a citation SlideMage_alt.lua puts into the frame's "Image source(s):" line as LaTeX, with the
+    characters plain text often has but TeX cannot take bare escaped: `_`, `#`, `&` and `%` (a file name like
+    `manual_images.py` otherwise stopped the slide with "Missing $ inserted"). The source stays LaTeX, so an
+    escaped character (`\_`), math (`$x_1$`, where only `_` is left alone) and the key of a citation or
+    reference are kept as they are; in the URL of `\href{...}`/`\url{...}` only `#` and `%` are escaped."""
+    out: list[str] = []
+    i, math = 0, False
+    while i < len(text):
+        char = text[i]
+        if char == "\\":
+            match = None if math else _KEY_ARGUMENT_RE.match(text, i)
+            if match:
+                out.append(match.group(0))
+                i, depth, url = match.end(), 1, match.group("name") in ("href", "url")
+                while i < len(text) and depth:
+                    char = text[i]
+                    depth += {"{": 1, "}": -1}.get(char, 0)
+                    escape = url and char in "#%" and text[i - 1] != "\\"
+                    out.append("\\" + char if escape else char)
+                    i += 1
+                continue
+            out.append(text[i:i + 2])
+            i += 2
+            continue
+        if char == "$":
+            math = not math
+            out.append(char)
+        elif char in "_#&%" and not (math and char == "_"):
+            out.append("\\" + char)
+        else:
+            out.append(char)
+        i += 1
+    return "".join(out)
+
+
 def _write_compile_csv(ctx: ProjectContext, entries: dict[str, ImageEntry]) -> None:
     import csv as _csv
 
@@ -655,7 +698,7 @@ def _write_compile_csv(ctx: ProjectContext, entries: dict[str, ImageEntry]) -> N
                 # The short alt text is the language's own (an untranslated one means no alt text in that
                 # language); the source follows the chain (source_in), as most citations need no translation.
                 text = entry.texts.get(code) or ImageText()
-                row += [text.status, _clean(text.short), _clean(entry.source_in(code, main))]
+                row += [text.status, _clean(text.short), _clean(tex_safe_source(entry.source_in(code, main)))]
             writer.writerow(row)
 
 
