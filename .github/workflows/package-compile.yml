@@ -68,17 +68,22 @@ jobs:
       - name: Install a minimal TeX Live
         run: |
           cd "$RUNNER_TEMP"
-          curl -fsSL --retry 3 https://mirror.ctan.org/systems/texlive/tlnet/install-tl-unx.tar.gz | tar xz
           printf '%s\n' "selected_scheme scheme-basic" "TEXDIR $RUNNER_TEMP/texlive" \
             "TEXMFLOCAL $RUNNER_TEMP/texlive/texmf-local" "TEXMFSYSVAR $RUNNER_TEMP/texlive/texmf-var" \
             "TEXMFSYSCONFIG $RUNNER_TEMP/texlive/texmf-config" "tlpdbopt_install_docfiles 0" \
             "tlpdbopt_install_srcfiles 0" "instopt_adjustpath 0" > texlive.profile
-          # mirror.ctan.org sends each request to some mirror, and one may be broken (latex.us, 2026-12-06): retry.
+          # mirror.ctan.org sends each request to some mirror, and one may be broken: retry the whole install, the
+          # download of the installer included (latex.us failed the install, 2026-12-06; a truncated
+          # install-tl-unx.tar.gz failed slidemage-citation-chicago's run, 2026-12-07).
           repo=https://mirror.ctan.org/systems/texlive/tlnet
           for try in 1 2 3 4; do
-            perl install-tl-*/install-tl --profile=texlive.profile --no-interaction -repository "$repo" \
-              > install-tl.log 2>&1 && break
-            tail -5 install-tl.log; [ "$try" = 4 ] && exit 1; rm -rf "$RUNNER_TEMP/texlive"; sleep 10
+            rm -rf install-tl-unx.tar.gz install-tl-2* "$RUNNER_TEMP/texlive"
+            curl -fsSL --retry 3 -o install-tl-unx.tar.gz "$repo/install-tl-unx.tar.gz" \
+              && tar xzf install-tl-unx.tar.gz \
+              && perl install-tl-2*/install-tl --profile=texlive.profile --no-interaction -repository "$repo" \
+                   > install-tl.log 2>&1 && break
+            echo "TeX Live install, try $try of 4, failed"; tail -5 install-tl.log 2>/dev/null
+            [ "$try" = 4 ] && exit 1; sleep 10
           done
           bin=$(echo "$RUNNER_TEMP"/texlive/bin/*)
           echo "$bin" >> "$GITHUB_PATH"
