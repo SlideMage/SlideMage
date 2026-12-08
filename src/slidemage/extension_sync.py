@@ -145,15 +145,18 @@ def package_files(ext: Extension) -> dict[str, Path]:
     return out
 
 
-def _taken_ids(project_root: Path, ids: frozenset[str], baseline: dict) -> set[str]:
+def _taken_ids(project_root: Path, ids: frozenset[str], baseline: dict, own: frozenset[str] = frozenset()) -> set[str]:
     """The extension's ids (case-folded) that a slide of the project's own already has: a slide file of that id that
-    the extension's part did not bring."""
+    the extension's part did not bring. A file named exactly as one of the extension's own (`own`, project paths) is
+    the extension's even when its entry does not list it: an entry that lost its slides (seen 2026-12-08, every
+    extension of a project at once) otherwise counted them as the user's for good, and Part C stayed empty."""
     slides = project_root / "slides"
     taken = set()
     if slides.is_dir():
         for path in slides.iterdir():
             slide_id = path.name.split("-", 1)[0].casefold()
-            if slide_id in ids and f"slides/{path.name}" not in baseline:
+            rel = f"slides/{path.name}"
+            if slide_id in ids and rel not in baseline and rel not in own:
                 taken.add(slide_id)
     return taken
 
@@ -183,10 +186,16 @@ def plan(project_root: Path, extensions: Optional[list[Extension]] = None) -> li
         live.add(ext.part_name)
         entry = recorded.get(ext.part_name)
         baseline = entry.get("files", {}) if entry else None
-        taken = _taken_ids(project_root, ext.spec.ids, baseline or {})
-        sources = {rel: path for rel, path in package_files(ext).items() if _id_of(rel) not in taken}
+        files = package_files(ext)
+        taken = _taken_ids(project_root, ext.spec.ids, baseline or {}, frozenset(files))
+        sources = {rel: path for rel, path in files.items() if _id_of(rel) not in taken}
         part = bundled_copies._plan_part(ext.part_name, ext.folder / manual_slides.MANUAL_DIR, project_root, [],
                                          baseline, sources=sources)
+        # A file taken back by its name (_taken_ids) that differs has no recorded history: an older version of the
+        # extension's, not an edit of the user's to rescue (rescue_changed_manual). Replaced, with a backup.
+        for rel in [r for r in part.kept if r not in (baseline or {})]:
+            part.kept.remove(rel)
+            part.update.append(rel)
         part.title = ext.label[0].upper() + ext.label[1:]
         part.info = {"kind": ext.kind, "key": ext.key, "name": ext.name, "version": ext.version,
                      "block": ext.spec.block,
