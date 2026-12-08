@@ -328,18 +328,31 @@ def build_window(monkeypatch, context=EXAMPLE_PROJECT):
     return window
 
 
+def _parentless_windows(app):
+    return {} if app is None else {id(w): w for w in app.topLevelWidgets() if w.parent() is None}
+
+
 @pytest.fixture(autouse=True)
 def _free_windows():
-    yield
+    """Free the windows a test built (build_window) and every other parentless top-level widget it left behind
+    (sheets, menus, panes built on their own). Kept until the session's end, they added up to tens of thousands
+    of widgets and about 1 GB per test worker, and the CI runner lost contact with GitHub (2026-12-08)."""
     from PySide6.QtCore import QCoreApplication, QEvent
     from PySide6.QtWidgets import QApplication
 
-    while _windows:
-        window = _windows.pop()
-        window.hide()   # not close(): that asks about unsaved edits
-        window.deleteLater()
-    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    before = _parentless_windows(QApplication.instance())
+    yield
     app = QApplication.instance()
+    left = [w for key, w in _parentless_windows(app).items() if key not in before]
+    while _windows:
+        left.append(_windows.pop())
+    for window in left:
+        try:
+            window.hide()   # not close(): that asks about unsaved edits
+            window.deleteLater()
+        except RuntimeError:    # already deleted on the C++ side
+            pass
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     if app is not None and _KIT_QSS and app.styleSheet() != _KIT_QSS[0]:
         app.setStyleSheet(_KIT_QSS[0])    # a test that switched the theme: the next one starts as the app does
 

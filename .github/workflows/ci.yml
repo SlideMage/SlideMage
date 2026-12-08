@@ -83,7 +83,14 @@ jobs:
           SLIDEMAGE_TEST_TIME_FACTOR: ${{ runner.os == 'Windows' && '3' || '2' }}
           # Above --timeout, so pytest-timeout's report comes first when it can run (tests/conftest.py).
           SLIDEMAGE_TEST_HANG_LIMIT: "300"
-        run: pytest -q -n ${{ runner.os == 'Windows' && '2' || 'auto' }} --timeout=180 --reruns 1 -rfER
+        # On Linux a line a minute with the memory in use: when a hosted runner "lost communication with the server"
+        # (twice on Python 3.14, 2026-12-08), its log just stops, and the last lines show whether memory ran out.
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            ( while sleep 60; do echo "[memory] $(free -m | awk 'NR==2 {print $3 " of " $2 " MB used"}'), $(ps -e --no-headers | wc -l) processes"; done ) &
+          fi
+          pytest -q -n ${{ runner.os == 'Windows' && '2' || 'auto' }} --timeout=180 --reruns 1 -rfER
 
   # The one check the ruleset requires (a skipped matrix job cannot be required). Green when lint passed and the
   # tests passed or did not run; in the merge queue the tests must have passed.
