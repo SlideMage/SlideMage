@@ -1,0 +1,85 @@
+# SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
+# SPDX-License-Identifier: GPL-3.0-or-later
+r"""\SMUseBibliography for a deck that cites but loads no bibliography (2026-12-08).
+
+A deck made by File > New deck... has no \SMUseBibliography line, and it gets none: the command loads biblatex with
+backend=biber, which makes latexmk run biber and one more LuaLaTeX pass on every compile (each SlideMage compile
+starts in a fresh build folder), whether the deck cites anything or not. So a compile adds the line to its own
+wrapper's preamble instead, and only when the deck body, or one of the slides it typesets, cites something. The
+deck file on disk never changes.
+
+The line goes right before the preamble's \begin{document}, after the template, and is guarded in TeX: when
+biblatex is already loaded (a template, or a package the deck loads, did it) it does nothing.
+"""
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable
+from pathlib import Path
+
+from .tex_source import blanked_verbatim, masked_same_length
+
+# Any citation command: \cite, \textcite, \parencite, \footcite, \fullcite, \autocite, \citeauthor, \nocite, the
+# citation formats' own \fullcitenodoi, \parenciteplusjournal, \textciteplusjournal, the capitalized \Textcite...;
+# \printbibliography needs biblatex as well.
+CITATION_RE = re.compile(r"\\(?:[A-Za-z]*(?i:cite)[A-Za-z]*|printbibliography)(?![A-Za-z])")
+# A preamble that already sets up a bibliography of its own: SlideMage's command, biblatex or natbib loaded
+# directly, or a .bib file registered.
+BIBLIOGRAPHY_SETUP_RE = re.compile(
+    r"\\SMUseBibliography(?![A-Za-z])|\\addbibresource(?![A-Za-z])"
+    r"|\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{[^}]*\b(?:biblatex|natbib)\b")
+BEGIN_DOCUMENT_RE = re.compile(r"\\begin\s*\{document\}")
+# What the compile adds; \addbibresource is defined once biblatex is loaded.
+LINE = ("% Added by SlideMage for this compile: the deck cites, and its preamble loads no bibliography.\n"
+        "\\ifdefined\\addbibresource\\else\\SMUseBibliography\\fi\n")
+
+
+def _live(text: str) -> str:
+    """`text` without comments, verbatim bodies, \\verb and \\iffalse blocks."""
+    return masked_same_length(blanked_verbatim(text))
+
+
+def cites(text: str) -> bool:
+    """Whether `text` has a citation command outside comments and verbatim."""
+    return CITATION_RE.search(_live(text)) is not None
+
+
+def sets_up_bibliography(preamble: str) -> bool:
+    """Whether `preamble` loads a bibliography itself (\\SMUseBibliography, biblatex, natbib, \\addbibresource)."""
+    return BIBLIOGRAPHY_SETUP_RE.search(_live(preamble)) is not None
+
+
+def needed(preamble: str, texts: Iterable[str]) -> bool:
+    """Whether a compile of `preamble` with `texts` (the body, the slides it typesets) needs the line added."""
+    if not preamble or sets_up_bibliography(preamble):
+        return False
+    return any(cites(text) for text in texts)
+
+
+def with_line(preamble: str) -> str:
+    """`preamble` with LINE right before its (last live) \\begin{document}, or at its end when it has none."""
+    live = _live(preamble)
+    match = None
+    for match in BEGIN_DOCUMENT_RE.finditer(live):
+        pass
+    if match is None:
+        return preamble + ("" if preamble.endswith("\n") else "\n") + LINE
+    start = match.start()
+    before = preamble[:start]
+    return before + ("" if not before or before.endswith("\n") else "\n") + LINE + preamble[start:]
+
+
+def ensure(preamble: str, texts: Iterable[str]) -> str:
+    """`preamble`, with LINE when `needed`."""
+    return with_line(preamble) if needed(preamble, texts) else preamble
+
+
+def read_texts(paths: Iterable[Path]) -> list[str]:
+    """The text of each file of `paths` that exists (a missing slide is TeX's error to report, not this one's)."""
+    out = []
+    for path in dict.fromkeys(paths):
+        try:
+            out.append(path.read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            continue
+    return out

@@ -24,10 +24,11 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from . import app_settings, compile_log, compiler, open_path, preview_build, project
-from . import slide_templates
+from . import auto_bibliography, slide_templates
 from .compiler import build_env
 from .deck_editor import format_call
 from .deck_language import language_lines
+from .slide_language import current_name, frozen_name
 from .preview_metrics import measure
 
 
@@ -480,6 +481,9 @@ def render_slide_to_pdf(
     """
     log = log or (lambda line: None)
     preamble = default_preamble(ctx) if preamble_text is None else preamble_text
+    slide = ctx.slides_dir / (current_name(id_slug) if version is None else frozen_name(id_slug, version))
+    preamble = auto_bibliography.ensure(
+        preamble, [context_before, context_after, *auto_bibliography.read_texts([slide])])
     wrapper_text = _wrapper_text(
         ctx, preamble, deck_version, deck_language, [(frame_number, _slide_call(macro, id_slug, version, conditions, steps))],
         all_steps=all_steps, context_before=context_before, context_after=context_after)
@@ -507,7 +511,9 @@ def render_slide_texts_to_pdf(
     plan 5); the pages are the same pixel for pixel. Raises RuntimeError on failure of any slide. A bare slide id may
     appear once only (the pages of a repeated one cannot be told apart), and no slide may need its deck's context (a
     contents or agenda slide shows its links only in a document that holds them)."""
-    wrapper_text = _text_wrapper(ctx, default_preamble(ctx) if preamble_text is None else preamble_text,
+    preamble = auto_bibliography.ensure(default_preamble(ctx) if preamble_text is None else preamble_text,
+                                        [slide[1] for slide in slides])
+    wrapper_text = _text_wrapper(ctx, preamble,
                                  deck_version, deck_language, "".join(_text_slide(*slide) for slide in slides),
                                  all_steps=all_steps)
     # A short job name: the slide ids in it would make the file name too long.
@@ -573,6 +579,7 @@ def render_slide_text_to_pdf(
     """
     log = log or (lambda line: None)
     preamble = default_preamble(ctx) if preamble_text is None else preamble_text
+    preamble = auto_bibliography.ensure(preamble, [slide_body, context_before, context_after])
     wrapper_text = _text_wrapper(
         ctx, f"{_presenter_mode_line(presenter)}{preamble}", deck_version, deck_language,
         _text_slide(id_slug, slide_body, frame_number, steps, slide_version, omitted, final),
