@@ -178,3 +178,22 @@ def test_an_extension_update_that_changes_only_a_description_replaces_the_unrevi
     assert entries[same].source == "Own illustration (plugin)."
     assert entries[kept].source_status == SOURCE_REVIEWED
     assert entries[reviewed].short == "Checked by hand."
+@pytest.mark.parametrize(("source", "written"), [
+    ("Own illustration (tools/manual_images.py).", r"Own illustration (tools/manual\_images.py)."),
+    ("R&D, 50% of #3", r"R\&D, 50\% of \#3"),
+    (r"Already escaped: a\_b, c\&d", r"Already escaped: a\_b, c\&d"),
+    (r"Data for $x_1$ and $y^2$", r"Data for $x_1$ and $y^2$"),
+    (r"\href{https://example.org/a_b#top}{site_name}", r"\href{https://example.org/a_b\#top}{site\_name}"),
+    (r"See \url{https://example.org/x_y%20z}.", r"See \url{https://example.org/x_y\%20z}."),
+    (r"\fullcite[p.~3]{key_2024}, R&D", r"\fullcite[p.~3]{key_2024}, R\&D"),
+    ("", ""),
+])
+def test_tex_safe_source_escapes_what_plain_text_has_and_leaves_latex_alone(source, written):
+    assert alt_images.tex_safe_source(source) == written
+
+
+def test_the_compile_csv_carries_the_escaped_source_and_the_store_the_typed_one(ctx):
+    put(ctx, source="Own illustration (tools/manual_images.py).")
+    assert stored(ctx).source == "Own illustration (tools/manual_images.py)."
+    csv_text = (ctx.media_dir / "alt-text.csv").read_text(encoding="utf-8")
+    assert r"Own illustration (tools/manual\_images.py)." in csv_text

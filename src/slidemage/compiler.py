@@ -49,7 +49,7 @@ PDF_MOVE_RETRY_INTERVAL_SECONDS = 10.0
 PDF_MOVE_RETRY_TOTAL_SECONDS = 15 * 60.0
 
 from . import app_settings, appendix_toc, compile_log, compile_passes, compile_records, languages, project, slide_templates
-from . import citations, diagnostics, render_evidence, slide_versioning, themes, view_themes
+from . import auto_bibliography, citations, diagnostics, render_evidence, slide_versioning, themes, view_themes
 from .deck_editor import VIEWS
 from .deck_groups import DEFAULT_GROUPS, DeckGroup, switcher_order
 from .deck_scan import DOCUMENT_END_RE, Chapter, Deck
@@ -762,6 +762,20 @@ def other_modes(ctx: project.ProjectContext, deck: Deck, view: Optional[str]) ->
     return [(mode_id, label) for mode_id, label in modes if mode_id != current]
 
 
+def deck_texts(ctx: project.ProjectContext, deck: Deck, language: str) -> list[str]:
+    """What a compile of `deck` in `language` typesets, for auto_bibliography: its body, with its local fragments
+    inlined, and the slide file each of its calls loads in that language."""
+    from . import deck_language
+    if deck.preamble_end is None:
+        return [deck.text]
+    try:
+        body = deck_language.resolve(deck).deck.text[deck.preamble_end:]
+        slots = deck_language.deck_slots(ctx, deck, language)
+    except (OSError, ValueError):
+        return [deck.text[deck.preamble_end:]]
+    return [body, *auto_bibliography.read_texts(ctx.slides_dir / slot.call.source_filename for slot in slots)]
+
+
 def wrapper_text(ctx: project.ProjectContext, job: CompileJob, *, resolver=None) -> str:
     from . import deck_language
     lines = override_lines(ctx, job, appendix_link=job._appendix_applies)
@@ -776,6 +790,10 @@ def wrapper_text(ctx: project.ProjectContext, job: CompileJob, *, resolver=None)
         view_preamble = with_mode(ctx, view_preamble, job.mode)
     themed = view_preamble != preamble
     preamble = view_preamble
+    # A deck that cites but loads no bibliography (File > New deck... writes none): this compile adds it.
+    cited = auto_bibliography.ensure(preamble, deck_texts(ctx, job.deck, language))
+    bibliography_added = cited != preamble
+    preamble = cited
     language_lines = deck_language.language_lines(ctx, language if job.language else None, deck=language)
     if language_lines and preamble:
         preamble += "\n" + language_lines
@@ -803,7 +821,7 @@ def wrapper_text(ctx: project.ProjectContext, job: CompileJob, *, resolver=None)
         lines.append(appendix_toc.generate_appendix_tex(
             ctx, resolved_deck, template, job.version or "instructor", resolver=resolver, language=language))
         lines.append("\\end{document}")
-    elif language_lines or themed or resolved != job.deck.text:
+    elif language_lines or themed or bibliography_added or resolved != job.deck.text:
         lines.append(preamble)
         lines.append(resolved[job.deck.preamble_end:])
     else:
