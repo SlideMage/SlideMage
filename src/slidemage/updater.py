@@ -57,7 +57,7 @@ import urllib.request
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Callable, Optional, Sequence
 
 from . import diagnostics, fileio, release_signing, tls_trust
 from .project import MARKER, config_dir
@@ -643,12 +643,13 @@ def stage_folder_update(zip_path: Path, install_dir: Path, binary_name: str) -> 
     return staging
 
 
-def swap_script(install_dir: Path, staging: Path, binary_name: str, pid: int, relaunch: list[str] | None,
-                windows: Optional[bool] = None) -> tuple[str, str]:
-    """(file name, text) of the helper that waits for process `pid` to end, swaps `staging` into `install_dir`
-    (the old folder is kept as "<install_dir>.old") and, when `relaunch` is given, starts the new binary with those
-    arguments. If the swap fails the old folder is put back and started instead."""
+def swap_script(install_dir: Path, staging: Path, binary_name: str, pid: int | Sequence[int],
+                relaunch: list[str] | None, windows: Optional[bool] = None) -> tuple[str, str]:
+    """(file name, text) of the helper that waits for process `pid` (or each of several) to end, swaps `staging` into
+    `install_dir` (the old folder is kept as "<install_dir>.old") and, when `relaunch` is given, starts the new binary
+    with those arguments. If the swap fails the old folder is put back and started instead."""
     windows = os.name == "nt" if windows is None else windows
+    pids = (pid,) if isinstance(pid, int) else tuple(pid)
     old = _sibling(install_dir, OLD_SUFFIX)
     if windows:
         quote = lambda path: f'"{path}"'
@@ -656,10 +657,13 @@ def swap_script(install_dir: Path, staging: Path, binary_name: str, pid: int, re
         # Started from its own folder, as Explorer starts it: the next update's helper must not inherit it.
         start = (f'cd /d {quote(install_dir)}\r\nstart "" {quote(install_dir / binary_name)} {args}\r\n'
                  if relaunch is not None else "")
+        wait = "".join(
+            f":wait{n}\r\ntasklist /FI \"PID eq {p}\" 2>NUL | find \"{p}\" >NUL\r\n"
+            f"if not errorlevel 1 (\r\n  ping -n 2 127.0.0.1 >NUL\r\n  goto wait{n}\r\n)\r\n"
+            for n, p in enumerate(pids))
         text = (
             "@echo off\r\n"
-            f":wait\r\ntasklist /FI \"PID eq {pid}\" 2>NUL | find \"{pid}\" >NUL\r\n"
-            "if not errorlevel 1 (\r\n  ping -n 2 127.0.0.1 >NUL\r\n  goto wait\r\n)\r\n"
+            + wait +
             f"set tries=0\r\n:swap\r\nif exist {quote(old)} rmdir /s /q {quote(old)}\r\n"
             f"move {quote(install_dir)} {quote(old)} >NUL 2>&1\r\n"
             # No ( ) block here: cmd expands %tries% in a block once, when it reads it, so the limit never applied.
@@ -676,7 +680,7 @@ def swap_script(install_dir: Path, staging: Path, binary_name: str, pid: int, re
     start = f"{q(install_dir / binary_name)} {' '.join(q(a) for a in relaunch)} >/dev/null 2>&1 &\n" if relaunch is not None else ""
     text = (
         "#!/bin/sh\n"
-        f"while kill -0 {pid} 2>/dev/null; do sleep 1; done\n"
+        + "".join(f"while kill -0 {p} 2>/dev/null; do sleep 1; done\n" for p in pids) +
         f"rm -rf {q(old)}\n"
         f"if mv {q(install_dir)} {q(old)}; then\n"
         f"  mv {q(staging)} {q(install_dir)} || mv {q(old)} {q(install_dir)}\n"
@@ -687,10 +691,12 @@ def swap_script(install_dir: Path, staging: Path, binary_name: str, pid: int, re
     return "slidemage-swap.sh", text
 
 
-def spawn_folder_swap(install_dir: Path, staging: Path, binary_name: str, relaunch: list[str] | None = None) -> None:
-    """Start the detached helper (swap_script) that puts the staged update in place once this process has ended and
-    then starts it again with `relaunch` (None: no restart, the new version is there at the next start)."""
-    name, text = swap_script(install_dir, staging, binary_name, os.getpid(), relaunch)
+def spawn_folder_swap(install_dir: Path, staging: Path, binary_name: str, relaunch: list[str] | None = None,
+                      also_wait_for: Sequence[int] = ()) -> None:
+    """Start the detached helper (swap_script) that puts the staged update in place once this process, and the
+    processes `also_wait_for` (other SlideMage windows of this installation, which keep its folder in use), have
+    ended, and then starts it again with `relaunch` (None: no restart, the new version is there at the next start)."""
+    name, text = swap_script(install_dir, staging, binary_name, (os.getpid(), *also_wait_for), relaunch)
     script = Path(tempfile.mkdtemp(prefix="slidemage-swap-")) / name
     try:
         script.write_text(text, encoding="utf-8", newline="")

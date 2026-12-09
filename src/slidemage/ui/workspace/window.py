@@ -761,6 +761,14 @@ class WorkspaceWindow(QMainWindow):
             return  # canceled, or already open -- nothing to restart for
         self.relaunch_with_project(chosen_path)
 
+    def bring_to_front(self) -> None:
+        """Another SlideMage was started on this project and the user chose "Go to that window" (instances.py)."""
+        if self.isMinimized():      # back to what it was before (maximized stays maximized)
+            self.setWindowState(self.windowState() & ~Qt.WindowState.WindowMinimized)
+        self.show()
+        self.raise_()
+        self.activateWindow()
+
     def relaunch_with_project(self, root: Path) -> None:
         """Restart SlideMage on the project at `root` and close this window, unless the user keeps
         their unsaved edits."""

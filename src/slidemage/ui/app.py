@@ -11,7 +11,7 @@ from pathlib import Path
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
-from .. import diagnostics, preview_raster_client, splash
+from .. import diagnostics, instances, preview_raster_client, splash
 from ..plugins import installer, loader, session
 from ..plugins.host import PluginHost
 from ..project import ProjectContext
@@ -82,6 +82,7 @@ def main(project_context: ProjectContext) -> None:
     with diagnostics.timed(_startup, "window"):
         window = WorkspaceWindow(theme, project_context)
         window.show()
+    instances.serve(window.bring_to_front, parent=window)   # another SlideMage started on this project asks
     splash.close()
     maintenance.schedule_startup_update_check(window)
     maintenance.schedule_plugin_update_check(window)

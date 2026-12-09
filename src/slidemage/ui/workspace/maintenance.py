@@ -33,7 +33,7 @@ from PySide6.QtCore import QObject, QTimer
 from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
 
 from ... import alt_images, app_settings, bundled_copies, compat, extension_sync, housekeeping, open_path, project
-from ... import busy, manual_renders, project_access
+from ... import busy, instances, manual_renders, project_access
 from ... import slide_preview, slide_rename, timing, updater
 from ... import citation_sources, diagnostics, theme_sources, view_themes
 from ... import version as version_mod
@@ -796,12 +796,17 @@ def download_and_install_update(window, release: updater.Release) -> None:
 
 def restart_after_update(window, release: updater.Release, executable: Path, binary_name: str,
                          folder_build: bool, staging: Optional[Path]) -> None:
+    # Other SlideMage windows of this installation keep its folder in use: the swap waits for them too.
+    others = instances.others(sys.executable) if folder_build else []
+    also_open = (
+        f"\n\nSlideMage is also open on {', '.join(other.root.name for other in others)}. The update is installed "
+        "once those windows are closed as well." if others else "")
     reply = QMessageBox.question(
         window, "Update installed",
         f"SlideMage {release.tag} is {'ready to be installed in' if folder_build else 'installed in'} "
         f"{executable.parent}.\n\n"
         + ("Restart now to install and use it? (Otherwise it is installed when you close SlideMage.)"
-           if folder_build else "Restart now to use it?"),
+           if folder_build else "Restart now to use it?") + also_open,
         QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
         QMessageBox.StandardButton.Yes,
     )
@@ -816,7 +821,8 @@ def restart_after_update(window, release: updater.Release, executable: Path, bin
         # The helper swaps the folders once this process has ended, and starts the new version when asked to.
         try:
             updater.spawn_folder_swap(executable.parent, staging, binary_name,
-                                      ["--project", str(window.project.root)] if restart else None)
+                                      ["--project", str(window.project.root)] if restart else None,
+                                      also_wait_for=[other.pid for other in others])
         except updater.UpdateError as exc:
             QMessageBox.warning(window, "Update failed", str(exc))
             return

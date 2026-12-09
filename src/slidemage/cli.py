@@ -50,6 +50,29 @@ def _ask_for_project() -> Path | None:
         present_pdf_file(sheet.pdf)      # no project needed; afterwards the start screen comes back
 
 
+def _claim_project(root: Path) -> Path | None:
+    """`root`, or the project the user picks instead when another SlideMage has it open: one SlideMage per project
+    (instances.py). None when the user cancels; ends this process when they go to the other window instead."""
+    from . import instances
+
+    wait_for = instances.relaunch_wait()
+    while not instances.claim(root, wait_for=wait_for):
+        from .ui.dialogs.open_project import OpenProjectSheet
+
+        logging.getLogger("slidemage.project").info("already open in another SlideMage: %s", root)
+        splash.close()
+        _prepare_gui(None)
+        sheet = OpenProjectSheet(blocked=root)
+        sheet.exec()
+        if sheet.switch_requested:
+            instances.bring_forward(root)
+            sys.exit(0)
+        if sheet.chosen is None:
+            return None
+        root, wait_for = sheet.chosen, None
+    return root
+
+
 def _confirm_newer_project(root: Path, info: dict) -> bool:
     """Open anyway (True) or Quit, for a project whose format is newer
     than this app's."""
@@ -240,6 +263,9 @@ def main(argv: list[str] | None = None) -> None:
             root = _ask_for_project()
         if root is None:
             sys.exit(1)
+    root = _claim_project(root)
+    if root is None:
+        sys.exit(1)
 
     from .version import VERSION_NUMBER
 

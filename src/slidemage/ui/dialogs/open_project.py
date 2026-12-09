@@ -7,7 +7,10 @@ OpenProjectSheet lists the projects opened last (project.recent_projects()) with
 the user open any folder, or create a new project (project.init_project). It is the first-run /
 start screen when no project can be found (cli.py), and ⋮ -> "Open project…" in the window. Either
 way it only *chooses* (`chosen`): a window keeps the project it was built with, so the caller
-starts SlideMage again on it. The picker runs before there is a project, which is why the chip
+starts SlideMage again on it. A project open in another SlideMage (instances.py) can't be chosen:
+its row is off and opening its folder says so. When SlideMage starts on such a project, cli.py
+shows this sheet with `blocked` set to it, and "Go to that window" (`switch_requested`) brings the
+other SlideMage to the front instead. The picker runs before there is a project, which is why the chip
 "needs a check" (a pending change of compat.py) is the caller's to supply when it can.
 
 NewerProjectSheet asks what to do with a project that a newer SlideMage made.
@@ -22,7 +25,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QCheckBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout, QWidget
 
-from ... import project
+from ... import instances, project
 from ...version import VERSION_NUMBER
 from ..kit import kit_qss as q
 from ..kit.tokens import SPACE, TYPE
@@ -34,22 +37,35 @@ NEW_FOLDER_NAME = "my-slides"
 
 class OpenProjectSheet(ModalSheet):
     def __init__(self, parent: Optional[QWidget] = None, *, current: Optional[Path] = None, first_run: bool = False,
-                 needs_check: Optional[Callable[[Path], bool]] = None, app_version: str = VERSION_NUMBER) -> None:
+                 needs_check: Optional[Callable[[Path], bool]] = None, app_version: str = VERSION_NUMBER,
+                 blocked: Optional[Path] = None) -> None:
         """`current` is the project that is open now (marked, and where a new one is suggested);
         `first_run` is the start screen: no Cancel, an introduction. `needs_check(path)` says
         whether compat.py has something pending for a project (a chip), for callers that may
-        import it. After exec(), `chosen` is the folder of the project to open, or None."""
+        import it. `blocked` is the project SlideMage was started on that another SlideMage has
+        open. After exec(), `chosen` is the folder of the project to open, or None, and
+        `switch_requested` says the user would rather go to the window that has `blocked`."""
         super().__init__("Open a project", parent, width=620)
         self.chosen: Optional[Path] = None
         self.pdf: Optional[Path] = None      # the start screen's "Present a PDF…": no project, just a presentation
+        self.switch_requested = False
         self._current = current.resolve() if current is not None else None
         self._app_version = app_version
         self._needs_check = needs_check
-        self._base = current.parent if current is not None else (project.last_project_hint() or Path.home())
+        near = current if current is not None else blocked
+        self._base = near.parent if near is not None else (project.last_project_hint() or Path.home())
         body = Surface()
         layout = QVBoxLayout(body)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(SPACE.xl)
+        if blocked is not None:
+            layout.addWidget(caption(
+                f"{blocked.name} is already open in another SlideMage window. Choose another project to "
+                "open in this one, or go to that window."))
+        self.notice = caption("")
+        set_property(self.notice, "tone", "error")
+        self.notice.hide()
+        layout.addWidget(self.notice)
         if first_run:
             layout.addLayout(self._header())
             layout.addWidget(caption(
@@ -66,6 +82,8 @@ class OpenProjectSheet(ModalSheet):
             self.add_footer_note(caption("Opening another project restarts SlideMage."))
         if not first_run:
             self.add_button("Cancel", role="reject")
+        if blocked is not None:
+            self.add_button("Go to that window").clicked.connect(self._on_switch)
         if first_run:
             present = self.add_button("Present a PDF…")
             present.setToolTip("Present a presenter PDF (slides and notes) or any plain PDF, without a project")
@@ -97,6 +115,8 @@ class OpenProjectSheet(ModalSheet):
             return "not found", "error"
         if status.path == self._current:
             return "open now", "ok"
+        if self._open_elsewhere(status.path):
+            return "open in another window", "warning"
         if status.newer:
             return " · ".join(filter(None, (made_with, "newer"))), "error"
         if self._needs_check is not None and self._needs_check(status.path):
@@ -112,7 +132,7 @@ class OpenProjectSheet(ModalSheet):
         for path in project.recent_projects():
             status = project.project_status(path, self._app_version)
             row = RowButton("folder", status.name, str(status.path), mono_sub=True, chip=self._chip(status))
-            row.setEnabled(status.exists)
+            row.setEnabled(status.exists and not self._open_elsewhere(status.path))
             row.status = status
             row.clicked.connect(lambda path=status.path: self.choose(path))
             self.rows.append(row)
@@ -165,8 +185,20 @@ class OpenProjectSheet(ModalSheet):
 
     # -- choosing ---------------------------------------------------------------------------
 
+    def _open_elsewhere(self, path: Path) -> bool:
+        """Open in another SlideMage, so not to be chosen here (this window's own project is no other)."""
+        return path.resolve() != self._current and instances.open_elsewhere(path)
+
     def choose(self, path: Path) -> None:
+        if self._open_elsewhere(path):
+            self.notice.setText(f"{path.name} is already open in another SlideMage window. Choose another project.")
+            self.notice.show()
+            return
         self.chosen = path.resolve()
+        self.accept()
+
+    def _on_switch(self) -> None:
+        self.switch_requested = True
         self.accept()
 
     def _show_form(self, folder: Path, note: str = "") -> None:
