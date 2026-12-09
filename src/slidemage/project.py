@@ -760,6 +760,10 @@ def from_environment() -> ProjectContext:
     return ProjectContext.at(discover() or Path.cwd())
 
 
+# Set by relaunch_with_project to this process's id; the started SlideMage reads it (instances.relaunch_wait).
+RELAUNCH_ENV = "SLIDEMAGE_RELAUNCHED_FROM"
+
+
 def relaunch_with_project(root: Path) -> None:
     """Start a fresh SlideMage process pointed at `root` and return --
     never quits the current one itself, since a GUI action needs to
@@ -779,6 +783,7 @@ def relaunch_with_project(root: Path) -> None:
     save_last_project(root)
     env = os.environ.copy()
     env[ENV_VAR] = str(root)
+    env[RELAUNCH_ENV] = str(os.getpid())   # on this same project: instances.claim waits for this process to end
     frozen = getattr(sys, "frozen", False)
     if frozen:
         # Without this, the one-file bootloader treats the new process as
