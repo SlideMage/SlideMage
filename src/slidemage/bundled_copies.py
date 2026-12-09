@@ -58,7 +58,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Optional
 
-from .fileio import read_json, sha256_file, write_json, write_texts
+from .fileio import read_json, write_json, write_texts
 from .progress import Progress
 from .project import ProjectContext
 
@@ -81,36 +81,67 @@ def _skipped(rel: Path) -> bool:
     return any(part in _SKIP_DIRS or part.startswith(".") for part in rel.parts)
 
 
-# SlideMage itself keeps the "%% Included in decks: ..." line of every slide
+# SlideMage itself keeps the "%% Included in decks: ..." block of every slide
 # file (deck_headers.py), so it differs from project to project -- a project
 # with a deck of its own that uses the manual's slides lists that deck too.
-# That line is not the user's edit; ignoring it is what lets an untouched
+# That block is not the user's edit; ignoring it is what lets an untouched
 # manual slide be updated (v5.26.1: 38 of 56 slides of a real project were
-# "kept" only because of it).
+# "kept" only because of it). Nor are line endings, which git, editors and
+# sync tools change: a text file counts with LF endings.
 _HEADER_RE = re.compile(rb"^%% Included in decks:[^\r\n]*", re.MULTILINE)
+_HEADER_BLOCK_RE = re.compile(rb"%% Included in decks: [^\r\n]*\r?\n%%\r?\n(?:\r?\n)?")    # deck_headers.HEADER_RE
+_TEXT_SUFFIXES = (".tex", ".sty", ".cls", ".bib", ".cfg", ".txt", ".md", ".csv", ".json", ".py", ".lua")
+# A hash of what counts (_content); a recorded hash without it is of the file's raw bytes (before v1.3.2).
+HASH_PREFIX = "v2:"
+# The decks the bundled manual's slide headers named before v1.3.2: a raw baseline hash of a slide is tried with
+# each of their header blocks, since the project's own block differs (the manual-copy deck became the workshop).
+_PAST_BUNDLED_DECKS = ("slidemage-manual", "slidemage-manual-copy", "slidemage-workshop")
 
 
 def _is_slide_file(rel: str) -> bool:
     return rel.startswith("slides/") and rel.endswith(".tex")
 
 
-def _hash_with_header_of(path: Path, source: Path) -> str:
-    """The hash `path` would have if its "Included in decks" line were the one
-    of `source` (the bundled file)."""
-    data = path.read_bytes()
-    header = _HEADER_RE.search(source.read_bytes())
-    if header:
-        data = _HEADER_RE.sub(lambda _m: header.group(0), data, count=1)
-    return hashlib.sha256(data).hexdigest()
+def _content(data: bytes, rel: str) -> bytes:
+    """What counts of a copied file's bytes: not a text file's line endings, not a slide's "Included in decks"
+    block, and for the manual deck not what SlideMage writes between its extension markers (extension_sync.py),
+    which differs from computer to computer. None of them is the user's edit."""
+    if rel == MANUAL_DECK.as_posix():
+        from .extension_sync import normalized_deck
+        data = normalized_deck(data)
+    if rel.endswith(_TEXT_SUFFIXES):
+        data = data.replace(b"\r\n", b"\n")
+    if _is_slide_file(rel):
+        data = _HEADER_BLOCK_RE.sub(b"", data, count=1)
+    return data
 
 
 def _file_hash(path: Path, rel: str) -> str:
-    """The file's SHA-256; for the manual deck without what SlideMage writes between its extension markers
-    (extension_sync.py), which differs from computer to computer and is not the user's edit."""
-    if rel != MANUAL_DECK.as_posix():
-        return sha256_file(path)
-    from .extension_sync import normalized_deck
-    return hashlib.sha256(normalized_deck(path.read_bytes())).hexdigest()
+    return HASH_PREFIX + hashlib.sha256(_content(path.read_bytes(), rel)).hexdigest()
+
+
+def _matches(path: Path, rel: str, known: str, current: str) -> bool:
+    """Whether the file on disk (`current`: its _file_hash) is the one the recorded hash `known` stands for. A raw
+    hash (recorded before v1.3.2) is tried against the file with either line ending and, for a slide, with each
+    header block the bundled manual's slides had."""
+    if known.startswith(HASH_PREFIX):
+        return current == known
+    data = path.read_bytes()
+    if rel == MANUAL_DECK.as_posix():
+        from .extension_sync import normalized_deck
+        data = normalized_deck(data)
+    variants = [data]
+    if _is_slide_file(rel):
+        from itertools import combinations
+        from .deck_headers import _with_header
+        text = data.decode("utf-8", errors="surrogateescape")
+        variants += [_with_header(text, list(decks)).encode("utf-8", errors="surrogateescape")
+                     for n in range(len(_PAST_BUNDLED_DECKS) + 1) for decks in combinations(_PAST_BUNDLED_DECKS, n)]
+    lf = [v.replace(b"\r\n", b"\n") for v in variants]
+    if _is_slide_file(rel):         # an older block had no blank line after it, which SlideMage now writes
+        lf += [v.replace(b"\n%%\n\n", b"\n%%\n", 1) for v in lf]
+    candidates = variants + lf + [v.replace(b"\n", b"\r\n") for v in lf]
+    return any(hashlib.sha256(c).hexdigest() == known for c in candidates)
 
 
 def _hashes(root: Path, relpaths: list[str]) -> dict[str, str]:
@@ -242,7 +273,7 @@ def _plan_part(name: str, source: Path, target: Path, files: list[str],
     part = Part(name, source, target, adopted, bundle_hashes=hashes, sources=sources)
     if adopted and name == FRAMEWORK:
         # the files as they are count as the baseline: whatever differs is replaced
-        baseline = {rel: sha256_file(target / rel) for rel in files if (target / rel).is_file()}
+        baseline = {rel: _file_hash(target / rel, rel) for rel in files if (target / rel).is_file()}
     for rel, bundled in part.bundle_hashes.items():
         on_disk = target / rel
         known = (baseline or {}).get(rel)
@@ -252,18 +283,15 @@ def _plan_part(name: str, source: Path, target: Path, files: list[str],
             continue                            # else deleted by the user: stays deleted
         current = _file_hash(on_disk, rel)
         if current == bundled:
-            continue
-        as_bundled = _hash_with_header_of(on_disk, part.source_of(rel)) if _is_slide_file(rel) else None
-        if as_bundled == bundled:
-            continue                            # only SlideMage's own header line differs
-        if known is not None and (current == known or as_bundled == known):
+            continue                            # at most SlideMage's own header block or line endings differ
+        if known is not None and _matches(on_disk, rel, known, current):
             part.update.append(rel)             # changed upstream only
         else:
             part.kept.append(rel)               # changed by the user (or unknown)
     if baseline:
         for rel, known in baseline.items():
             if rel not in part.bundle_hashes and (target / rel).is_file():
-                if _file_hash(target / rel, rel) == known:
+                if _matches(target / rel, rel, known, _file_hash(target / rel, rel)):
                     part.remove.append(rel)     # dropped upstream, unchanged here
                 else:
                     part.kept.append(rel)       # dropped upstream, changed here: left in place (v10.1.0)

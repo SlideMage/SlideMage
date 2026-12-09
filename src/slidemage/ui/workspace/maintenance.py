@@ -525,11 +525,22 @@ def apply_bundled_parts_quietly(window, parts: list) -> None:
                 window.toast.show_message(lines[0], error=False, timeout_ms=6000)
         if rescued_any:
             # The one case worth telling: an edit of a manual slide now lives in a slide of the user's own.
-            QMessageBox.information(window, "Your changes to manual slides", "\n\n".join(
-                ["The SlideMage manual can no longer be changed; SlideMage keeps it up to date."] + rescued_any))
+            show_rescued_manual_slides(window, rescued_any)
         window.reload_decks()
 
     run_in_background(work, done, parent=window, busy_reason="updating the manual")
+
+
+def show_rescued_manual_slides(window, rescued: list[str]) -> None:
+    """One line per copied slide can be dozens: the box says how many and keeps the list in its scrolling details."""
+    box = QMessageBox(QMessageBox.Icon.Information, "Your changes to manual slides",
+                      "The SlideMage manual can no longer be changed; SlideMage keeps it up to date.\n\n"
+                      + (rescued[0] if len(rescued) == 1 else
+                         f"{len(rescued)} manual slides changed in this project are now slides of your own, and the "
+                         "manual has its own versions again. Show Details lists them."), parent=window)
+    if len(rescued) > 1:
+        box.setDetailedText("\n\n".join(rescued))
+    box.exec()
 
 
 def offer_bundled_parts(window, parts: list, app_version: str) -> None:
