@@ -168,6 +168,38 @@ def test_a_slide_whose_id_the_project_uses_is_not_synced(tmp_path, root):
     assert extension_sync.plan(root, [make_extension(tmp_path)]) == []
 
 
+@pytest.mark.parametrize("lost", ["emptied", "removed"])
+def test_an_entry_that_lost_its_slides_takes_them_back(tmp_path, root, lost):
+    """Seen in a real project (2026-12-08): every extension entry had lost its slides while the files stayed; the
+    slides then counted as the user's own (their ids taken) and Part C of the manual stayed empty for good."""
+    ext = make_extension(tmp_path)
+    sync(root, [ext])
+    manifest = bundled_copies.read_manifest(root)
+    if lost == "emptied":       # what the project's manifest held: the entry, without slides or deck lines
+        entry = manifest["ext:plugin:ollama"]
+        entry["files"] = {rel: h for rel, h in entry["files"].items() if not rel.startswith("slides/")}
+        entry["deck_lines"] = []
+    else:
+        del manifest["ext:plugin:ollama"]
+    bundled_copies.write_manifest(root, manifest)
+    extension_sync.write_region(ProjectContext.at(root))
+    assert "3ba-EN-Local-Models" not in deck(root)
+    older = root / "slides" / "3bb-EN-Setup-current.tex"        # an older version of the extension's slide
+    older.write_text(older.read_text() + "\n")
+    slides_before = sorted(p.name for p in (root / "slides").iterdir())
+
+    part, = sync(root, [ext])
+    assert not part.notes and not part.add and not part.kept      # the files are the extension's
+    assert part.update == ["slides/3bb-EN-Setup-current.tex"]      # the older one replaced, not rescued as the user's
+    assert sorted(p.name for p in (root / "slides").iterdir()) == slides_before
+    assert older.read_text() == (ext.folder / "manual" / "slides" / "3bb-EN-Setup-current.tex").read_text()
+    entry = bundled_copies.read_manifest(root)["ext:plugin:ollama"]
+    assert entry["deck_lines"] == ["3ba-EN-Local-Models", "3bb-EN-Setup"]
+    assert {"slides/3ba-EN-Local-Models-current.tex", "slides/3bb-EN-Setup-current.tex"} <= set(entry["files"])
+    assert "\\slide{3ba-EN-Local-Models}" in deck(root) and "\\slide{3bb-EN-Setup}" in deck(root)
+    assert extension_sync.plan(root, [ext]) == [] and not extension_sync.region_stale(root)
+
+
 def test_two_extensions_with_one_block(tmp_path, root):
     first = make_extension(tmp_path, key="alpha", slides=("3ba-EN-Alpha",))
     second = make_extension(tmp_path, key="beta", slides=("3ba-EN-Beta",))
