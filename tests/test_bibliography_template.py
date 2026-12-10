@@ -51,20 +51,20 @@ def test_the_default_bibliography_file_has_the_spdx_header_and_the_stock_house_f
     assert bibliography_house.FULL_TEXT in text
     for name in ("SMBiblatexOptions", "SMBibliographyStyle"):
         assert cs("renewcommand{" + cs(name) + "}") in text
-    for entrytype in ("book", "article", "online", "report"):
+    for entrytype in ("book", "article", "incollection", "inproceedings", "inbook", "thesis", "unpublished",
+                      "collection", "proceedings", "manual", "misc", "online", "report"):
         assert cs("DeclareBibliographyDriver{" + entrytype + "}") in text
 
 
 def test_the_default_format_adds_the_no_doi_and_journal_citation_commands():
     text = (Path(__file__).resolve().parents[1] / "latex" / "SlideMage_citation_default.tex").read_text(encoding="utf-8")
-    for name in ("fullcitenodoi", "parenciteplusjournal", "textciteplusjournal"):
+    assert "\\NewDocumentCommand{\\fullcitenodoi}" in text
+    for name in ("parenciteplusjournal", "textciteplusjournal"):
         assert "\\DeclareCiteCommand{\\" + name + "}" in text
 
 
 def test_every_house_driver_prints_the_ab_letter_after_the_year():
     # two works by the same authors in one year are told apart as 2025a / 2025b, as in the citations in the text
-    from slidemage import slide_preview
     year = cs("printfield{year}")
-    for text in (read("latex", "SlideMage_citation_default.tex"), bibliography_house.FULL_TEXT,
-                 slide_preview.GENERIC_PREAMBLE):
-        assert text.count(year) == 4 == text.count(year + cs("printfield{extradate}"))
+    for text in (read("latex", "SlideMage_citation_default.tex"), bibliography_house.FULL_TEXT):
+        assert text.count(year) == 13 == text.count(year + cs("printfield{extradate}"))

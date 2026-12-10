@@ -164,31 +164,8 @@ def _sweep_stale_previews(ctx: project.ProjectContext) -> None:
 # institution/aspect ratio as decks/test.tex, plus a bibliography setup
 # (below) that decks/test.tex itself doesn't need.
 #
-# Bibliography (biblatex + biber) -- same setup and house citation-driver
-# customization (book/article/online/report) as decks/t-Uni-FM2-2027s.tex
-# and decks/t-Uni-IA2-2026w.tex, which copy this same block verbatim
-# between each other already (see either deck's own extensive comments for
-# the reasoning behind every piece of it) -- this makes a third call site,
-# copied the same way rather than factored out, per those decks' own
-# comment on when that'd be worth doing. Added 2026-07-24 (direct
-# instruction: "check and fix why references are not properly rendered
-# when I render just a single slide from the slide edit tab") -- without
-# this, \textcite{}/\fullcite{} are simply undefined here, which
-# nonstopmode mode doesn't treat as fatal: it skips the undefined command
-# and keeps going, so the citation text just silently goes missing from
-# the rendered PDF rather than the render failing outright (confirmed
-# directly, before this fix, by test-rendering a citation-using slide this
-# way and inspecting both the resulting PDF and the raw compile log).
-#
-# The bib path is hardcoded as ../SlideMage.bib, not those two decks' own
-# \IfFileExists compile-from-either-location cascade -- this wrapper is
-# always written to decks/ and always compiled with that as its cwd (via
-# latexmk's own $do_cd), so the one correct relative path is knowable up
-# front, the same fix already established for the identical class of
-# problem in archive.py (see SlideMage/README.md's "Archiving and
-# biblatex don't mix" section for why the cascade itself is actively
-# wrong, not just unnecessary, here: it was confirmed to make biber
-# silently veto itself).
+# Bibliography: \SMUseBibliography, as in a deck, so a preview prints citations in the format the decks use.
+# The path is ../SlideMage.bib: this wrapper is written to decks/ and compiled there, and biber needs the real path.
 GENERIC_PREAMBLE = r"""\documentclass[aspectratio=169]{beamer}
 \makeatletter
 \def\input@path{{../}}
@@ -196,61 +173,7 @@ GENERIC_PREAMBLE = r"""\documentclass[aspectratio=169]{beamer}
 \graphicspath{{../}}
 \input{SlideMage_template_slidemage}
 
-\usepackage[style=authoryear, backend=biber, giveninits=true, uniquename=init, uniquelist=false, maxcitenames=3, mincitenames=1, maxbibnames=3, minbibnames=1]{biblatex}
-\addbibresource{../SlideMage.bib}
-
-\DeclareNameAlias{author}{family-given}
-\renewcommand*{\multinamedelim}{\addcomma\space}
-\renewcommand*{\finalnamedelim}{\addcomma\space}
-\DeclareFieldFormat{title}{#1}
-\DeclareFieldFormat[article]{title}{#1}
-\DeclareFieldFormat{pages}{#1}
-
-\DeclareBibliographyDriver{book}{%
-	\printnames{author}\addcomma\space
-	\printfield{year}\printfield{extradate}\addperiod\space
-	\textquotedblleft\printfield{title}\textquotedblright\addcomma\space
-	\iffieldundef{edition}{}{\printfield{edition}\addcomma\space}%
-	\printlist{publisher}%
-	\addperiod
-	\newunit
-	\finentry}
-
-\DeclareBibliographyDriver{article}{%
-	\printnames{author}\addcomma\space
-	\printfield{year}\printfield{extradate}\addperiod\space
-	\textquotedblleft\printfield{title}\textquotedblright\addcomma\space
-	\printfield{journaltitle}\space
-	\printfield{volume}%
-	\iffieldundef{number}{}{(\printfield{number})}%
-	\iffieldundef{pages}{}{\addcomma\space\printfield{pages}}%
-	\iffieldundef{doi}%
-		{\iffieldundef{url}{}{\addcomma\space\href{\thefield{url}}{\thefield{url}}}}%
-		{\addcomma\space\href{https://doi.org/\thefield{doi}}{https://doi.org/\thefield{doi}}}%
-	\addperiod
-	\newunit
-	\finentry}
-
-\DeclareBibliographyDriver{online}{%
-	\printnames{author}\addcomma\space
-	\printfield{year}\printfield{extradate}\addperiod\space
-	\textquotedblleft\printfield{title}\textquotedblright\addcomma\space
-	\iffieldundef{organization}{}{\printfield{organization}\addcomma\space}%
-	\iffieldundef{url}{}{\href{\thefield{url}}{\thefield{url}}}%
-	\iffieldundef{note}{}{\addcomma\space\printfield{note}}%
-	\addperiod
-	\newunit
-	\finentry}
-
-\DeclareBibliographyDriver{report}{%
-	\printnames{author}\addcomma\space
-	\printfield{year}\printfield{extradate}\addperiod\space
-	\textquotedblleft\printfield{title}\textquotedblright\addcomma\space
-	\iflistundef{institution}{}{\printlist{institution}\space}%
-	\iffieldundef{type}{}{\printfield{type}}%
-	\addperiod
-	\newunit
-	\finentry}
+\SMUseBibliography[../SlideMage.bib]
 
 \newcommand{\FooterText}{Slide preview}
 \begin{document}

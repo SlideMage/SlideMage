@@ -81,6 +81,8 @@ FULL_TEXT = r"""% Bibliography (SlideMage v5.32.0, 2026-10-07, direct instructio
 % entry exercising this branch).
 \DeclareFieldFormat{title}{##1}
 \DeclareFieldFormat[article]{title}{##1}
+\DeclareFieldFormat[inbook,incollection,inproceedings,patent,thesis,unpublished]{title}{##1}
+\DeclareFieldFormat{booktitle}{##1}
 % Drop the automatic "pp." prefix biblatex adds to page ranges by default --
 % needed by rock1986 (SlideMage.bib), the first @article entry.
 \DeclareFieldFormat{pages}{##1}
@@ -100,29 +102,160 @@ FULL_TEXT = r"""% Bibliography (SlideMage v5.32.0, 2026-10-07, direct instructio
 % `2023. -- immediate commands sidestep that entirely since every field used
 % here is either always present (author/year/title/publisher) or already
 % explicitly guarded by \iffieldundef (edition, doi/url, number).
+% Every driver ends the same way: the DOI, if there is one, comes last, after a comma, linked to doi.org. A URL
+% stands in for a missing DOI. SMnames: the authors; without authors the editors, marked "(ed.)" / "(eds.)".
+\providecommand*{\SMfinaldot}{\addperiod}
+\newbibmacro*{SMend}{%
+	\iffieldundef{doi}{}{\addcomma\space\href{https://doi.org/\thefield{doi}}{https://doi.org/\thefield{doi}}}%
+	\SMfinaldot}
+\newbibmacro*{SMurl}{%
+	\iffieldundef{doi}{\iffieldundef{url}{}{\addcomma\space\href{\thefield{url}}{\thefield{url}}}}{}}
+\newbibmacro*{SMnames}{%
+	\ifnameundef{author}
+		{\ifnameundef{editor}{}{\printnames[family-given]{editor}\addspace
+			\mkbibparens{\ifnumgreater{\value{editor}}{1}{\bibstring{editors}}{\bibstring{editor}}}\addcomma\space}}
+		{\printnames{author}\addcomma\space}}
 \DeclareBibliographyDriver{book}{%
-	\printnames{author}\addcomma\space
+	\usebibmacro{SMnames}%
 	\printfield{year}\printfield{extradate}\addperiod\space
 	\textquotedblleft\printfield{title}\textquotedblright\addcomma\space
 	\iffieldundef{edition}{}{\printfield{edition}\addcomma\space}%
 	\printlist{publisher}%
 	\iflistundef{location}{}{\addcomma\space\printlist{location}}%
 	\iffieldundef{isbn}{}{\addcomma\space ISBN\space\printfield{isbn}}%
-	\addperiod
+	\usebibmacro{SMurl}%
+	\usebibmacro{SMend}%
 	\newunit
 	\finentry}
 \DeclareBibliographyDriver{article}{%
-	\printnames{author}\addcomma\space
+	\usebibmacro{SMnames}%
 	\printfield{year}\printfield{extradate}\addperiod\space
 	\textquotedblleft\printfield{title}\textquotedblright\addcomma\space
 	\printfield{journaltitle}\space
 	\printfield{volume}%
 	\iffieldundef{number}{}{(\printfield{number})}%
 	\iffieldundef{pages}{}{\addcomma\space\printfield{pages}}%
-	\iffieldundef{doi}%
-		{\iffieldundef{url}{}{\addcomma\space\href{\thefield{url}}{\thefield{url}}}}%
-		{\addcomma\space\href{https://doi.org/\thefield{doi}}{https://doi.org/\thefield{doi}}}%
-	\addperiod
+	\usebibmacro{SMurl}%
+	\usebibmacro{SMend}%
+	\newunit
+	\finentry}
+\DeclareBibliographyDriver{incollection}{%
+	\printnames{author}\addcomma\space
+	\textquotedblleft\printfield{title}\textquotedblright\addcomma\space
+	in\addcolon\space
+	\ifnameundef{editor}{}{\printnames[family-given]{editor}\addcomma\space}%
+	\printfield{year}\printfield{extradate}\addperiod\space
+	\textquotedblleft\printfield{booktitle}\textquotedblright
+	\iffieldundef{edition}{}{\addcomma\space\printfield{edition}}%
+	\iflistundef{publisher}{}{\addcomma\space\printlist{publisher}}%
+	\iflistundef{location}{}{\addcomma\space\printlist{location}}%
+	\iffieldundef{pages}{}{\addcomma\space\printfield{pages}}%
+	\usebibmacro{SMurl}%
+	\usebibmacro{SMend}%
+	\newunit
+	\finentry}
+\DeclareBibliographyDriver{inproceedings}{%
+	\printnames{author}\addcomma\space
+	\textquotedblleft\printfield{title}\textquotedblright\addcomma\space
+	in\addcolon\space
+	\ifnameundef{editor}{}{\printnames[family-given]{editor}\addcomma\space}%
+	\printfield{year}\printfield{extradate}\addperiod\space
+	\textquotedblleft\printfield{booktitle}\textquotedblright
+	\iffieldundef{edition}{}{\addcomma\space\printfield{edition}}%
+	\iflistundef{publisher}{}{\addcomma\space\printlist{publisher}}%
+	\iflistundef{location}{}{\addcomma\space\printlist{location}}%
+	\iffieldundef{pages}{}{\addcomma\space\printfield{pages}}%
+	\usebibmacro{SMurl}%
+	\usebibmacro{SMend}%
+	\newunit
+	\finentry}
+% A part of a book: after "in:" the book's author, else its editor, else the part's own author.
+\DeclareBibliographyDriver{inbook}{%
+	\printnames{author}\addcomma\space
+	\textquotedblleft\printfield{title}\textquotedblright\addcomma\space
+	in\addcolon\space
+	\ifnameundef{bookauthor}
+		{\ifnameundef{editor}{\printnames[family-given]{author}}{\printnames[family-given]{editor}}}
+		{\printnames[family-given]{bookauthor}}\addcomma\space
+	\printfield{year}\printfield{extradate}\addperiod\space
+	\textquotedblleft\printfield{booktitle}\textquotedblright
+	\iffieldundef{edition}{}{\addcomma\space\printfield{edition}}%
+	\iflistundef{publisher}{}{\addcomma\space\printlist{publisher}}%
+	\iflistundef{location}{}{\addcomma\space\printlist{location}}%
+	\iffieldundef{pages}{}{\addcomma\space\printfield{pages}}%
+	\usebibmacro{SMurl}%
+	\usebibmacro{SMend}%
+	\newunit
+	\finentry}
+\DeclareBibliographyDriver{thesis}{%
+	\usebibmacro{SMnames}%
+	\printfield{year}\printfield{extradate}\addperiod\space
+	\textquotedblleft\printfield{title}\textquotedblright
+	\addcomma\space
+	\iffieldundef{type}{Thesis}{\iffieldequalstr{type}{phdthesis}{Doctoral thesis}{\printfield{type}}}%
+	\iflistundef{institution}{}{\addcomma\space\printlist{institution}}%
+	\iflistundef{location}{}{\addcomma\space\printlist{location}}%
+	\usebibmacro{SMurl}%
+	\usebibmacro{SMend}%
+	\newunit
+	\finentry}
+\DeclareBibliographyDriver{unpublished}{%
+	\usebibmacro{SMnames}%
+	\printfield{year}\printfield{extradate}\addperiod\space
+	\textquotedblleft\printfield{title}\textquotedblright
+	\iffieldundef{howpublished}{}{\addcomma\space\printfield{howpublished}}%
+	\iffieldundef{note}{}{\addcomma\space\printfield{note}}%
+	\usebibmacro{SMurl}%
+	\usebibmacro{SMend}%
+	\newunit
+	\finentry}
+\DeclareBibliographyDriver{collection}{%
+	\usebibmacro{SMnames}%
+	\printfield{year}\printfield{extradate}\addperiod\space
+	\textquotedblleft\printfield{title}\textquotedblright
+	\iffieldundef{edition}{}{\addcomma\space\printfield{edition}}%
+	\iflistundef{publisher}{}{\addcomma\space\printlist{publisher}}%
+	\iflistundef{location}{}{\addcomma\space\printlist{location}}%
+	\usebibmacro{SMurl}%
+	\usebibmacro{SMend}%
+	\newunit
+	\finentry}
+\DeclareBibliographyDriver{proceedings}{%
+	\usebibmacro{SMnames}%
+	\printfield{year}\printfield{extradate}\addperiod\space
+	\textquotedblleft\printfield{title}\textquotedblright
+	\iflistundef{organization}{}{\addcomma\space\printlist{organization}}%
+	\iflistundef{publisher}{}{\addcomma\space\printlist{publisher}}%
+	\iflistundef{location}{}{\addcomma\space\printlist{location}}%
+	\usebibmacro{SMurl}%
+	\usebibmacro{SMend}%
+	\newunit
+	\finentry}
+\DeclareBibliographyDriver{manual}{%
+	\ifboolexpr{test {\ifnameundef{author}} and test {\ifnameundef{editor}}}
+		{\iflistundef{organization}{}{\printlist{organization}\addcomma\space}}
+		{\usebibmacro{SMnames}}%
+	\printfield{year}\printfield{extradate}\addperiod\space
+	\textquotedblleft\printfield{title}\textquotedblright
+	\iffieldundef{edition}{}{\addcomma\space\printfield{edition}}%
+	\ifboolexpr{test {\ifnameundef{author}} and test {\ifnameundef{editor}}}{}
+		{\iflistundef{organization}{}{\addcomma\space\printlist{organization}}}%
+	\iflistundef{publisher}{}{\addcomma\space\printlist{publisher}}%
+	\iflistundef{location}{}{\addcomma\space\printlist{location}}%
+	\iffieldundef{howpublished}{}{\addcomma\space\printfield{howpublished}}%
+	\usebibmacro{SMurl}%
+	\usebibmacro{SMend}%
+	\newunit
+	\finentry}
+\DeclareBibliographyDriver{misc}{%
+	\usebibmacro{SMnames}%
+	\printfield{year}\printfield{extradate}\addperiod\space
+	\textquotedblleft\printfield{title}\textquotedblright
+	\iffieldundef{howpublished}{}{\addcomma\space\printfield{howpublished}}%
+	\iflistundef{organization}{}{\addcomma\space\printlist{organization}}%
+	\iffieldundef{url}{}{\addcomma\space\href{\thefield{url}}{\thefield{url}}}%
+	\iffieldundef{note}{}{\addcomma\space\printfield{note}}%
+	\usebibmacro{SMend}%
 	\newunit
 	\finentry}
 % For an online/web resource (a Flickr photo, a web page, ...) that isn't a
@@ -142,13 +275,13 @@ FULL_TEXT = r"""% Bibliography (SlideMage v5.32.0, 2026-10-07, direct instructio
 %   https://www.flickr.com/photos/bon_appetit/24901189243,
 %   accessed: 07.07.2026, CC BY SA 2.0.
 \DeclareBibliographyDriver{online}{%
-	\printnames{author}\addcomma\space
+	\usebibmacro{SMnames}%
 	\printfield{year}\printfield{extradate}\addperiod\space
 	\textquotedblleft\printfield{title}\textquotedblright\addcomma\space
-	\iffieldundef{organization}{}{\printfield{organization}\addcomma\space}%
+	\iflistundef{organization}{}{\printlist{organization}\addcomma\space}%
 	\iffieldundef{url}{}{\href{\thefield{url}}{\thefield{url}}}%
 	\iffieldundef{note}{}{\addcomma\space\printfield{note}}%
-	\addperiod
+	\usebibmacro{SMend}%
 	\newunit
 	\finentry}
 % For a working paper/technical report -- the gap the "online" driver's own
@@ -180,17 +313,31 @@ FULL_TEXT = r"""% Bibliography (SlideMage v5.32.0, 2026-10-07, direct instructio
 % a list field is undefined behavior even when the `\if...undef` guard
 % around it is fixed).
 \DeclareBibliographyDriver{report}{%
-	\printnames{author}\addcomma\space
+	\usebibmacro{SMnames}%
 	\printfield{year}\printfield{extradate}\addperiod\space
 	\textquotedblleft\printfield{title}\textquotedblright\addcomma\space
 	\iflistundef{institution}{}{\printlist{institution}\space}%
 	\iffieldundef{type}{}{\printfield{type}}%
-	\iffieldundef{doi}{}{%
-		\iffieldundef{type}{\iflistundef{institution}{}{\unskip\addcomma\space}}{\addcomma\space}%
-		\href{https://doi.org/\thefield{doi}}{https://doi.org/\thefield{doi}}}%
-	\addperiod
+	\usebibmacro{SMurl}%
+	\usebibmacro{SMend}%
 	\newunit
 	\finentry}
+% The remaining entry types take the nearest format above.
+\DeclareBibliographyAlias{booklet}{manual}
+\DeclareBibliographyAlias{mvbook}{book}
+\DeclareBibliographyAlias{bookinbook}{inbook}
+\DeclareBibliographyAlias{suppbook}{inbook}
+\DeclareBibliographyAlias{mvcollection}{collection}
+\DeclareBibliographyAlias{reference}{collection}
+\DeclareBibliographyAlias{mvreference}{collection}
+\DeclareBibliographyAlias{suppcollection}{incollection}
+\DeclareBibliographyAlias{inreference}{incollection}
+\DeclareBibliographyAlias{mvproceedings}{proceedings}
+\DeclareBibliographyAlias{periodical}{misc}
+\DeclareBibliographyAlias{suppperiodical}{article}
+\DeclareBibliographyAlias{patent}{misc}
+\DeclareBibliographyAlias{dataset}{misc}
+\DeclareBibliographyAlias{software}{misc}
 }
 """
 
