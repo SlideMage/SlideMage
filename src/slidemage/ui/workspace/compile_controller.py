@@ -45,7 +45,10 @@ class _Worker(QThread):
 
 class CompileController(QObject):
     preview_progress = Signal(object)  # occurrence/view progress from the preview worker
-    log = Signal(str)            # any thread: a line for the Log drawer, the progress and the rows
+    log = Signal(str)            # any thread: a line for the Log drawer
+    # any thread: a line of the run itself. It also moves the progress and the rows; a preview rendered
+    # while the run goes on writes to `log` only, or it would count as the compile's own passes
+    run_log = Signal(str)
     started = Signal(object)     # the RunStatus of a new run
     changed = Signal()           # progress or a row moved, or the worker ended
     ended = Signal()             # the worker has ended: the slot is free
@@ -67,7 +70,8 @@ class CompileController(QObject):
         self._on_done: Optional[Callable[[Any], None]] = None
         self._result: Any = None
         self._trace: Optional[status_trace.StatusTrace] = None    # what the card showed, and when (debug log)
-        self.log.connect(self._feed)
+        self.run_log.connect(self._feed)
+        self.run_log.connect(self.log)
         self.preview_progress.connect(self._preview_progress)
 
     @property
@@ -99,9 +103,9 @@ class CompileController(QObject):
 
         def target() -> None:
             try:
-                self._result = work(self.log.emit, cancel)
+                self._result = work(self.run_log.emit, cancel)
             except Exception as exc:  # noqa: BLE001 -- reported, the slot must still be freed
-                self.log.emit(f"*** {failure} failed: {exc} ***")
+                self.run_log.emit(f"*** {failure} failed: {exc} ***")
 
         self.worker = _Worker(target)
         self.started.emit(self.run)

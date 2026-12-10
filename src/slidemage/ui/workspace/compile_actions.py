@@ -63,7 +63,7 @@ def ask_to_stop(window) -> None:
 def stop_now(window) -> None:
     """Stop the run without asking (the chat's Stop does; the job panel's asks first)."""
     if window.compile.running:
-        window.log(compile_log.stop_requested())
+        window.compile.run_log.emit(compile_log.stop_requested())
         window.compile.stop()
 
 
