@@ -125,6 +125,53 @@ def test_header_regeneration_allows_updates_and_preserves_user_edits(tmp_path, b
     assert plan(root, bundle) == {}
 
 
+def test_line_endings_and_header_blocks_are_not_edits(tmp_path, bundle):
+    # v1.3.1 copied 52 untouched manual slides to slides of the user's own: CRLF copies, other header blocks.
+    _, example = bundle
+    one = "slides/1aa-EN-One-current.tex"
+    write(example / one, "%% Included in decks: slidemage-manual, slidemage-workshop\n%%\n\noriginal\n")
+    root = make_project(tmp_path, bundle)
+    (root / one).write_bytes(b"%% Included in decks: slidemage-manual\r\n%%\r\n\r\noriginal\r\n")
+    assert plan(root, bundle) == {}
+    write(example / one, "%% Included in decks: slidemage-manual, slidemage-workshop\n%%\n\nupstream\n")
+    manual = plan(root, bundle)[MANUAL]
+    assert manual.update == [one] and manual.kept == []
+
+
+def test_a_raw_baseline_from_before_v1_3_2_still_recognizes_an_untouched_slide(tmp_path, bundle):
+    # The recorded hash is of the old bundle's bytes: CRLF, and a header naming the old manual-copy deck.
+    import hashlib
+
+    _, example = bundle
+    one, two = "slides/1aa-EN-One-current.tex", "slides/1bb-EN-Two-current.tex"
+    root = make_project(tmp_path, bundle)
+    old = b"%% Included in decks: slidemage-manual, slidemage-manual-copy\r\n%%\r\n\r\nslide v1\r\n"
+    manifest = bundled_copies.read_manifest(root)
+    manifest[MANUAL]["files"][one] = manifest[MANUAL]["files"][two] = hashlib.sha256(old).hexdigest()
+    bundled_copies.write_manifest(root, manifest)
+    (root / one).write_bytes(old.replace(b", slidemage-manual-copy", b""))       # SlideMage's own header
+    (root / two).write_bytes(old.replace(b"slide v1", b"my own words"))
+    for name in (one, two):
+        write(example / name, "%% Included in decks: slidemage-manual, slidemage-workshop\n%%\n\nslide v2\n")
+    manual = plan(root, bundle)[MANUAL]
+    assert manual.update == [one] and manual.kept == [two]
+    bundled_copies.apply_update(ProjectContext.at(root), manual, "v1.3.2", now=NOW)
+    assert bundled_copies.read_manifest(root)[MANUAL]["files"][one].startswith(bundled_copies.HASH_PREFIX)
+
+
+def test_many_rescued_slides_are_counted_and_listed_in_the_details(qapp, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+
+    from slidemage.ui.workspace import maintenance
+
+    shown = []
+    monkeypatch.setattr(QMessageBox, "exec", lambda box: shown.append((box.text(), box.detailedText())))
+    lines = [f"Your changed 1a{i}-EN-X is now your own slide b{i}-EN-X" for i in range(30)]
+    maintenance.show_rescued_manual_slides(None, lines)
+    text, details = shown[0]
+    assert "30 manual slides" in text and lines[0] not in text and details == "\n\n".join(lines)
+
+
 def test_a_file_the_user_deleted_stays_deleted(tmp_path, bundle):
     _, example = bundle
     root = make_project(tmp_path, bundle)
