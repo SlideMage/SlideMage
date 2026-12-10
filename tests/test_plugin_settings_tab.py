@@ -553,6 +553,38 @@ def test_installing_from_a_file_leaves_the_tab_where_it_is(app, qapp, tmp_path, 
     area.close()
 
 
+@pytest.mark.parametrize("loaded", [True, False])
+def test_removing_a_plugin_leaves_the_tab_where_it_is(app, qapp, tmp_path, monkeypatch, loaded):
+    """Remove rebuilds the rows and the restart banner appears above them: the Plugins section stays where it was
+    on screen (user, 2026-12-10: removing a plugin threw the tab back up)."""
+    installer.install(zip_plugin(tmp_path))
+    installer._changed.clear()
+    if loaded:
+        load_plugins()
+    answer(monkeypatch, True)
+    app.project = ProjectContext.at(app.project.root)
+    app.set_dark_mode = app.set_autosave = app.set_tab_width_chars = app.set_hover_help = lambda *args: None
+    sheet = SettingsSheet(app, tab=PLUGINS)
+    sheet._plugins_area.setFixedHeight(220)
+    sheet.show()
+    sheet.activateWindow()
+    qapp.processEvents()
+    tab, bar = sheet.plugins, sheet._plugins_area.verticalScrollBar()
+
+    def on_screen() -> int:
+        return tab.plugins_heading.mapTo(tab, tab.plugins_heading.rect().topLeft()).y() - bar.value()
+
+    button = tab.rows["hello"].remove_button
+    bar.setValue(max(1, button.mapTo(tab, button.rect().topLeft()).y() - 60))
+    where = on_screen()
+    button.setFocus()
+    button.click()
+    qapp.processEvents()
+    assert "is removed" in tab.plugin_status.text() and tab.banner.isVisibleTo(tab)
+    assert on_screen() == where
+    sheet.close()
+
+
 def test_a_change_waiting_for_a_restart_is_offered_under_the_plugins_too(app, qapp, monkeypatch):
     """The restart banner is at the top; the Plugins section offers the restart too, so nothing scrolls there."""
     load_dev(monkeypatch, "hello")

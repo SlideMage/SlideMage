@@ -42,12 +42,13 @@ import logging
 import re
 import shutil
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
 from typing import NamedTuple, Optional
 
-from PySide6.QtCore import QTimer, QUrl
+from PySide6.QtCore import QEvent, QPoint, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout,
                                QInputDialog, QLabel, QLineEdit, QMessageBox, QPlainTextEdit,
@@ -897,8 +898,9 @@ class PluginsTab(Page):
         self.new_theme_button.setToolTip("Make a theme of your own in this project from one SlideMage ships, and open "
                                          "it with the theme form")
         self.new_theme_button.clicked.connect(self.new_theme_from_dialog)
-        layout.addWidget(title_line([self._heading("Themes")], [self.new_theme_button, self.theme_file_button,
-                                                                self.github_button]))
+        self.themes_heading = title_line([self._heading("Themes")], [self.new_theme_button, self.theme_file_button,
+                                                                     self.github_button])
+        layout.addWidget(self.themes_heading)
         # What a section's buttons and rows are doing and did, under its heading rather than in the status line at
         # the top, so the tab stays scrolled where the user clicked (user, 2026-12-06 and 2026-12-07).
         self.theme_status = self._section_status(layout)
@@ -916,8 +918,9 @@ class PluginsTab(Page):
         self.citation_file_button.clicked.connect(self.add_citation_file_from_dialog)
         self.citation_github_button = Button("Add from GitHub…", compact=True)
         self.citation_github_button.clicked.connect(self.add_citation_from_dialog)
-        layout.addWidget(title_line([self._heading("Citation formats")],
-                                    [self.citation_file_button, self.citation_github_button]))
+        self.citations_heading = title_line([self._heading("Citation formats")],
+                                            [self.citation_file_button, self.citation_github_button])
+        layout.addWidget(self.citations_heading)
         self.citation_status = self._section_status(layout)
         self._citations_box = QVBoxLayout()
         self._citations_box.setSpacing(LIST_GAP)
@@ -1304,8 +1307,9 @@ class PluginsTab(Page):
         except themes.ThemeError as exc:
             self._say(str(exc), error=True)
             return
-        self._say(f"The theme {name} is removed.")
-        self.refresh_themes()
+        with self._keeping_place(self.themes_heading):
+            self._say(f"The theme {name} is removed.")
+            self.refresh_themes()
 
     # -- themes from GitHub
 
@@ -1505,8 +1509,9 @@ class PluginsTab(Page):
         except citations.CitationError as exc:
             self._say(str(exc), error=True)
             return
-        self._say(f"The citation format {name} is removed.")
-        self.refresh_citations()
+        with self._keeping_place(self.citations_heading):
+            self._say(f"The citation format {name} is removed.")
+            self.refresh_citations()
 
     def add_citation_file_from_dialog(self) -> None:
         path = _pick_file(self, "Add a citation format", CITATION_FILES)
@@ -1620,6 +1625,33 @@ class PluginsTab(Page):
             area = area.parentWidget()
         if area is not None:
             area.verticalScrollBar().setValue(0)
+
+    @contextmanager
+    def _keeping_place(self, heading: QWidget) -> Iterator[None]:
+        """Rebuild rows with `heading`'s section staying where it is on screen. The clicked button goes with its
+        row, so the focus is taken off it first (Qt would move it along the tab), and the scroll position is set
+        again afterwards: the shorter list in between clamps it, and the restart banner appearing above shifts
+        everything (user, 2026-12-10: removing a plugin threw the tab back up)."""
+        area = self.parentWidget()
+        while area is not None and not isinstance(area, QScrollArea):
+            area = area.parentWidget()
+        if area is None:
+            yield
+            return
+        bar = area.verticalScrollBar()
+        offset = heading.mapTo(self, QPoint()).y() - bar.value()
+        focused = QApplication.focusWidget()
+        if focused is not None and self.isAncestorOf(focused):
+            focused.clearFocus()
+        yield
+        # Now, not at the next turn of the event loop: lay the new rows out and let the scroll area size the tab to
+        # them, so the scroll range reaches the old place.
+        for widget in self.findChildren(QWidget):       # a new row is only shown, and so only measured, by a queued
+            QApplication.sendPostedEvents(widget, QEvent.Type.MetaCall)        # call of its layout
+        self.body.invalidate()
+        self.body.activate()
+        QApplication.sendEvent(area, QEvent(QEvent.Type.LayoutRequest))
+        bar.setValue(heading.mapTo(self, QPoint()).y() - offset)
 
     # -- TeX needs (tex_needs_ui.py)
 
@@ -1786,8 +1818,9 @@ class PluginsTab(Page):
             self._say(str(exc), error=True)
             return
         updates.forget_choices(plugin_id)
-        self._say(f"{name} is removed. It stops with the next start.")
-        self.refresh()
+        with self._keeping_place(self.plugins_heading):
+            self._say(f"{name} is removed. It stops with the next start.")
+            self.refresh()
 
     def show_details(self, plugin_id: str, text: str) -> None:
         TextSheet(f"Why {plugin_id} did not load", text, self).exec()
