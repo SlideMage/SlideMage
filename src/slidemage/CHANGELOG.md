@@ -5691,3 +5691,74 @@ NEW: Fixes for the manual's slides, plugin manual slides and image credits.
 - An image source with an underscore, #, & or % (a file name, "R&D", "50%") no longer stops the slide from rendering.
 - Plugin updates now bring corrected picture credits along.
 - A plugin or theme update that corrects the description or credit of one of its manual pictures now brings the correction into your project.
+
+v1.3.2 (2026-12-10, release of 6 changes): One SlideMage per project, plain citation formats for every source type, and fixes.
+
+New (direct request: one SlideMage per project, a project picker when the project is already open elsewhere): One SlideMage per project (instances.py). A process claims its project before its window opens: an OS lock
+(filelock.build_lock) on <config>/instances/<project id>.lock, held for the life of the process (a crash releases
+it too), with <project id>.json beside it naming the process, its local server and its program. When another
+SlideMage holds the project, cli.py (_claim_project) shows the project picker (OpenProjectSheet, new `blocked`
+argument) instead of opening it a second time. The picker, at startup and from "Open project…", marks a project
+open in another window ("open in another window"), turns its row off and refuses it through "Open folder…" as
+well; "Go to that window" asks the other SlideMage over a QLocalServer (instances.serve, bring_forward) to bring
+its window to the front (WorkspaceWindow.bring_to_front) and ends this one. Two different projects still open side
+by side. A restart on the same project (an update, new plugins) starts the new process before the old one has
+ended: relaunch_with_project names the old process in SLIDEMAGE_RELAUNCHED_FROM, and the new one waits up to 60 s
+for that process's claim instead of showing the picker. The update helper of the folder build
+(updater.swap_script, spawn_folder_swap) now waits for every SlideMage window of the same installation, not only
+the one that installed the update, since those keep the folder in use and the swap failed; the "Update installed"
+question names the other open projects. Tests: tests/test_instances.py.
+
+Fixed (direct request: the plugin manual slides were missing from the manual after updating to 1.3.1): In a real project every extension entry of `.slidemage/bundled_copies.json` had lost its slides (files and deck
+lines) while the slide files stayed in `slides/`. extension_sync._taken_ids then counted them as slides of the user's
+own with the extension's ids, so the extensions were left out of Part C of the manual deck for good (the run that
+lost them could not be found in the logs; 1.3.0 and 1.3.1 both plan the intact state correctly). A slide file named
+exactly as one of the extension's own is now the extension's even when its entry does not list it, so such a
+project repairs itself at the next start; one that differs from the package (an older version) is replaced, with a
+backup, instead of being copied to a slide of the user's own (rescue_changed_manual). Tests in
+tests/test_extension_sync.py.
+
+Fixed (direct request: opening a project with 1.3.1 copied 52 untouched manual slides to slides of the user's own): bundled_copies compared a project's manual files with their recorded baseline by the hash of the raw bytes (a
+slide's file also with the bundled "Included in decks" line in place of its own). In a real project the copies had
+CRLF endings and SlideMage's own header blocks, while the baseline's header named the old slidemage-manual-copy
+deck; the bundle now names slidemage-workshop. So none of them matched, all 52 counted as changed by the user, and
+rescue_changed_manual copied each one. New baselines are hashed without line endings and without the header block
+(prefix `v2:`); a baseline recorded before keeps working: it is tried against the file with either line ending and
+with the header blocks the bundled slides had (all 52 slides of that project match). The notice that lists rescued
+slides now gives their number and keeps the list in its scrolling details. Tests in tests/test_bundled_copies.py.
+
+Fixed (direct request: removing a plugin in Settings > Extensions threw the tab back up; installing was fixed in #58): settings_plugins: remove_plugin, remove_theme and remove_citation rebuild their rows inside `PluginsTab._keeping_place`,
+which takes the focus off the clicked button and afterwards puts the section's heading back where it was on screen (the
+rows' rebuild clamped the scroll position, and the restart banner appearing above shifted the page).
+
+Fixed (direct request: the compile popup showed 100% while the deck was still compiling): A preview rendered during a compile writes into the same log, and `compile_progress.BatchProgress` read its
+"PASS: render of" line as the end of the compile job. The compile's worker now logs through
+`CompileController.run_log`, which alone moves the progress and the rows; `window.log` and `CompileController.log`
+only show a line.
+
+Fixed (direct request: chapters and other types were printed in biblatex's own italic style, and "\fullcite{key}, 426" gave a full stop before the comma): latex/SlideMage_citation_default.tex (mirrored in bibliography_house.py and slide_preview.GENERIC_PREAMBLE) has a driver
+for @incollection. The drivers end with \SMfinaldot; \fullcite and \fullcitenodoi print that full stop only when the
+text goes on with something other than a full stop, comma, semicolon or colon.
+
+The default format now has drivers or aliases for every entry type; a DOI is always last. The slide preview calls
+\SMUseBibliography instead of keeping its own copy of the drivers.
+
+NEW: One SlideMage per project, plain citation formats for every source type, and fixes.
+- A project opens in one SlideMage window at a time.
+- Starting SlideMage on a project that is already open in another SlideMage window shows the project picker, so you can open a different project instead, or go to the window that has it.
+- The project picker marks projects that are open in another window, and they can't be opened a second time.
+- An update installs once every SlideMage window is closed, and the update question says which other projects are still open.
+- The manual gets its plugin and theme slides back.
+- When the manual had lost the slides of your plugins and themes, SlideMage puts them back at the next start.
+- Manual updates no longer take untouched slides for your edits.
+- A manual slide that only differs in line endings or in its "Included in decks" line is updated, not copied to a slide of your own.
+- When manual slides you changed are copied, the notice says how many; Show Details lists them.
+- Removing an extension keeps your place in Settings > Extensions.
+- Removing a plugin, theme or citation format no longer moves Settings > Extensions up: the section stays where it was.
+- The compile progress stays right while previews render.
+- A preview rendered during a compile no longer makes the progress popup jump to 100%.
+- Chapters, conference papers, theses and other sources are cited in the same plain style as books and articles.
+- In the default citation format, a chapter reads: authors, "title", in: editors, year. "book", publisher, place, pages.
+- A comma or full stop typed right after a full reference no longer follows the reference's own full stop.
+- A DOI is always at the end of a reference, as a link.
+- A book with editors but no authors names its editors, and an online source names its organization.
