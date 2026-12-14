@@ -102,6 +102,7 @@ def empty_row(layout: QLayout, string: str) -> None:
 class SidePanel(Surface):
     key = ""      # what the host remembers and the picker's menu returns
     title = ""    # the picker's text
+    fills = False  # the panel takes the card's spare height (its content then decides where the space goes)
 
     dirty_changed = Signal(bool)   # the panel has (no) pending edits
 
@@ -160,6 +161,7 @@ class SidePanel(Surface):
                 self.body.addWidget(text(
                     "This deck has no slide list." if self.state.deck is not None and self.state.deck.is_test_deck
                     else "Select a slide in the list.", q.DETAILS_LABEL))
+                self.body.addStretch(1)
         finally:
             self._row_now = None
 
