@@ -1188,8 +1188,9 @@ class _Scrim(QWidget):
 
 class PopoverMenu(Popover):
     """Popup list of actions with an optional right-hand metadata column
-    (shortcut, count, date). `triggered(key)` fires on click or Enter, then
-    the menu closes. Rows are added with add_item/add_header/add_separator
+    (shortcut, count, date). On a click or Enter the menu closes, and `triggered(key)` fires on the
+    next turn of the event loop, once the popup is gone: a dialog it opens then gets the mouse (on Wayland,
+    one opened while the popup still held it took no clicks and froze the desktop, 2026-12-14). Rows are added with add_item/add_header/add_separator
     before popup_below()/popup_at().
 
     add_column() starts a further column and add_footer() a footer row below the columns (items and a
@@ -1204,9 +1205,11 @@ class PopoverMenu(Popover):
     `triggered` here. Opening it by keyboard (▸/Enter, ◂/Esc) is not supported yet."""
 
     triggered = Signal(str)
+    _chosen = Signal(str)     # queued on to `triggered`
 
     def __init__(self, parent: QWidget | None = None, *, min_width: int = 220, focus_first: bool = False) -> None:
         super().__init__(parent, min_width=min_width)
+        self._chosen.connect(self.triggered, Qt.ConnectionType.QueuedConnection)
         self._layout = self.body
         self._rows: list[MenuRow] = []
         self._row_group: list[int] = []   # the column (the footer last) of each row
@@ -1409,8 +1412,8 @@ class PopoverMenu(Popover):
         if key in self._submenus:
             self._toggle_flyout(key)
             return
+        self._chosen.emit(key)    # first: posted before the close's deleteLater, so it is delivered
         self.close()
-        self.triggered.emit(key)
 
     def _toggle_flyout(self, key: str) -> None:
         self._flyout_timer.stop()          # a pending hover must not open (or fold) what a click has just decided
