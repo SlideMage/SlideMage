@@ -94,9 +94,12 @@ def test_popover_menu_triggers_and_skips_disabled(theme):
     QTest.keyClick(menu, Qt.Key.Key_Down)
     QTest.keyClick(menu, Qt.Key.Key_Down)  # skips the disabled row
     QTest.keyClick(menu, Qt.Key.Key_Return)
-    assert seen == ["b"] and not menu.isVisible()
+    assert seen == [] and not menu.isVisible()      # closed first: the choice comes once the popup is gone
+    QApplication.processEvents()
+    assert seen == ["b"]
     menu.popup_at(QPoint(10, 10))
     QTest.mouseClick(menu._rows[0], Qt.MouseButton.LeftButton)
+    QApplication.processEvents()
     assert seen == ["b", "a"]
 
 
@@ -195,8 +198,13 @@ def test_flyout_escape_returns_to_the_menu_and_selection_closes_both(submenu):
     assert not flyout.isVisible() and menu.isVisible() and seen == []
     click_row(menu, "sub")
     flyout = menu._flyout
+    shown_then = []
+    menu.triggered.connect(lambda _key: shown_then.append(QApplication.activePopupWidget()))
     click_row(flyout, "y")
-    assert seen == ["y"] and not flyout.isVisible() and not menu.isVisible()
+    assert seen == []
+    for _ in range(2):          # the flyout passes the choice on to the menu, the menu to its receiver
+        QApplication.processEvents()
+    assert seen == ["y"] and shown_then == [None]       # a dialog the choice opens finds no popup holding the mouse
 
 
 def test_clicking_outside_closes_both_popups(theme, qapp):
