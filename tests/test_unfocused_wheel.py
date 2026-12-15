@@ -76,6 +76,31 @@ def test_fields_added_later_lose_wheel_focus(qapp):
     window.close()
 
 
+def test_field_added_later_in_a_page_scrolls_the_page(qapp):
+    window, area, _combo, _spin = _page(qapp)
+    ignore_unfocused_wheel(window)
+    window.show()
+    qapp.processEvents()
+    late = QComboBox()
+    late.addItems(["one", "two"])
+    area.widget().layout().addWidget(late)
+    qapp.processEvents()
+    assert late.focusPolicy() == Qt.FocusPolicy.StrongFocus
+    assert not _wheel(late)
+    assert late.currentIndex() == 0
+    window.close()
+
+
+def test_the_guard_does_not_filter_the_application(qapp, monkeypatch):
+    """An application-wide Python filter crashed PySide on a web view's own Qt objects while Settings was open."""
+    installed = []
+    monkeypatch.setattr(QApplication, "installEventFilter", lambda self, flt: installed.append(flt))
+    window, _area, _combo, _spin = _page(qapp)
+    ignore_unfocused_wheel(window)
+    assert installed == []
+    window.close()
+
+
 def test_settings_sheet_dropdowns_need_a_click(qapp):
     from test_settings_gui import open_sheet
 

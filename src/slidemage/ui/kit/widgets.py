@@ -17,6 +17,7 @@ from pathlib import Path
 import re
 import threading
 import time
+from weakref import WeakSet
 
 import shiboken6
 from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer, Signal
@@ -365,22 +366,34 @@ class DropdownButton(ClickFrame):
 
 
 class _UnfocusedWheelGuard(QObject):
-    """Passes wheel turns over a dropdown or number field without focus on to the page around it."""
+    """Passes wheel turns over a dropdown or number field without focus on to the page around it.
+
+    It filters `window` and the widgets in it, not the application: with an application-wide Python filter, a focus
+    change while Settings was open sent Qt's own objects of a web view (the terminal, the preview) through Python,
+    and PySide crashed wrapping them. A widget added later is watched when its parent reports it polished."""
 
     def __init__(self, window: QWidget) -> None:
         super().__init__(window)
-        self._window = window
+        self._watched: WeakSet[QWidget] = WeakSet()
+        self._watch(window)
+
+    def _watch(self, widget: QWidget) -> None:
+        for each in (widget, *widget.findChildren(QWidget)):
+            if each in self._watched:
+                continue
+            self._watched.add(each)
+            if isinstance(each, (QComboBox, QAbstractSpinBox)):
+                _no_wheel_focus(each)
+            each.installEventFilter(self)
 
     def eventFilter(self, obj: QObject, event: QEvent) -> bool:  # noqa: N802 (Qt API)
         kind = event.type()
-        if kind not in (QEvent.Type.Wheel, QEvent.Type.Polish) or not isinstance(obj, (QComboBox, QAbstractSpinBox)):
+        if kind == QEvent.Type.ChildPolished:
+            child = event.child()
+            if isinstance(child, QWidget):
+                self._watch(child)      # a field built later: Qt gives focus on a wheel turn before any filter runs
             return False
-        if obj.window() is not self._window:
-            return False
-        if kind == QEvent.Type.Polish:
-            _no_wheel_focus(obj)    # a field built later: Qt gives focus on a wheel turn before any filter runs
-            return False
-        if obj.hasFocus():
+        if kind != QEvent.Type.Wheel or not isinstance(obj, (QComboBox, QAbstractSpinBox)) or obj.hasFocus():
             return False
         event.ignore()      # not accepted: Qt passes it to the parents, so the scroll area scrolls
         return True
@@ -396,13 +409,7 @@ def ignore_unfocused_wheel(window: QWidget) -> None:
 
     Without this, scrolling a long page changes whichever field passes under the pointer. A click gives
     the field focus (focus by wheel is turned off), and from then on the wheel works on it as usual."""
-    app = QApplication.instance()
-    if app is None:
-        return
-    for widget in window.findChildren(QWidget):
-        if isinstance(widget, (QComboBox, QAbstractSpinBox)):
-            _no_wheel_focus(widget)
-    app.installEventFilter(_UnfocusedWheelGuard(window))   # app-wide, so fields added later are covered too
+    _UnfocusedWheelGuard(window)
 
 
 def section_rule() -> QFrame:
