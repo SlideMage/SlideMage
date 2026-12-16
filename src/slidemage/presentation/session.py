@@ -25,6 +25,24 @@ class Stroke:
     points: list[Point] = field(default_factory=list)
 
 
+def _to_segment(p: Point, a: Point, b: Point) -> float:
+    """The distance of `p` from the line from `a` to `b` (from `a` when they are one point)."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    length = dx * dx + dy * dy
+    t = 0.0 if length == 0 else min(1.0, max(0.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length))
+    return math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
+
+
+def _gap(a: Point, b: Point, c: Point, d: Point) -> float:
+    """The smallest distance between the lines a-b and c-d: 0 when they cross."""
+    def side(p: Point, q: Point, r: Point) -> float:
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+    if side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0:
+        return 0.0
+    return min(_to_segment(a, c, d), _to_segment(b, c, d), _to_segment(c, a, b), _to_segment(d, a, b))
+
+
 class PresentationSession(QObject):
     changed = Signal()               # anything on either screen may look different
     page_changed = Signal(int)
@@ -149,12 +167,19 @@ class PresentationSession(QObject):
     def end_stroke(self) -> None:
         self._drawing = None
 
-    def erase_at(self, point: Point, radius: float = 0.02, aspect: float = 1.0) -> None:
-        """Removes the strokes of this page that have a point within `radius` (a fraction of the slide height) of
-        `point`; `aspect` (width / height) makes the reach a circle on the slide, not an oval."""
+    def erase_at(self, point: Point, radius: float = 0.02, aspect: float = 1.0, since: Optional[Point] = None) -> None:
+        """Removes the strokes of this page whose line comes within `radius` (a fraction of the slide height) of
+        `point`, or of the eraser's way there from `since`; `aspect` (width / height) makes the reach a circle on the
+        slide, not an oval. The lines between the recorded points count, as they are painted: a quick stroke records
+        points far apart."""
         strokes = self.strokes.get(self.page, [])
-        kept = [s for s in strokes
-                if not any(math.hypot((x - point[0]) * aspect, y - point[1]) <= radius for x, y in s.points)]
+        start = point if since is None else since
+        a, b = (start[0] * aspect, start[1]), (point[0] * aspect, point[1])
+        kept = []
+        for stroke in strokes:
+            points = [(x * aspect, y) for x, y in stroke.points]
+            if not any(_gap(a, b, c, d) <= radius for c, d in zip(points, points[1:] or points)):
+                kept.append(stroke)
         if len(kept) != len(strokes):
             self.strokes[self.page] = kept
             self.changed.emit()

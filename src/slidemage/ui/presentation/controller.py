@@ -277,7 +277,8 @@ class PresentationController(QObject):
             session.set_tool(TOOL_PEN)
             self._popup(self._pen_menu(pen), pen)
 
-        pen = button("Pen", "Draw (D); opens the pen's color and width for this presentation",
+        pen = button("Pen", "Draw (D); hold the right mouse button on the current slide to erase; opens the pen's color "
+                     "and width for this presentation",
                      pen_clicked, lambda: session.tool == TOOL_PEN)
         def laser_clicked() -> None:
             session.set_tool(TOOL_LASER)
