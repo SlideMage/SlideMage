@@ -653,6 +653,22 @@ def test_speaker_notes_are_listed_and_edited_in_the_source_buffer(content, paths
     assert [e.toPlainText() for e in panel._edits] == ["First, revised", "A third"]
 
 
+def test_the_note_boxes_grow_with_the_card(content):
+    panels, _state, _window = content
+    panel = shown(panels, "notes")
+    panels.resize(360, 1400)
+    panels.show()
+    panels._split.setSizes([300, 1100])
+    QApplication.processEvents()
+    short = panel._new.height()
+    panels._split.setSizes([1000, 400])                     # the divider above the assistant dragged down
+    QApplication.processEvents()
+    assert short == 76 and panel._new.height() > short and panel._edits[0].height() > 76
+    shown(panels, "used")                                   # a panel that does not fill keeps its content at the top
+    QApplication.processEvents()
+    assert panels.panels["used"].height() < panels.card.height() / 2
+
+
 def test_pending_notes_go_to_the_buffer_unsaved_when_the_slide_is_left(content, paths):
     panels, state, window = content
     panel = shown(panels, "notes")

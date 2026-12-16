@@ -116,11 +116,11 @@ class SidePanels(QWidget):
         scroll.setObjectName(q.SURFACE)
         scroll.viewport().setObjectName(q.SURFACE)
         content = Surface()
-        stack = QVBoxLayout(content)
+        self._stack = stack = QVBoxLayout(content)
         stack.setContentsMargins(0, 0, 0, 0)
         for panel in self.panels.values():
-            stack.addWidget(panel)
-        stack.addStretch(1)
+            stack.addWidget(panel, 1 if panel.fills else 0)
+        stack.addStretch(1)     # takes the spare height, unless the shown panel fills it
         scroll.setWidget(content)
         outer.addWidget(scroll, 1)
         self.assistant = AssistantArea(app, state)
@@ -255,6 +255,7 @@ class SidePanels(QWidget):
         for key, panel in self.panels.items():
             panel.setVisible(key == self.current)
         panel = self.panels[self.current]
+        self._stack.setStretch(self._stack.count() - 1, 0 if panel.fills else 1)
         self.picker.set_text(panel.title)
         self.suffix.setText(panel.suffix())
         panel.refresh()
