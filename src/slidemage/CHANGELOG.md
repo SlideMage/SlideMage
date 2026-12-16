@@ -5762,3 +5762,28 @@ NEW: One SlideMage per project, plain citation formats for every source type, an
 - A comma or full stop typed right after a full reference no longer follows the reference's own full stop.
 - A DOI is always at the end of a reference, as a link.
 - A book with editors but no authors names its editors, and an online source names its organization.
+
+v1.3.3 (2026-12-16, release of 3 changes): Menu commands and Settings no longer freeze or crash the app, and the speaker note boxes grow with their panel.
+
+Fixed (direct request: the speaker notes box was a fixed 76 px, also when the panels' card had room, and did not grow when the divider above the assistant was dragged down): A side panel can set `fills`: the host then gives it the card's spare height instead of the stretch under the panels.
+Speaker notes does, and its note boxes share that height (76 px at least; the panel scrolls when the card is shorter).
+
+Fixed (direct request: Add ▸ Duplicate in a slide's context menu opened the Add slide dialog, which took no clicks; on GNOME with Wayland the whole desktop then stopped taking input until a forced restart): PopoverMenu (ui/kit/widgets.py) closes on a click or Enter and passes the choice on to `triggered` on the next turn of
+the event loop (a queued signal, posted before the close's deleteLater). A dialog that the choice opens then starts
+after the menu and its flyout are gone, instead of inside the popup's own mouse event while it still held the mouse.
+
+Fixed (direct request: SlideMage crashed when the puzzle in the Claude plugin was clicked to open its settings): Settings installed `kit.widgets._UnfocusedWheelGuard` (wheel changes a field only after a click) as an
+application-wide event filter. While the sheet was open, every event of every object went through that Python
+filter; on a window focus change Qt Quick sent a focus event to a web view's own internal object (the Claude
+terminal, the preview), and PySide crashed in `__dynamic_cast` wrapping it (gdb trace on the 1.3.1 build, Linux,
+Wayland). The guard now filters only the sheet and the widgets in it, and watches widgets added later through
+ChildPolished. Tests in tests/test_unfocused_wheel.py.
+
+NEW: Menu commands and Settings no longer freeze or crash the app, and the speaker note boxes grow with their panel.
+- The speaker notes boxes use the whole panel.
+- The note boxes fill the Speaker notes panel instead of staying small.
+- Dragging the divider above the assistant down makes them taller.
+- Commands in menus and submenus open their dialogs reliably.
+- Add ▸ Duplicate (and the other entries that open a dialog) no longer freezes the dialog or the desktop on Linux.
+- Opening Settings no longer crashes the app.
+- SlideMage no longer crashes when you open Settings, for example with the puzzle button in the Claude panel.
