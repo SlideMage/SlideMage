@@ -5787,3 +5787,29 @@ NEW: Menu commands and Settings no longer freeze or crash the app, and the speak
 - Add ▸ Duplicate (and the other entries that open a dialog) no longer freezes the dialog or the desktop on Linux.
 - Opening Settings no longer crashes the app.
 - SlideMage no longer crashes when you open Settings, for example with the puzzle button in the Claude panel.
+
+v1.3.4 (2026-12-16, release of 3 changes): In presenter mode the laser is a tool of its own, the right button erases while you draw, and the eraser catches lines anywhere.
+
+New (direct request: the right mouse button did nothing on the slide while drawing): In presenter mode the right button now erases while it is held and the pen is on (`SlideInput.press_right`), with the
+eraser's size and circle; the pen stays the tool. It does nothing with the other tools. Tests in
+tests/test_presentation_gui.py.
+
+Fixed (direct request: in presenter mode the Laser button did not turn the laser on; its box covered the toolbar and a click landed on Eraser): The Laser button only opened the laser's color and size box; the laser itself needed Ctrl + left button, which the
+button did not say. Laser is now a tool like Pen and Eraser (`TOOL_LASER` in presentation/session.py, `L` key):
+while it is on, the plain left button on the current slide shows the dot; Ctrl + left button still works with any
+tool. The toolbar's menus (pen, laser, eraser, profile) were placed below their button; the toolbar sits at the
+bottom of the screen, so Qt pushed the menu up over the buttons. `_popup` in ui/presentation/controller.py now
+opens a menu above the button when it does not fit below. Tests in tests/test_presentation_gui.py.
+
+Fixed (direct request: a stroke was erased at once at its ends but often not in its middle): `PresentationSession.erase_at` tested only a stroke's recorded mouse positions, not the lines painted between them,
+which are far apart where the pen moved quickly (the ends, where it moves slowly, are dense). It now measures the
+distance to every segment, and takes the eraser's way since its last position (`since`, kept by `SlideInput`), so a
+quickly moved eraser does not jump over a line. Tests in tests/test_presentation_core.py.
+
+NEW: In presenter mode the laser is a tool of its own, the right button erases while you draw, and the eraser catches lines anywhere.
+- Right-click erases while you draw.
+- In presenter mode, with the pen on, hold the right mouse button on the current slide to erase. Release it to draw again.
+- The Laser button turns the laser pointer on.
+- In presenter mode, click Laser (or press L) and hold the left mouse button on the current slide to point. Its color and size box no longer covers the toolbar.
+- The eraser catches a line wherever you touch it.
+- In presenter mode, the eraser now removes a line when it touches any part of it, not just its ends or other spots you drew slowly, and no longer skips over lines when you move it quickly.
