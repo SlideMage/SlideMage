@@ -37,6 +37,7 @@ class SlideCanvas(QWidget):
         self.laser_color, self.background, self.empty_text, self.top = laser_color, background, empty_text, top
         self.input = slide_input
         self._hover: Optional[QPointF] = None      # where the mouse is over this canvas (the eraser circle follows it)
+        self._held: Optional[Qt.MouseButton] = None  # the button of the press in progress; the other one waits
         self.settings = settings     # when given, the laser's color and size are read from it as it is drawn
         self.name = name             # "Current" or "Next" in the presenter window's top-left corner
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -49,6 +50,8 @@ class SlideCanvas(QWidget):
         stroke in progress and drops the arrow or hand cursor the canvas set itself, so the parent's cursor shows."""
         if self.input is not None and slide_input is not self.input:
             self.input.leave()
+        if slide_input is not self.input:
+            self._held = None
         self.input = slide_input
         self.setMouseTracking(slide_input is not None)
         if slide_input is None:
@@ -105,8 +108,8 @@ class SlideCanvas(QWidget):
         self._name_tag(painter, self._badge(painter))
 
     def _eraser_circle(self) -> Optional[QRectF]:
-        """The eraser's reach around the mouse: only while the eraser is on and the mouse is over this canvas, and
-        this canvas takes input."""
+        """The eraser's reach around the mouse: only while the eraser is on (or the right button erases with the pen)
+        and the mouse is over this canvas, and this canvas takes input."""
         if self._hover is None or self.input is None or not self.input.erasing():
             return None
         radius = max(3.0, self.input.settings.eraser_size * self.target().height())
@@ -211,16 +214,23 @@ class SlideCanvas(QWidget):
 
     def mousePressEvent(self, event) -> None:
         point = self._fraction(event)
-        if self.input is None or event.button() != Qt.MouseButton.LeftButton or point is None:
+        if self.input is None or point is None or self._held not in (None, event.button()):
             return event.ignore()
-        self.input.press(*point, bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier))
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.input.press(*point, bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier))
+        elif event.button() == Qt.MouseButton.RightButton and self.input.press_right(*point):
+            self._hover = event.position()
+            self.update()           # the eraser circle appears at once
+        else:
+            return event.ignore()
+        self._held = event.button()
 
     def mouseMoveEvent(self, event) -> None:
         point = self._fraction(event)
         if self.input is None or point is None:
             return event.ignore()
         self._set_hover(event.position())
-        if event.buttons() & Qt.MouseButton.LeftButton:
+        if event.buttons() & (self._held or Qt.MouseButton.LeftButton):
             self.input.move(*point, bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier))
         else:
             inside = 0 <= point[0] <= 1 and 0 <= point[1] <= 1
@@ -229,9 +239,12 @@ class SlideCanvas(QWidget):
 
     def mouseReleaseEvent(self, event) -> None:
         point = self._fraction(event)
-        if self.input is None or event.button() != Qt.MouseButton.LeftButton or point is None:
+        if self.input is None or point is None or event.button() != self._held:
             return event.ignore()
+        self._held = None
         self.input.release(*point)
+        if event.button() == Qt.MouseButton.RightButton:
+            self.update()           # and goes again
 
     def leaveEvent(self, event) -> None:
         self._set_hover(None)

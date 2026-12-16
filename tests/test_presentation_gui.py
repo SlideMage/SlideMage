@@ -459,6 +459,29 @@ def test_a_circle_of_the_erasers_size_follows_the_mouse_on_that_canvas_only_whil
     assert current._eraser_circle() is None                           # gone when the mouse leaves
 
 
+def test_the_right_button_erases_while_the_pen_is_on_and_does_nothing_otherwise(make):
+    right = Qt.MouseButton.RightButton
+    controller = make()
+    session, canvas = controller.session, current_canvas(controller)
+    settled(controller, canvas)
+    session.begin_stroke("#fff", 0.01, (0.5, 0.5))
+    session.end_stroke()
+    at = spot(canvas, (0.5, 0.5))
+    QTest.mouseClick(canvas, right, NO_MODIFIER, at)                  # no tool: nothing
+    assert len(session.strokes[0]) == 1
+    press_key(controller, Qt.Key.Key_D)
+    assert session.tool == TOOL_PEN
+    QTest.mousePress(canvas, right, NO_MODIFIER, at)
+    assert session.strokes[0] == [] and canvas._eraser_circle() is not None
+    QTest.mousePress(canvas, LEFT, NO_MODIFIER, at)                   # the left button waits for the right one
+    QTest.mouseRelease(canvas, LEFT, NO_MODIFIER, at)
+    assert session.strokes[0] == []
+    QTest.mouseRelease(canvas, right, NO_MODIFIER, at)
+    assert session.tool == TOOL_PEN and canvas._eraser_circle() is None
+    QTest.mouseClick(canvas, LEFT, NO_MODIFIER, at)                   # the pen draws again
+    assert len(session.strokes[0]) == 1
+
+
 def test_single_screen_keeps_slide_input_and_disables_freeze(make):
     controller = make(two_screens=False)
     audience = controller.audience

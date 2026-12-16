@@ -283,6 +283,24 @@ def test_the_eraser_reaches_a_circle_of_its_size_in_slide_heights(qapp):
     assert session.strokes[0] == []
 
 
+def test_the_eraser_reaches_the_line_between_recorded_points_and_along_its_own_way(qapp):
+    session = PresentationSession(1)
+
+    def draw():
+        session.begin_stroke("#fff", 0.01, (0.1, 0.5))
+        session.extend_stroke((0.9, 0.5))                       # a quick stroke: nothing recorded in between
+        session.end_stroke()
+
+    draw()
+    session.erase_at((0.5, 0.6), 0.02, 16 / 9)                  # 0.1 heights below the line
+    assert len(session.strokes[0]) == 1
+    session.erase_at((0.5, 0.51), 0.02, 16 / 9)
+    assert session.strokes[0] == []
+    draw()
+    session.erase_at((0.5, 0.8), 0.02, 16 / 9, since=(0.5, 0.2))     # a quick eraser jumps over the line
+    assert session.strokes[0] == []
+
+
 class FakeBackend:
     def __init__(self, fail=False):
         self.calls, self.fail = [], fail
