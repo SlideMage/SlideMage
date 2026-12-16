@@ -10,7 +10,7 @@ from dataclasses import replace
 from datetime import datetime
 from typing import Optional
 
-from PySide6.QtCore import QLocale, QObject, QRect, QTime, QTimer, QUrl, Qt, Signal
+from PySide6.QtCore import QLocale, QObject, QPoint, QRect, QTime, QTimer, QUrl, Qt, Signal
 from PySide6.QtGui import QActionGroup, QColor, QDesktopServices, QGuiApplication, QScreen
 from PySide6.QtWidgets import (QColorDialog, QHBoxLayout, QLabel, QMenu, QMessageBox, QSlider,
                                QToolButton, QWidget, QWidgetAction)
@@ -21,7 +21,7 @@ from ...presentation.frame_map import FrameMap
 from ...presentation.keep_awake import KeepAwake
 from ...presentation.pdf_source import NOTES, SLIDE, PresentationDeck
 from ...presentation.screens import ScreenInfo, choose_screens
-from ...presentation.session import TOOL_ERASER, TOOL_PEN, PresentationSession
+from ...presentation.session import TOOL_ERASER, TOOL_LASER, TOOL_PEN, PresentationSession
 from ...presentation.settings import PresentationSettings
 from ...presentation.timer import PresentationTimer
 from ..background import run_in_background_with_progress
@@ -37,7 +37,7 @@ from .timer_widget import TimerButton
 from .views import AudienceView, CurrentView, NextView, NotesView
 
 WHEEL_STEP = 120
-# A tool that is switched on (pen, eraser, black, freeze) is lit, so the state is clear at a glance.
+# A tool that is switched on (pen, laser, eraser, black, freeze) is lit, so the state is clear at a glance.
 ACTIVE_STYLE = (f"QToolButton:checked {{ background: {STAGE.stage_active}; "
                 f"color: {STAGE.stage_on_solid}; font-weight: bold; }}")
 # The addresses a click on a slide opens (QDesktopServices hands them to the system's handler): web pages, mail and
@@ -275,18 +275,20 @@ class PresentationController(QObject):
 
         def pen_clicked() -> None:
             session.set_tool(TOOL_PEN)
-            self._pen_menu(pen).popup(pen.mapToGlobal(pen.rect().bottomLeft()))
+            self._popup(self._pen_menu(pen), pen)
 
         pen = button("Pen", "Draw (D); opens the pen's color and width for this presentation",
                      pen_clicked, lambda: session.tool == TOOL_PEN)
         def laser_clicked() -> None:
-            self._laser_menu(laser).popup(laser.mapToGlobal(laser.rect().bottomLeft()))
+            session.set_tool(TOOL_LASER)
+            self._popup(self._laser_menu(laser), laser)
 
-        laser = button("Laser", "The laser pointer shows while you hold Ctrl and the left mouse button on the current "
-                       "slide; this opens its color and size for this presentation", laser_clicked)
+        laser = button("Laser", "Laser pointer (L): while it is on, hold the left mouse button on the current slide "
+                       "(Ctrl + left button works with any tool); opens its color and size for this presentation",
+                       laser_clicked, lambda: session.tool == TOOL_LASER)
         def eraser_clicked() -> None:
             session.set_tool(TOOL_ERASER)
-            self._eraser_menu(eraser).popup(eraser.mapToGlobal(eraser.rect().bottomLeft()))
+            self._popup(self._eraser_menu(eraser), eraser)
 
         eraser = button("Eraser", "Erase strokes (E); opens the eraser's size for this presentation",
                         eraser_clicked, lambda: session.tool == TOOL_ERASER)
@@ -294,12 +296,23 @@ class PresentationController(QObject):
         button("Black", "Black out the projector (B)", session.toggle_black, lambda: session.black)
         button("Freeze", "Freeze the projector on this slide (F)", self.toggle_freeze, lambda: session.frozen)
         def profile_clicked() -> None:
-            self._profile_menu(profile).popup(profile.mapToGlobal(profile.rect().bottomLeft()))
+            self._popup(self._profile_menu(profile), profile)
 
         button("Find", "Find text in the slides (Ctrl+F)", self.open_find)
         profile = button("Profile", "Choose the layout; P switches to the next one", profile_clicked)
         button("End", "End the presentation (Esc)", self.end)
         return bar
+
+    @staticmethod
+    def _popup(menu: QMenu, button: QWidget) -> None:
+        """Opens a toolbar button's menu below it, or above it when the screen ends first (the toolbar usually
+        sits at the bottom), so the menu never covers the toolbar's buttons."""
+        size = menu.sizeHint()
+        spot = button.mapToGlobal(button.rect().bottomLeft())
+        screen = button.screen().availableGeometry()
+        if spot.y() + size.height() > screen.bottom():
+            spot = button.mapToGlobal(button.rect().topLeft()) - QPoint(0, size.height())
+        menu.popup(spot)
 
     def _pen_menu(self, parent: QWidget) -> QMenu:
         """Color and width of the pen, for this presentation only; the saved ones (the Settings sheet) stay."""
@@ -582,6 +595,8 @@ class PresentationController(QObject):
             session.set_tool(TOOL_PEN)
         elif key == Key.Key_E:
             session.set_tool(TOOL_ERASER)
+        elif key == Key.Key_L:
+            session.set_tool(TOOL_LASER)
         elif key == Key.Key_Delete:
             self.clear_drawings(shift)
         elif key == Key.Key_Z and ctrl:

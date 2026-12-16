@@ -15,7 +15,7 @@ from typing import Optional
 from PySide6.QtCore import QObject, Signal
 
 Point = tuple[float, float]
-TOOL_NONE, TOOL_PEN, TOOL_ERASER = "none", "pen", "eraser"
+TOOL_NONE, TOOL_PEN, TOOL_ERASER, TOOL_LASER = "none", "pen", "eraser", "laser"
 
 
 @dataclass
