@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """What the mouse does on a slide view (plan 4.7, 4.8), decided at the press and free of widgets.
 
-Ctrl + left button is the laser (never a link, never a stroke); else with the pen the button draws, with
+Ctrl + left button, or the left button with the laser tool on, is the laser (never a link, never a stroke); else with the pen the button draws, with
 the eraser it erases; else a press and release that did not move is a click on a link.
 """
 from __future__ import annotations
@@ -11,7 +11,7 @@ from collections.abc import Callable
 from typing import Optional
 
 from ...presentation.pdf_source import Link, PresentationDeck
-from ...presentation.session import TOOL_ERASER, TOOL_PEN, PresentationSession
+from ...presentation.session import TOOL_ERASER, TOOL_LASER, TOOL_PEN, PresentationSession
 from ...presentation.settings import PresentationSettings
 
 CLICK_SLOP = 0.01     # a click that moves more than this fraction of the slide is not a click
@@ -39,7 +39,7 @@ class SlideInput:
             self.on_press()
         x, y = clamp(x, y)
         self._press = (x, y)
-        if ctrl:
+        if ctrl or session.tool == TOOL_LASER:
             self.mode = LASER
             session.set_pointer((x, y))
         elif session.tool == TOOL_PEN:
@@ -55,7 +55,7 @@ class SlideInput:
         mode, session = self.mode, self.session
         x, y = clamp(x, y)
         if mode == LASER:
-            if ctrl:
+            if ctrl or session.tool == TOOL_LASER:
                 session.set_pointer((x, y))
             else:                          # Ctrl let go while the button is down: the laser ends
                 session.set_pointer(None)

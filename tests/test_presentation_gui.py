@@ -9,7 +9,7 @@ import pytest
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QColor, QMouseEvent, QWheelEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QLabel
+from PySide6.QtWidgets import QApplication, QLabel, QToolButton
 
 from conftest import pause
 from presentation_fixtures import JUMP_SPOT, URI_SPOT, make_pdf
@@ -191,6 +191,12 @@ def test_pen_and_laser_follow_the_slide_on_both_screens(make):
     QTest.mouseRelease(current, LEFT, CTRL, at)
     QTest.mouseMove(current, start)
     assert session.pointer is None
+    press_key(controller, Qt.Key.Key_L)                  # the laser tool: the plain left button shows the dot
+    QTest.mousePress(current, LEFT, NO_MODIFIER, at)
+    assert session.pointer == pytest.approx((0.5, 0.5), abs=0.02) and session.strokes[0] == [stroke]
+    QTest.mouseRelease(current, LEFT, NO_MODIFIER, at)
+    assert session.pointer is None
+    press_key(controller, Qt.Key.Key_L)
     press_key(controller, Qt.Key.Key_Right)
     press_key(controller, Qt.Key.Key_Left)
     assert session.strokes[0] == [stroke]
@@ -552,3 +558,18 @@ def test_settings_swatch_picker_saves_valid_colors_and_cancel_keeps_them(qapp, m
     tab._reset()
     assert getattr(PresentationSettings.load(), key) == getattr(PresentationSettings(), key)
     assert button.text() == QColor(getattr(PresentationSettings(), key)).name()
+
+
+def test_toolbar_menu_opens_above_a_button_at_the_screen_bottom(make):
+    controller = make()
+    button = QToolButton()
+    screen = button.screen().availableGeometry()
+    button.setGeometry(screen.left() + 20, screen.bottom() - 40, 80, 30)
+    button.show()
+    pause(10)
+    menu = controller._laser_menu(button)
+    controller._popup(menu, button)
+    pause(10)
+    assert menu.isVisible() and menu.geometry().bottom() < button.mapToGlobal(button.rect().topLeft()).y()
+    menu.close()
+    button.close()
