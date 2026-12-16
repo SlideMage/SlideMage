@@ -14,6 +14,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
+from PySide6.QtCore import QSize
 from PySide6.QtWidgets import QHBoxLayout, QPlainTextEdit
 
 from .... import slide_language, slide_source
@@ -22,9 +23,17 @@ from ...kit.widgets import Button
 from .base import Row, SidePanel, box
 
 
+class _NoteEdit(QPlainTextEdit):
+    """A note's text box: 76 px when the card is short (the panel scrolls), taller as the card grows."""
+
+    def sizeHint(self) -> QSize:
+        return QSize(super().sizeHint().width(), 76)
+
+
 class SpeakerNotes(SidePanel):
     key = "notes"
     title = "Speaker notes"
+    fills = True   # the note boxes grow with the card (drag the divider above the assistant)
 
     def __init__(self, app, state, actions) -> None:
         super().__init__(app, state, actions)
@@ -52,16 +61,19 @@ class SpeakerNotes(SidePanel):
         frame, layout = box()
         for number, call in enumerate(calls, start=1):
             row = Row(layout)
+            layout.setStretchFactor(row, 1)
             row.add_text(f"Note {number}" + (f" · {call.overlay}" if call.overlay else ""), q.PANEL_MONO)
             self._edits.append(self._editor(row, call.content, "", editable))
         row = Row(layout)
         if editable:
+            layout.setStretchFactor(row, 1)
             row.add_text("New note" if calls else "No notes on this slide.", q.DETAILS_LABEL)
             self._new = self._editor(row, "", "What the instructor says here…", True)
         else:
             row.add_text("This is a frozen version: its notes are read-only." if calls else "No notes on this slide.",
                          q.DETAILS_LABEL)
-        self.body.addWidget(frame)
+        grows = bool(self._edits) or self._new is not None     # the note boxes take the spare height
+        self.body.addWidget(frame, 1 if grows else 0)
         if editable:
             line = QHBoxLayout()
             line.addStretch(1)
@@ -71,16 +83,17 @@ class SpeakerNotes(SidePanel):
             self._save.clicked.connect(self._save_notes)
             line.addWidget(self._save)
             self.body.addLayout(line)
-        self.body.addStretch(1)
+        if not grows:
+            self.body.addStretch(1)
         self.set_dirty(False)
 
     def _editor(self, row: Row, content: str, placeholder: str, editable: bool) -> QPlainTextEdit:
-        edit = QPlainTextEdit(content)
+        edit = _NoteEdit(content)
         edit.setPlaceholderText(placeholder)
         edit.setReadOnly(not editable)
-        edit.setFixedHeight(76)
+        edit.setMinimumHeight(76)
         edit.textChanged.connect(lambda: self.set_dirty(True))   # connected after the text: showing is no edit
-        row.body.addWidget(edit)
+        row.body.addWidget(edit, 1)
         return edit
 
     # -- editing ---------------------------------------------------------------------------
