@@ -134,6 +134,20 @@ class SlideList(QWidget):
         self.review_filter.toggled.connect(self._apply_filter)
         layout.addWidget(self.review_filter)
 
+        self.section_bar = QWidget()
+        sections = QHBoxLayout(self.section_bar)
+        sections.setContentsMargins(0, 0, 0, 0)
+        sections.setSpacing(SPACE.sm)
+        self.expand_all = Button("Expand all", "secondary", compact=True)
+        self.expand_all.setToolTip("Unfold every section")
+        self.expand_all.clicked.connect(lambda: self.tree.set_all_collapsed(False))
+        self.hide_all = Button("Hide all", "secondary", compact=True)
+        self.hide_all.setToolTip("Reduce every section to its heading")
+        self.hide_all.clicked.connect(lambda: self.tree.set_all_collapsed(True))
+        sections.addWidget(self.expand_all, 1)
+        sections.addWidget(self.hide_all, 1)
+        layout.addWidget(self.section_bar)
+
         self.note = QLabel()
         self.note.setObjectName(q.SLIDES_NOTE)
         self.note.setWordWrap(True)
@@ -238,7 +252,7 @@ class SlideList(QWidget):
             self.placeholder_back.setText(back)
             self.placeholder_back.setVisible(bool(back))
         self.stack.setCurrentWidget(self.placeholder if shown else self.tree)
-        for part in (self.find, self.review_filter, self.add_first, self.bulk_bar):
+        for part in (self.find, self.review_filter, self.section_bar, self.add_first, self.bulk_bar):
             part.setEnabled(not shown)
 
     def _build_bulk_bar(self) -> QWidget:
@@ -622,7 +636,10 @@ class SlideList(QWidget):
                                            if self.tree.data_of(child).key in keys))
             head.setHidden((bool(words) or self.review_filter.isChecked()) and not shown)
             matches += shown
-        self.tree.show_sections(all_open=bool(words) or self.review_filter.isChecked())
+        filtering = bool(words) or self.review_filter.isChecked()
+        self.tree.show_sections(all_open=filtering)
+        for button in (self.expand_all, self.hide_all):    # a filter keeps every section open
+            button.setEnabled(bool(self.tree.section_items()) and not filtering)
         empty = bool(self.deck) and not self.tree.slide_items() and not words
         self.add_first.setVisible(empty)
         if not self.deck:

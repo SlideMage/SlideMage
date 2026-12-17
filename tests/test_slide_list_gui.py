@@ -329,6 +329,22 @@ def test_a_slide_focused_from_elsewhere_is_shown_though_the_filter_hides_it_or_i
     assert slide_list.tree.currentItem() is item_of(slide_list, "ccc")
 
 
+def test_expand_all_and_hide_all_open_and_close_every_section(make_list):
+    slide_list, _window, _path = make_list(FRONT_AND_SECTIONS)
+    opened = lambda: [h.isExpanded() for h in slide_list.tree.section_items()]  # noqa: E731
+    slide_list.tree.toggle_section(head_of(slide_list, "One"))      # a mixed state first
+    slide_list.hide_all.click()
+    assert opened() == [False] * 4
+    slide_list.rebuild()
+    assert opened() == [False] * 4
+    slide_list.find.setText("ccc")                                  # a filter opens all; the buttons wait
+    assert all(opened()) and not slide_list.hide_all.isEnabled() and not slide_list.expand_all.isEnabled()
+    slide_list.find.clear()
+    assert opened() == [False] * 4 and slide_list.expand_all.isEnabled()
+    slide_list.expand_all.click()
+    assert opened() == [True] * 4 and not slide_list.tree.collapsed
+
+
 def test_focus_and_selection_go_through_the_workspace_state(make_list):
     slide_list, window, _path = make_list(FRONT_AND_SECTIONS)
     assert window.state.focused_slide is None
