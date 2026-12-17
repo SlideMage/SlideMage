@@ -481,6 +481,15 @@ class SlideTree(QTreeWidget):
         self.collapsed.symmetric_difference_update({title})
         item.setExpanded(title not in self.collapsed)
 
+    def set_all_collapsed(self, collapsed: bool) -> None:
+        """Close every section down to its heading, or open them all (not while a filter keeps them open)."""
+        if self._all_open:
+            return
+        self.collapsed.clear()
+        if collapsed:
+            self.collapsed.update(self.data_of(head).title for head in self.section_items())
+        self.show_sections()
+
     def rename(self, item: QTreeWidgetItem) -> None:
         self.editItem(item, 0)
 
