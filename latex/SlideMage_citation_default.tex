@@ -5,15 +5,13 @@
 % every deck. A deck just calls \SMUseBibliography after \input{} of this file;
 % it can redefine \SMBiblatexOptions / \SMBibliographyStyle before that call for a
 % format of its own. (## below is # inside a macro body.)
-% uniquename=init below silences a real (harmless) warning: biblatex's
-% default uniquename=full tries to disambiguate same-surname authors by
-% adding as much of their given name as needed, which conflicts with
-% giveninits=true (which forces initials-only everywhere) -- biblatex
-% auto-downgrades to uniquename=init on its own either way, this just does
-% that up front instead of warning about it on every compile. Not needed
-% for correctness (our own custom drivers below don't use the
-% uniqueness-disambiguation machinery this controls at all), only for quiet.
-\renewcommand{\SMBiblatexOptions}{style=authoryear, backend=biber, giveninits=true, uniquename=init, uniquelist=false, maxcitenames=3, mincitenames=1, maxbibnames=3, minbibnames=1}
+% uniquename=false: two cited authors with the same surname are not told apart
+% by initials in a citation ("Chen, Roll, Ross (1986)", not "Chen, Roll,
+% S. Ross (1986)", whoever else the deck cites; user, 2026-12-17). The initials
+% also came for one person written two ways in the .bib file ("Brad" and
+% "Brad M."). Works with the same surnames and year are still told apart by
+% 1986a/1986b, and the full references keep every author's initials.
+\renewcommand{\SMBiblatexOptions}{style=authoryear, backend=biber, giveninits=true, uniquename=false, uniquelist=false, maxcitenames=3, mincitenames=1, maxbibnames=3, minbibnames=1}
 \renewcommand{\SMBibliographyStyle}{%
 % House citation format (not a stock biblatex style), built from scratch via
 % custom bibliography drivers rather than tweaking authoryear's: every author

@@ -68,3 +68,10 @@ def test_every_house_driver_prints_the_ab_letter_after_the_year():
     year = cs("printfield{year}")
     for text in (read("latex", "SlideMage_citation_default.tex"), bibliography_house.FULL_TEXT):
         assert text.count(year) == 13 == text.count(year + cs("printfield{extradate}"))
+
+
+def test_the_house_format_never_tells_authors_apart_by_initials():
+    # "Chen, Roll, Ross (1986)", not "S. Ross", when the deck also cites another Ross (user, 2026-12-17)
+    for text in (read("latex", "SlideMage_citation_default.tex"), bibliography_house.FULL_TEXT):
+        options = next(line for line in text.splitlines() if line.startswith(cs("renewcommand{" + cs("SMBiblatexOptions"))))
+        assert "uniquename=false" in options
