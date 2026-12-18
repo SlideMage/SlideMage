@@ -5813,3 +5813,18 @@ NEW: In presenter mode the laser is a tool of its own, the right button erases w
 - In presenter mode, click Laser (or press L) and hold the left mouse button on the current slide to point. Its color and size box no longer covers the toolbar.
 - The eraser catches a line wherever you touch it.
 - In presenter mode, the eraser now removes a line when it touches any part of it, not just its ends or other spots you drew slowly, and no longer skips over lines when you move it quickly.
+
+v1.4.0 (2026-12-18, release of 2 changes): All slide list sections now open or close in one click, and citations in the text show surnames only.
+
+New (direct request: open or close every section of the slide list with one click): `slide_list.py` has a row with the buttons "Expand all" and "Hide all" above the tree; both call the new
+`SlideTree.set_all_collapsed`, which sets the same `collapsed` titles a click on a heading does, so the state is kept
+per deck. They are disabled while Find or "Not reviewed" filters the list, which keeps every section open.
+Test: `test_slide_list_gui.py`.
+
+Fixed (direct request: a citation in the text showed an initial, as in "S. Ross"): The house citation format loads biblatex with uniquename=false instead of uniquename=init (latex/SlideMage_citation_default.tex, mirrored in bibliography_house.FULL_TEXT). With init, biblatex added initials to a citation in the text wherever the deck cited two authors with one surname, also when they were one person written two ways in the .bib file. Works with the same surnames and year are still told apart by a/b after the year, and \fullcite and the bibliography keep every author's initials. Checked by tests/test_bibliography_template.py.
+
+NEW: All slide list sections now open or close in one click, and citations in the text show surnames only.
+- Open or close all sections of the slide list at once.
+- "Expand all" and "Hide all" above the slide list unfold every section, or reduce them all to their headings.
+- Citations in the text show surnames only.
+- A citation no longer gains an author's initial because the deck also cites someone else with that surname: "Chen, Roll, Ross (1986)", not "Chen, Roll, S. Ross (1986)". The full references keep the initials.
