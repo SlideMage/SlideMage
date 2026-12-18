@@ -141,11 +141,11 @@ class SlideList(QWidget):
         self.expand_all = Button("Expand all", "secondary", compact=True)
         self.expand_all.setToolTip("Unfold every section")
         self.expand_all.clicked.connect(lambda: self.tree.set_all_collapsed(False))
-        self.hide_all = Button("Hide all", "secondary", compact=True)
-        self.hide_all.setToolTip("Reduce every section to its heading")
-        self.hide_all.clicked.connect(lambda: self.tree.set_all_collapsed(True))
+        self.collapse_all = Button("Collapse all", "secondary", compact=True)
+        self.collapse_all.setToolTip("Reduce every section to its heading")
+        self.collapse_all.clicked.connect(lambda: self.tree.set_all_collapsed(True))
         sections.addWidget(self.expand_all, 1)
-        sections.addWidget(self.hide_all, 1)
+        sections.addWidget(self.collapse_all, 1)
         layout.addWidget(self.section_bar)
 
         self.note = QLabel()
@@ -638,7 +638,7 @@ class SlideList(QWidget):
             matches += shown
         filtering = bool(words) or self.review_filter.isChecked()
         self.tree.show_sections(all_open=filtering)
-        for button in (self.expand_all, self.hide_all):    # a filter keeps every section open
+        for button in (self.expand_all, self.collapse_all):    # a filter keeps every section open
             button.setEnabled(bool(self.tree.section_items()) and not filtering)
         empty = bool(self.deck) and not self.tree.slide_items() and not words
         self.add_first.setVisible(empty)

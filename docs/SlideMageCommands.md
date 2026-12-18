@@ -244,7 +244,7 @@ use the cache, all instant — no LaTeX compile needed:
   These changes update the deck's `.tex` source and can be undone with **Ctrl+Z**.
 - **Find slide** (above the list) filters by ID or title, and **Ctrl+K** jumps to any
   slide of the project.
-- **Expand all** and **Hide all** (above the list) unfold every section, or reduce them
+- **Expand all** and **Collapse all** (above the list) unfold every section, or reduce them
   all to their headings. They are off while a filter is on.
 
 This is a cache, not a live view — it only updates when something actually
