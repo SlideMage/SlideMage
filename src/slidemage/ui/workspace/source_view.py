@@ -188,6 +188,10 @@ class SourcePane(Surface):
         self._color_button = Button("Color ▾", "ghost", compact=True)
         self._color_button.clicked.connect(self._open_color_menu)
         row.addWidget(self._color_button)
+        self._size_button = Button("Fontsize ▾", "ghost", compact=True)
+        self._size_button.setToolTip("Set the selected text in another font size")
+        self._size_button.clicked.connect(self._open_size_menu)
+        row.addWidget(self._size_button)
         self._insert_button = Button("Insert ▾", "ghost", compact=True)
         self._insert_button.setToolTip("Insert a link, a QR code, a code file, a list, a block, a reveal step, "
                                        "a corner figure, a text box and more")
@@ -697,6 +701,17 @@ class SourcePane(Surface):
         chosen = choose_color(self)
         if chosen is not None:
             self._wrap(f"textcolor[HTML]{{{chosen.name().removeprefix('#').upper()}}}")
+
+    def _open_size_menu(self) -> None:
+        menu = PopoverMenu(self, min_width=180)
+        for size in latex_edit.FONT_SIZES:
+            menu.add_item(size, f"\\{size}")
+        menu.triggered.connect(self._on_size_chosen)
+        self._popup(menu, self._size_button)
+
+    def _on_size_chosen(self, size: str) -> None:
+        if self._current is not None and self._current.is_slide:
+            self._edit(lambda editor: editor.wrap_size(size))
 
     # The Insert menu's sections (2026-11-24, direct request): the menu key prefix and the entries of each.
     INSERT_SECTIONS = {"ext": INSERT_EXTERNAL_COMMANDS, "list": INSERT_LIST_COMMANDS, "block": INSERT_BLOCK_COMMANDS,

@@ -89,6 +89,7 @@ class SourceEditor(Protocol):
     def is_read_only(self) -> bool: ...
     # commands (what each does is latex_edit's)
     def wrap_macro(self, macro: str) -> None: ...
+    def wrap_size(self, size: str) -> None: ...
     def apply_insert(self, insert: Insert) -> bool:
         """False if `insert` needs the user's input first (a hyperlink)."""
     def toggle_comment(self) -> None: ...
@@ -392,6 +393,9 @@ class LatexPlainTextEdit(QPlainTextEdit):
 
     def wrap_macro(self, macro: str) -> None:
         self._insert(latex_edit.wrap_macro(self.selected_text(), macro))
+
+    def wrap_size(self, size: str) -> None:
+        self._insert(latex_edit.wrap_size(self.selected_text(), size))
 
     def apply_insert(self, insert: Insert) -> bool:
         edit = latex_edit.insert_edit(insert, self.selected_text(), self._line_indent())

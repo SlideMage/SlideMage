@@ -2736,6 +2736,9 @@ view's own `theme:mode` included), read from the template's lines the way the fr
 them, so switching a deck to dark turns the `c_text` swatch white and shows each palette color
 with the value the theme gives it in dark mode.
 
+The **Fontsize** menu next to it lists LaTeX's size commands from `\tiny` to `\Huge` and puts the
+selection in a group with the one chosen: `{\small ...}`.
+
 Every color the preamble defines follows a `c_<tier>_<hue>` naming scheme
 (e.g. `c_secondary_blue`), usable anywhere a color name is expected
 (`\textcolor{c_secondary_blue}{...}`, `fill=c_secondary_blue`
