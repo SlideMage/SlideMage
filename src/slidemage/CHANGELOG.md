@@ -5814,7 +5814,7 @@ NEW: In presenter mode the laser is a tool of its own, the right button erases w
 - The eraser catches a line wherever you touch it.
 - In presenter mode, the eraser now removes a line when it touches any part of it, not just its ends or other spots you drew slowly, and no longer skips over lines when you move it quickly.
 
-v1.4.0 (2026-12-18, release of 2 changes): All slide list sections now open or close in one click, and citations in the text show surnames only.
+v1.3.5 (2026-12-18, release of 2 changes): All slide list sections now open or close in one click, and citations in the text show surnames only.
 
 New (direct request: open or close every section of the slide list with one click): `slide_list.py` has a row with the buttons "Expand all" and "Hide all" above the tree; both call the new
 `SlideTree.set_all_collapsed`, which sets the same `collapsed` titles a click on a heading does, so the state is kept
