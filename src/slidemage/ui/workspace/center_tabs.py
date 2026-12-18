@@ -36,7 +36,7 @@ from .state import DeckWork
 
 DECK, FILE, PAGE = "deck", "file", "page"
 SLIDE = DECK            # the working tab was "the slide tab" before docs/plans/tab-contexts.md step 3b
-DECK_COLORS = 6        # the stripes of the decks' tabs: one of this many hues, in the order the decks were opened
+DECK_COLORS = 6        # the stripes of the decks' tabs: one of this many hues, none twice while enough are free
 FOLLOW = "follow"       # a tab's context (docs/plans/tab-contexts.md): "whatever state.deck is"; a Path would name a deck, None no deck
 TAB_HEIGHT = 34
 TAB_MIN_WIDTH = 96      # narrower than their text they elide; with less room than this they scroll
@@ -78,7 +78,7 @@ class CenterTabs(QObject):
         self._tabs: list[CenterTab] = [slide]
         self._mru: list[CenterTab] = [slide]            # most recently used first
         self._active = slide
-        self._colors: dict[Path, int] = {}             # a deck's stripe, by the order the decks were opened
+        self._colors: dict[Path, int] = {}             # the stripes of the open decks
         self._cycle: Optional[list[CenterTab]] = None   # the MRU order while Ctrl is held through a Ctrl+Tab series
         self._cycle_at = 0
 
@@ -114,12 +114,15 @@ class CenterTabs(QObject):
         return tab
 
     def deck_color(self, context) -> Optional[int]:
-        """The stripe of the deck `context`: 0 to DECK_COLORS - 1, given in the order the decks are opened and used again
-        after that; None for a tab with no deck."""
+        """The stripe of the deck `context`, 0 to DECK_COLORS - 1: the first one no other open deck has (with more decks
+        than stripes, the one the fewest have), kept until the deck is closed; None for a tab with no deck."""
         if not isinstance(context, Path):
             return None
         if context not in self._colors:
-            self._colors[context] = len(self._colors) % DECK_COLORS
+            open_decks = {t.context for t in self._tabs}
+            self._colors = {deck: color for deck, color in self._colors.items() if deck in open_decks}
+            used = list(self._colors.values())
+            self._colors[context] = min(range(DECK_COLORS), key=used.count)
         return self._colors[context]
 
     def order_decks(self, contexts: list) -> None:
@@ -130,10 +133,6 @@ class CenterTabs(QObject):
         self._tabs = working + [t for t in self._tabs if t.kind != DECK]
         self.regroup()
         self.tabs_changed.emit()
-
-    def set_deck_color(self, context: Path, color: int) -> None:
-        """A deck's stripe as it was saved (restore at start)."""
-        self._colors[context] = color % DECK_COLORS
 
     def retarget_deck(self, old: Path, new: Path) -> None:
         """The deck's file was renamed or archived: its tabs and its stripe follow it."""

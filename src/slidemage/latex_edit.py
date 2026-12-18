@@ -279,6 +279,13 @@ def wrap_macro(selected: str, macro: str) -> Edit:
     return Edit(text, len(text) - 1)
 
 
+def wrap_size(selected: str, size: str) -> Edit:
+    """{\\size selection}, or {\\size } with the cursor before the closing brace: a size command takes no argument,
+    it holds until its group ends."""
+    text = f"{{\\{size} {selected}}}"
+    return Edit(text, len(text) if selected else len(text) - 1)
+
+
 def wrap_environment(
     selected: str, indent: str, env: str, *,
     item_prefix: str = "\\item ", leading_comment: Optional[str] = None,
@@ -489,6 +496,8 @@ def insert_edit(insert: Insert, selected: str, indent: str) -> Optional[Edit]:
 # 2026-10-26, direct request.
 FORMAT_MACROS = [("I", "textit"), ("B", "textbf"), ("U", "underline"), ("Tt", "texttt")]
 WORD_MACROS = [("Footnote", "footnote")]
+# The Fontsize menu: LaTeX's size commands, smallest first.
+FONT_SIZES = ("tiny", "scriptsize", "footnotesize", "small", "normalsize", "large", "Large", "LARGE", "huge", "Huge")
 
 # The text colors of the institution preamble, which nearly every deck \inputs.
 # A few names resolve to another hex per institution, so a swatch is an

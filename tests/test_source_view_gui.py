@@ -465,6 +465,25 @@ def test_color_menu_leads_with_the_roles_in_the_mode_of_the_view_shown(pane, mon
     assert choose == ["textcolor{c_text}"]
 
 
+def test_fontsize_menu_sits_between_color_and_insert_and_sizes_the_selection(pane, slides, popup_menu):
+    row = pane._format_row.layout()
+    at = row.indexOf(pane._size_button)
+    assert (row.indexOf(pane._color_button), row.indexOf(pane._insert_button)) == (at - 1, at + 1)
+    pane.show_path(slides / "abc-EN-Demo-current.tex", lambda *_: None)
+    editor = pane.current.editor
+    editor.setPlainText("a word b")
+    select(editor, 2, 6)
+    menu = popup_menu(pane._size_button.click)
+    assert [e[1] for e in menu._entries if e[0] == "item"] == list(latex_edit.FONT_SIZES)
+    menu.triggered.emit("footnotesize")
+    assert editor.text() == "a {\\footnotesize word} b"
+    editor.undo()
+    assert editor.text() == "a word b"
+    editor.set_read_only(True)
+    pane._on_size_chosen("small")
+    assert editor.text() == "a word b"
+
+
 def test_reindent_is_offered_for_a_deck_and_the_bib_with_their_own_rules(pane, ctx, slides, popup_menu):
     def reindent_enabled():
         menu = popup_menu(pane._open_tools_menu)

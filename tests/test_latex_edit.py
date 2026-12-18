@@ -118,6 +118,11 @@ def test_wrap_macro_wraps_the_selection_or_leaves_the_cursor_between_the_braces(
     assert apply("ab", 1, 1, le.wrap_macro("", "textbf")) == ("a\\textbf{}b", 9)
 
 
+def test_wrap_size_groups_the_selection_or_leaves_the_cursor_before_the_brace():
+    assert apply("a word b", 2, 6, le.wrap_size("word", "small")) == ("a {\\small word} b", 15)
+    assert apply("ab", 1, 1, le.wrap_size("", "Large")) == ("a{\\Large }b", 9)
+
+
 def test_wrapping_environments_preserves_indent_and_turns_selected_text_into_items():
     edit = le.wrap_environment("", "\t", "itemize")
     assert edit.text == "\\begin{itemize}\n\t\t\\item \n\t\\end{itemize}"
