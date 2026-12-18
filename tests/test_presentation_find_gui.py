@@ -162,8 +162,10 @@ def test_the_index_is_read_in_the_background_after_the_start_and_at_full_speed_o
     assert controller.find_index is None and not calls       # the start itself reads nothing
     wait_for(lambda: controller.find_index is not None)
     assert calls == [False]                                   # read slowly, unasked
+    monkeypatch.setattr(controller_module, "FIND_DELAY_MS", 60_000)     # the timer cannot start this one's reading
     fast = make()
     press_key(fast, Key.Key_F, CTRL)                          # before the delay: started at once, in a hurry
+    wait_for(lambda: len(calls) == 2)                         # build_index runs in a worker thread
     assert calls[-1] is True
     wait_for(lambda: fast.find_index is not None)
     assert "Up/Down" in fast.find_panel.status.text() or "two letters" in fast.find_panel.status.text()

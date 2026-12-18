@@ -8,8 +8,8 @@
 # performance cores (user, 2026-12-05: the Windows app build is the slowest job and was running on efficiency cores;
 # each job needs about one core, so the two never compete). Their priority stays normal.
 #
-# Then it waits and closes them again (user, 2026-11-28): once a Release run that started after the runners has
-# finished and no runner is busy, it stops the runners, which closes their windows. Without any Release run within
+# Then it waits and closes them again (user, 2026-11-28): once a Release run that was unfinished when the runners
+# started, or came later, has finished and no runner is busy, it stops the runners, which closes their windows. Without any Release run within
 # -WaitForReleaseMinutes it closes them too. It needs the GitHub CLI (gh), logged in. Ctrl+C in this window stops the
 # waiting and leaves the runners open; -KeepOpen does the same from the start.
 #
@@ -96,14 +96,16 @@ $env:PSModulePath = @([Environment]::GetEnvironmentVariable('PSModulePath', 'Use
                       [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')) -ne $null -join ';'
 $affinity = Get-PerformanceCoreMask
 $started = (Get-Date).ToUniversalTime()
-# The Release runs that count are those newer than the newest one now, by run id: not by time, because this
+# The Release runs that count are those unfinished at any look (a tag pushed before this script started, or a
+# re-run, which keeps its old id) and those newer than the newest finished one now, by run id: not by time, because this
 # computer's clock and GitHub's can differ (2026-12-05: Key18Pro's ran 129 s fast, the run of v1.2.2-beta.1 looked
 # older than the runners and the runners never closed). Without gh, $baseline stays $null and the wait below ends.
 $baseline = $null
 if (Get-Command gh -ErrorAction SilentlyContinue) {
     try {
-        $newest = gh run list -R $Repository --workflow release.yml --limit 1 --json databaseId | ConvertFrom-Json
-        $baseline = if ($newest) { [long]$newest[0].databaseId } else { [long]0 }
+        $finished = @(gh run list -R $Repository --workflow release.yml --status completed --limit 1 --json databaseId |
+            ConvertFrom-Json)
+        $baseline = if ($finished) { [long]$finished[0].databaseId } else { [long]0 }
     } catch {
         Write-Warning "Could not read the newest Release run; runs from the last 10 minutes count instead: $_"
     }
@@ -153,7 +155,8 @@ while ($true) {
         continue
     }
     $ours = @($runs | Where-Object {
-        if ($null -ne $baseline) { [long]$_.databaseId -gt $baseline }
+        if ($_.status -ne 'completed') { $true }
+        elseif ($null -ne $baseline) { [long]$_.databaseId -gt $baseline }
         else { ([datetime]$_.createdAt).ToUniversalTime() -ge $started.AddMinutes(-10) } })
     if ($ours) { $seen = $true }
     $open = @($ours | Where-Object { $_.status -ne 'completed' })
