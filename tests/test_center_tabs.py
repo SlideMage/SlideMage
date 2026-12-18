@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from slidemage.ui.workspace.center_tabs import FILE, PAGE, SLIDE, CenterTabs
+from slidemage.ui.workspace.center_tabs import DECK_COLORS, FILE, PAGE, SLIDE, CenterTabs
 
 DECK, BIB, TEST = Path("course.tex"), Path("SlideMage.bib"), Path("test-slides.tex")
 
@@ -153,3 +153,22 @@ def test_a_page_tab_opens_once_at_the_end_has_no_deck_and_closes_like_a_file_tab
     tabs.activate(images)
     assert tabs.close(images) is tabs.active and tabs.active is not images
     assert tabs.page_tab("images") is None
+
+
+def test_each_open_deck_has_a_stripe_of_its_own_and_a_closed_decks_is_free_again(tabs):
+    decks = [Path(f"deck{i}.tex") for i in range(DECK_COLORS + 3)]
+    tabs.slide_tab.context = decks[0]
+    for deck in decks[1:3]:
+        tabs.add_deck(deck)
+    assert [tabs.deck_color(d) for d in decks[:3]] == [0, 1, 2]
+    tabs.close(tabs.working_tab(decks[1]))
+    for deck in decks[3:5]:
+        tabs.add_deck(deck)
+        tabs.deck_color(deck)
+    assert [tabs.deck_color(d) for d in (decks[0], *decks[2:5])] == [0, 2, 1, 3]         # 1 was free, the others keep theirs
+    for deck in decks[5:]:
+        tabs.add_deck(deck)
+        tabs.deck_color(deck)
+    colors = [tabs.deck_color(t.context) for t in tabs.working_tabs]
+    assert set(colors) == set(range(DECK_COLORS)) and max(map(colors.count, colors)) == 2    # more decks than stripes
+    assert tabs.deck_color(None) is None

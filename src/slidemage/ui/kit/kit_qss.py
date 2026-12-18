@@ -1221,8 +1221,11 @@ def build_kit_qss(t: Tokens, icons: Mapping[str, str]) -> str:
             border-right: 1px solid {t.line};
             border-top: 3px solid transparent;
             border-bottom: 2px solid transparent;
+            padding-top: 2px;
+            background-clip: content;
         }}
-        /* A deck's tabs carry its stripe along the top edge (tab-contexts.md E7), one of six hues in the order the decks were opened. */
+        /* A deck's tabs carry its stripe along the top edge (tab-contexts.md E7), one of six hues, each open deck its own.
+           The fill starts 2px below it (the padding), so a blue stripe shows on the blue tab on show too. */
         {"".join(f'QFrame#{TAB}[deckColor="{i}"] {{ border-top: 3px solid {c}; }}' + chr(10) for i, c in enumerate((*t.steps[1:6], t.warning)))}
         QFrame#{TAB}:hover {{ background-color: {t.hover}; }}
         QFrame#{TAB}:focus {{ border-bottom: 2px solid {t.focus}; }}
