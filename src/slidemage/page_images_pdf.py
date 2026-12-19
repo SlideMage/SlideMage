@@ -164,7 +164,7 @@ def _bitmap_size(file) -> tuple[int, int] | None:
     if not head.startswith(b"\xff\xd8"):
         return None
     file.seek(2)
-    while (byte := file.read(1)) == b"\xff":
+    while file.read(1) == b"\xff":
         while (kind := file.read(1)) == b"\xff":       # fill bytes
             pass
         if not kind or kind in (b"\xd9", b"\xda"):      # the end, or the picture's data, before its size
