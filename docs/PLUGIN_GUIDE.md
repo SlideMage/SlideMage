@@ -64,6 +64,13 @@ with `getattr(context, "render", None)` if your plugin also runs on SlideMage 1.
   None until the page was read, a moment after it is shown; your `on_page_changed` callback is called again then.
   `context.word_at(x_pt, y_pt)` gives the word under a point. With these a tool can pin something to a word: wrap
   `rendered_text[start:end]` (in the slide's current text, `host.slide_text`) in a macro of your own.
+- `images` (SlideMage 1.3.7): the bitmaps and included PDFs on the page in the order they were typeset, each a
+  `plugin_api.PageImage` with its `box` (what is seen of it, without what a clip cuts off), its `path` as the slide
+  names the file, and `source`, the `[start, end)` in `rendered_text` of the command that places it, options and file
+  name included: `\includegraphics`, `\cornerfigure`, `\fitfigure` or `\begin{besidefigure}`. `source` is None for a
+  logo, for an image another command places (`\sectionfigure`, `sideimageframe`), and where several images have the
+  same size and the page does not show them all. `images` is None until they were read, as `words` is; read it with
+  `getattr(page, "images", None)` if your plugin also runs on an older SlideMage.
 
 A plugin installed while SlideMage runs (one that was not there at start) is loaded at once since SlideMage 1.2.2: its
 preview tool's button, its commands, settings and deck settings are there without a restart; its menu entries and

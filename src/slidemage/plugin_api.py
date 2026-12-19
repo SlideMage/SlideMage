@@ -639,6 +639,21 @@ class PageWord:
 
 
 @dataclass(frozen=True)
+class PageImage:
+    """An image on the page on show (PreviewPage.images), for a tool that pins things to images. Since SlideMage 1.3.7."""
+
+    path: str
+    """The image's file as the slide's source names it ("media/photo.jpeg"); "" when source is None."""
+    box: tuple[float, float, float, float]
+    """(x0, y0, x1, y1): what is seen of the image (cut to its clip), in PDF points from the page's top-left corner."""
+    source: tuple[int, int] | None
+    """[start, end): the command in PreviewPage.rendered_text that places the image, options and file name included:
+    \\includegraphics[...]{...}, \\cornerfigure[...]{...}, \\fitfigure[...]{...} or \\begin{besidefigure}[...]{...}. None
+    when it could not be found for certain (a logo, an image another command places, several images of one size of
+    which the page shows only some)."""
+
+
+@dataclass(frozen=True)
 class PreviewPage:
     """The page the Preview shows, as a preview tool sees it (PreviewToolContext.page). Since SlideMage 1.2."""
 
@@ -668,6 +683,9 @@ class PreviewPage:
     """The words on the page in the order they were typeset, each with its box and, where it is certain, its place in
     rendered_text; None until they were read (a moment after the page is shown, on a worker; on_page_changed calls
     again then). Read only while a preview tool is on. Since SlideMage 1.2.2."""
+    images: tuple[PageImage, ...] | None = None
+    """The bitmaps and included PDFs on the page in the order they were typeset, each with its box and, where it is
+    certain, its place in rendered_text; None until they were read (as for words). Since SlideMage 1.3.7."""
 
 
 class PreviewToolContext(Protocol):

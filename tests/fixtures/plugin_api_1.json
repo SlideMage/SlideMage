@@ -50,6 +50,7 @@
     "Outcome",
     "PROOFREAD",
     "PROOFREAD_SELECTION",
+    "PageImage",
     "PageWord",
     "Path",
     "PreviewPage",
@@ -2167,6 +2168,32 @@
         ]
       }
     },
+    "PageImage": {
+      "attributes": [
+        "box",
+        "path",
+        "source"
+      ],
+      "methods": {
+        "__init__": [
+          {
+            "name": "path",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          },
+          {
+            "name": "box",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          },
+          {
+            "name": "source",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": true
+          }
+        ]
+      }
+    },
     "PageWord": {
       "attributes": [
         "box",
@@ -2197,6 +2224,7 @@
       "attributes": [
         "colors",
         "editable",
+        "images",
         "reason",
         "rendered_text",
         "size_pt",
@@ -2249,6 +2277,11 @@
           },
           {
             "name": "words",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "required": false
+          },
+          {
+            "name": "images",
             "kind": "POSITIONAL_OR_KEYWORD",
             "required": false
           }

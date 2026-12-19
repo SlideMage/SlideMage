@@ -3,9 +3,10 @@
 """The plugins' preview tools (Host.add_preview_tool): a toggle button each above the Preview's page and, while one
 is on, the plugin's widget laid over the page (PageView), told what the page on show is (plugin_api.PreviewPage).
 
-One tool is on at a time. While it is on the pane's renders measure their page, its size and its words
+One tool is on at a time. While it is on the pane's renders measure their page, its size, its words and its images
 (PreviewPane.set_measure_pages); a page from the render store is measured from its PDF on a worker. The words are
-matched with the text the page was rendered from (page_words.match) once per page. A build or callback that raises is
+matched with the text the page was rendered from (page_words.match) once per page, the images with its image commands
+(page_images.match), once a worker has read the sizes of the files these name. A build or callback that raises is
 logged, never a crash.
 """
 from __future__ import annotations
@@ -19,8 +20,8 @@ from PySide6.QtCore import QEvent, QObject, Qt, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QHBoxLayout, QWidget
 
-from ... import page_words, preview_raster_client, theme_colors
-from ...plugin_api import PageWord, PreviewPage
+from ... import page_images, page_words, preview_raster_client, theme_colors
+from ...plugin_api import PageImage, PageWord, PreviewPage
 from ...plugins import session
 from ...slide_protection import manual_reason, slide_kind
 from ..kit.tokens import SPACE
@@ -49,10 +50,13 @@ def page_colors(pane, view: str) -> dict[str, str]:
 
 
 def page_of(pane, sizes: dict[Path, tuple], colors: Callable[[str], dict[str, str]] | None = None,
-            matched: Callable[[tuple, Optional[str]], tuple[PageWord, ...]] = page_words.match) -> Optional[PreviewPage]:
+            matched: Callable[[tuple, Optional[str]], tuple[PageWord, ...]] = page_words.match,
+            placed: Callable[[tuple, Optional[str], Path], Optional[tuple[PageImage, ...]]] | None = None,
+            ) -> Optional[PreviewPage]:
     """The PreviewPage of what `pane` shows; None while no rendered page is on show. `sizes`: PDFs measured so far,
-    {pdf: preview_raster_client.page_words(pdf)}; `colors(view)`: the page colors (default page_colors, read every
-    time); `matched(raw words, text)`: the page's words with their places in the text (default page_words.match)."""
+    {pdf: preview_raster_client.page_layout(pdf)}; `colors(view)`: the page colors (default page_colors, read every
+    time); `matched(raw words, text)`: the page's words with their places in the text (default page_words.match);
+    `placed(raw images, text, project folder)`: its images likewise, None while they are not known (default: never)."""
     shown, target = pane.shown_page(), pane.preview_target()
     if shown is None or target is None:
         return None
@@ -66,6 +70,7 @@ def page_of(pane, sizes: dict[Path, tuple], colors: Callable[[str], dict[str, st
     else:
         size = DEFAULT_SIZE_PT
     raw = shown.words if shown.words is not None else measured[shown.index][1] if measured is not None else None
+    pictures = shown.images if shown.images is not None else measured[shown.index][2] if measured is not None else None
     if slide_kind(target.context, shown.source.resolve()) != "current":
         reason = PINNED
     elif manual := manual_reason(target.context, shown.source.resolve()):
@@ -79,8 +84,9 @@ def page_of(pane, sizes: dict[Path, tuple], colors: Callable[[str], dict[str, st
     step = shown.index + 1 if shown.count > 1 else None
     palette = colors(shown.view) if colors is not None else page_colors(pane, shown.view)
     words = matched(raw, shown.text) if raw is not None else None
+    images = placed(pictures, shown.text, target.context.root) if placed is not None and pictures is not None else None
     return PreviewPage(shown.source, not reason, reason, (float(size[0]), float(size[1])), shown.text, step,
-                       palette, shown.count or None, words)
+                       palette, shown.count or None, words, images)
 
 
 class _Context:
@@ -122,7 +128,8 @@ class _Context:
 class PreviewTools(QWidget):
     """The row of tool buttons, and the tool that is on (its overlay over the pane's PageView)."""
 
-    _measured = Signal(object, object)     # (pdf, size or None), from a worker
+    _measured = Signal(object, object)     # (pdf, its pages' layout or None), from a worker
+    _media_read = Signal(object)           # {(image file, its time): sizes}, from a worker
 
     def __init__(self, pane) -> None:
         super().__init__()
@@ -131,12 +138,16 @@ class PreviewTools(QWidget):
         self.context: Optional[_Context] = None
         self.overlay: Optional[QWidget] = None
         self.active: Optional[tuple[str, str]] = None
-        self._sizes: dict[Path, list] = {}       # {pdf: preview_raster_client.page_words(pdf)}
+        self._sizes: dict[Path, list] = {}       # {pdf: preview_raster_client.page_layout(pdf)}
         self._matched: dict[tuple, tuple[PageWord, ...]] = {}
         self._measuring: set[Path] = set()
+        self._placed: dict[tuple, tuple[PageImage, ...]] = {}
+        self._media: dict[tuple[Path, int], list] = {}     # {(image file, its time): preview_raster_client.media_sizes}
+        self._reading: set[tuple[Path, int]] = set()
         self._last: tuple | None = None
         self._colors: dict[tuple, dict[str, str]] = {}
         self._measured.connect(self._on_measured)
+        self._media_read.connect(self._on_media_read)
         self._row = QHBoxLayout(self)
         self._row.setContentsMargins(0, 0, 0, 0)
         self._row.setSpacing(SPACE.xs)
@@ -219,9 +230,9 @@ class PreviewTools(QWidget):
     # -- what the page is ----------------------------------------------------------------------------------------
 
     def page(self) -> Optional[PreviewPage]:
-        page = page_of(self.pane, self._sizes, self._page_colors, self._match)
+        page = page_of(self.pane, self._sizes, self._page_colors, self._match, self._place)
         shown = self.pane.shown_page()
-        if (shown is not None and (shown.size is None or shown.words is None) and shown.pdf is not None
+        if (shown is not None and (shown.size is None or shown.words is None or shown.images is None) and shown.pdf is not None
                 and shown.pdf not in self._sizes):
             self._measure(shown.pdf)
         return page
@@ -234,6 +245,53 @@ class PreviewTools(QWidget):
                 self._matched.clear()
             self._matched[key] = page_words.match(raw, text)
         return self._matched[key]
+
+    def _place(self, raw: tuple, text: Optional[str], root: Path) -> Optional[tuple[PageImage, ...]]:
+        """page_images.match, kept per page and text while the tool is on; None while a worker reads the sizes of the
+        image files the text names."""
+        key = (raw, text, root)
+        if key in self._placed:
+            return self._placed[key]
+        sizes, missing = {}, []
+        for path in {image.path for image in page_images.source_images(text)} if raw and text is not None else ():
+            file = page_images.file_of(root, path)
+            try:
+                known = (file, file.stat().st_mtime_ns) if file is not None else None
+            except OSError:
+                known = None
+            if known is None:
+                continue
+            if known in self._media:
+                sizes[path] = self._media[known]
+            else:
+                missing.append(known)
+        if missing:
+            self._read_media([known for known in missing if known not in self._reading])
+            return None
+        if len(self._placed) > 32:
+            self._placed.clear()
+        self._placed[key] = page_images.match(raw, text, sizes)
+        return self._placed[key]
+
+    def _read_media(self, files: list[tuple[Path, int]]) -> None:
+        if not files:
+            return
+        self._reading.update(files)
+
+        def work() -> None:
+            try:
+                found = preview_raster_client.media_sizes([file for file, _ in files])
+            except RuntimeError:
+                found = [[] for _ in files]
+            self._media_read.emit(dict(zip(files, found)))
+        Thread(target=work, daemon=True, name="preview-tool-media").start()
+
+    def _on_media_read(self, sizes: dict) -> None:
+        self._reading.difference_update(sizes)
+        if len(self._media) > 512:
+            self._media.clear()
+        self._media.update(sizes)
+        self._changed()
 
     def _page_colors(self, view: str) -> dict[str, str]:
         """page_colors(), kept per deck text and view while the tool is on (a new tool reads them afresh)."""
@@ -253,7 +311,7 @@ class PreviewTools(QWidget):
 
         def work() -> None:
             try:
-                pages = preview_raster_client.page_words(pdf)
+                pages = preview_raster_client.page_layout(pdf)
             except RuntimeError:
                 pages = []
             self._measured.emit(pdf, pages or None)
