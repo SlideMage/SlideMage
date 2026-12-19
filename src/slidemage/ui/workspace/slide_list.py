@@ -506,13 +506,20 @@ class SlideList(QWidget):
         it is still a row, and the scroll."""
         self.tree.collapsed.clear()
         self.tree.collapsed.update(work.collapsed)
-        self.find.blockSignals(True)
-        self.find.setText(work.list_filter)
-        self.find.blockSignals(False)
+        self._restore_find(work.list_filter)
         self.rebuild(preserve_focus=True)
         if work.focused_slide is not None and any(self.tree.data_of(i).matches(work.focused_slide) for i in self.tree.slide_items()):
             self.state.set_focused_slide(work.focused_slide, occurrence_key=work.focused_occurrence)
         self.tree.verticalScrollBar().setValue(work.list_scroll)
+
+    def _restore_find(self, text: str) -> None:
+        """Put back the Find text of a deck without filtering the rows yet (the rebuild does). The box's signals stay on:
+        Qt shows and hides the "x" in it by textChanged."""
+        self.find.textChanged.disconnect(self._apply_filter)
+        try:
+            self.find.setText(text)
+        finally:
+            self.find.textChanged.connect(self._apply_filter)
 
     def commit_editors(self) -> None:
         """Finish an inline edit under way (a section's name) now, so it is made in the deck it was typed in."""
@@ -551,9 +558,7 @@ class SlideList(QWidget):
             self.tree.collapsed.clear()
             if returning is not None:
                 self.tree.collapsed.update(returning.collapsed)
-                self.find.blockSignals(True)
-                self.find.setText(returning.list_filter)
-                self.find.blockSignals(False)
+                self._restore_find(returning.list_filter)
         self._deck_path = path
         reused = self.state.current_outline() if returning is not None else None
         with timing.span("slide_list.resolve_outline"):

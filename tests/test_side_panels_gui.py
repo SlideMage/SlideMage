@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 from PySide6.QtCore import QCoreApplication, QEvent, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QLabel, QMessageBox, QPushButton, QWidget
+from PySide6.QtWidgets import QApplication, QLabel, QMessageBox, QPushButton, QToolButton, QWidget
 
 from conftest import build_window, make_project, wait_until, pause
 from slidemage import app_settings, deck_scan, languages, slide_templates
@@ -1068,6 +1068,25 @@ def test_a_deck_shown_again_comes_back_with_its_list_work(window):
     assert window.state.deck.name == "test" and window.state.focused_slide == "abc"
     assert window.slide_list.tree.collapsed == {"Part"} and window.slide_list.find.text() == "a"
     assert window.slide_list.tree.data_of(window.slide_list.tree.currentItem()).call.id == "abc"
+
+
+def test_the_find_boxs_x_comes_and_goes_with_the_find_text_of_the_deck_on_show(window):
+    center, find = window.center, window.slide_list.find
+    other = _second_deck(window)
+    first = center.tabs.active
+    button, = find.findChildren(QToolButton)
+    find.setText("a")
+    wait_until(lambda: button.isVisibleTo(find))
+    window.state.set_deck(other)
+    second = center.tabs.active
+    find.clear()
+    wait_until(lambda: not button.isVisibleTo(find))
+    center.tabs.activate(first)                                     # its Find text comes back, and the "x" with it
+    assert find.text() == "a"
+    wait_until(lambda: button.isVisibleTo(find))
+    center.tabs.activate(second)
+    assert find.text() == ""
+    wait_until(lambda: not button.isVisibleTo(find))
 
 
 def test_about_to_change_context_saves_what_was_typed_in_the_old_context(window):
