@@ -1,4 +1,4 @@
-kind: new
+kind: fixed
 reason: direct request: a Fontsize menu between Color and Insert in the Source view
 
 The Source view's format row (`source_view.py`) has a "Fontsize" menu between Color and Insert with LaTeX's size commands
