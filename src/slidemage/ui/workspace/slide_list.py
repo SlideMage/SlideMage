@@ -46,7 +46,7 @@ from ...deck_outline import SectionRow, SlideRow
 from ...deck_scan import Chapter, Deck
 from ...fileio import PartialWriteError, read_text_exact, text_sha256, write_texts
 from .. import layout_settings
-from ..dialogs.remove_section import ALL_SECTIONS, WITH_SLIDES, RemoveSectionSheet
+from ..dialogs.remove_section import ALL_SECTIONS, HEADING, WITH_SLIDES, RemoveSectionSheet, ask_remove_emptied
 from ..kit.tokens import SPACE
 from ..kit import kit_qss as q
 from ..kit.theme import ThemeManager
@@ -81,6 +81,13 @@ VARIANT_TIPS = {
     "conditionalslide": "Show the slide only in the versions you choose",
     "slidestep": "Show only the reveal steps you list, e.g. step 1 here and the rest further on",
 }
+
+
+def _and_sections(chapters: list[Chapter]) -> str:
+    """What a removal's summary says about the sections that went along."""
+    if not chapters:
+        return ""
+    return f" and the section{'s' if len(chapters) > 1 else ''} {', '.join(c.title for c in chapters)}"
 
 
 def remembered_width() -> int:
@@ -858,8 +865,11 @@ class SlideList(QWidget):
                 self.edit("Unlink failed", f"Unlinked {block.title} in {self.deck.name}",
                           lambda path, text: deck_editor.unlink_block(path, text, call, block_text))
             elif key == "remove":
-                self.edit("Remove failed", f"Removed {block.title} from {self.deck.name}",
-                          lambda path, text: deck_editor.remove_block(path, text, call))
+                emptied = self._ask_emptied([c for c in self._calls() if (c.source, c.call_start)
+                                             == (call.source, call.call_start)])
+                if emptied is not None:
+                    self.edit("Remove failed", f"Removed {block.title}{_and_sections(emptied)} from {self.deck.name}",
+                              lambda path, text: deck_editor.remove_block(path, text, call, emptied))
             elif key == "library":
                 self.show_in_library(block=block.block)
 
@@ -1153,15 +1163,19 @@ class SlideList(QWidget):
         self._block_work = run_in_background(prepare, approve, parent=self)
 
     def _remove_section(self, section: SectionRow) -> None:
-        """Ask whether the heading alone goes, the section with its slides, or every section of the deck."""
+        """Ask whether the heading alone goes, the section with its slides, or every section of the deck. The deck's
+        only section goes unasked when it has no slides: there is nothing to choose."""
         deck = self.deck
-        sheet = RemoveSectionSheet(self, section.title, len(section.rows), len(deck.chapters))
-        if not sheet.exec():
-            return
-        if sheet.choice == ALL_SECTIONS:
+        choice = HEADING
+        if section.rows or len(deck.chapters) > 1:
+            sheet = RemoveSectionSheet(self, section.title, len(section.rows), len(deck.chapters))
+            if not sheet.exec():
+                return
+            choice = sheet.choice
+        if choice == ALL_SECTIONS:
             self.edit("Remove sections failed", f"Removed all {len(deck.chapters)} sections from {deck.name}",
                       lambda path, text: deck_editor.remove_all_sections(path, text, list(deck.chapters)))
-        elif sheet.choice == WITH_SLIDES:
+        elif choice == WITH_SLIDES:
             calls = list({(c.line_start, c.line_end): c for r in section.rows
                           for c in (r.deck_call, *r.folded_calls)}.values())
             self.edit("Remove section failed",
@@ -1342,13 +1356,34 @@ class SlideList(QWidget):
         view = self.state.view
         self._set_visibility(rows, view, not all(r.call.included_in(view) for r in rows))
 
+    def _calls(self) -> list:
+        """Every call of the deck, those folded into another language's row included."""
+        return [c for r in self.rows() for c in (r.deck_call, *r.folded_calls)]
+
+    def _ask_emptied(self, removed: list) -> Optional[list[Chapter]]:
+        """The sections to remove along with the calls `removed`: those that lose their last slide, if the user says
+        so. None: the user canceled the removal."""
+        gone = {(c.source, c.identity) for c in removed}
+        left = {c.chapter.start for c in self._calls() if c.chapter and (c.source, c.identity) not in gone}
+        starts = {c.chapter.start for c in removed if c.chapter} - left
+        emptied = [c for c in self.deck.chapters if c.start in starts and self._chapter_editable(c)]
+        if not emptied or slide_protection.manual_reason(self.app.project, self.deck.path):
+            return []       # edit() refuses a change to the manual
+        answer = ask_remove_emptied(self, [c.title for c in emptied])
+        return None if answer is None else emptied if answer else []
+
     def _remove(self, rows: list[SlideRow]) -> None:
         if not rows:
             return
         calls = list({c.identity: c for r in rows for c in (r.deck_call, *r.folded_calls)}.values())
         what = calls[0].id_slug if len(calls) == 1 else f"{len(calls)} slides ({', '.join(c.id_slug for c in calls)})"
-        self.edit_calls("Remove failed", f"Removed {what} from {self.deck.name}", calls,
-                        lambda path, text, physical: deck_editor.remove_slide_calls(path, text, physical))
+        # A call in a block's file leaves the block itself in its section; a locked one is refused below.
+        ask = all(c.editable and c.source in (None, self.deck.path) for c in calls)
+        emptied = self._ask_emptied(calls) if ask else []
+        if emptied is None:
+            return
+        self.edit_calls("Remove failed", f"Removed {what}{_and_sections(emptied)} from {self.deck.name}", calls,
+                        lambda path, text, physical: deck_editor.remove_slide_calls(path, text, physical, emptied))
 
     def add_slide(self, source: str = "new", id_slug: Optional[str] = None, target: Optional[str] = None) -> None:
         """Open the Add slide sheet on `source`, for a place after the slide `id_slug` (the

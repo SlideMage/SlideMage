@@ -23,7 +23,7 @@ the engine to try the next alternative at the same position.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
@@ -450,16 +450,19 @@ def apply(deck_path: Path, expected_text: str, mutate) -> str:
     return new_text
 
 
-def remove_slide_calls(deck_path: Path, expected_text: str, calls: list[SlideCall]) -> str:
+def remove_slide_calls(deck_path: Path, expected_text: str, calls: list[SlideCall],
+                       chapters: Sequence[Chapter] = ()) -> str:
     """Remove slide calls: every call's line is cut in one
     stale-check-then-write, so it is a single file write and a single
     undo step. Cut from the last line to the first so each earlier call's
     offsets are still valid when its turn comes. Refuses the whole batch,
-    changing nothing, if any one call isn't editable."""
+    changing nothing, if any one call isn't editable. `chapters`: section
+    markers that go in the same write."""
     _refuse_blocked(calls)
 
     def mutate(text: str) -> str:
-        return _cut(text, [(c.line_start, c.line_end) for c in calls])
+        return _cut(text, [(c.line_start, c.line_end) for c in calls]
+                    + [_chapter_marker(text, chapter)[2:] for chapter in chapters])
 
     return apply(deck_path, expected_text, mutate)
 
@@ -487,10 +490,11 @@ def unlink_block(path: Path, text: str, call: SlideCall, block_text: str) -> str
     return apply(path, text, lambda current: current[:start] + replacement + current[end:])
 
 
-def remove_block(path: Path, text: str, call: SlideCall) -> str:
-    """Remove one block marker, keeping its section and the block file."""
-    start, end = _block_marker(path, text, call)
-    return apply(path, text, lambda current: current[:start] + current[end:])
+def remove_block(path: Path, text: str, call: SlideCall, chapters: Sequence[Chapter] = ()) -> str:
+    """Remove one block marker, and the section markers `chapters` in the same write; the block file stays."""
+    marker = _block_marker(path, text, call)
+    return apply(path, text, lambda current: _cut(
+        current, [marker] + [_chapter_marker(current, chapter)[2:] for chapter in chapters]))
 
 
 def _refuse_blocked(calls: list[SlideCall]) -> None:
