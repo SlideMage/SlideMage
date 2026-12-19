@@ -77,7 +77,7 @@ TIPS: dict[str, str] = {
     "section:section_after": "Add a new section after this one.",
     "section:section_up": "Move this section, with its slides, above the previous one.",
     "section:section_down": "Move this section, with its slides, below the next one.",
-    "section:remove_section": "Remove this section from the deck; you choose what happens to its slides.",
+    "section:remove_section": "Remove this section from the deck; if it has slides, you choose what happens to them.",
     # Deck
     "present": "Present the deck full-screen, with speaker notes on the second screen.",
     "present_here": "Present the deck from the selected slide on.",

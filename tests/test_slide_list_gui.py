@@ -77,6 +77,7 @@ def make_list(tmp_path, qapp, monkeypatch, ctx):
     keep = []
     errors = []
     monkeypatch.setattr(slide_list_module.QMessageBox, "critical", lambda *args: errors.append(args[2]))
+    monkeypatch.setattr(slide_list_module, "ask_remove_emptied", lambda _parent, _titles: False)   # keep the section
 
     def make(body, newline="\n"):
         text = (HEAD + body + TAIL).replace("\n", newline)
@@ -959,6 +960,59 @@ def test_remove_section_can_remove_its_slides_or_keep_slides_when_removing_all_h
     removing(monkeypatch, remove_section.ALL_SECTIONS)
     slide_list.run_section("remove_section")
     assert deck_lines(path) == ["\\slide{aaa-Front}", "\\slide{bbb-One}"]
+
+
+def test_removing_a_section_without_slides_asks_only_for_this_or_all_sections(make_list, monkeypatch, qapp):
+    sheet = remove_section.RemoveSectionSheet(None, "Empty", 0, 3)
+    assert [r.text() for r in sheet._radios.values()] == [
+        "Only the section “Empty”", "All 3 sections of this deck – every slide stays in the deck"]
+    sheet.deleteLater()
+    sheet = remove_section.RemoveSectionSheet(None, "One", 1, 3)
+    assert list(sheet._radios) == [remove_section.HEADING, remove_section.WITH_SLIDES, remove_section.ALL_SECTIONS]
+    sheet.deleteLater()
+
+    slide_list, _window, path = make_list("\\slide{aaa-Front}\n\\section{Empty}\n")
+    asked = removing(monkeypatch, remove_section.HEADING)
+    choose_section(slide_list, "Empty")
+    slide_list.run_section("remove_section")                # the only section: nothing to choose
+    assert asked == [] and deck_lines(path) == ["\\slide{aaa-Front}"]
+
+
+@pytest.mark.parametrize("answer", [True, False, None])
+def test_removing_the_last_slide_of_a_section_asks_about_the_section(make_list, monkeypatch, answer):
+    slide_list, window, path = make_list(FRONT_AND_SECTIONS)
+    original = read(path)
+    asked = []
+    monkeypatch.setattr(slide_list_module, "ask_remove_emptied", lambda _parent, titles: asked.append(titles) or answer)
+    slide_list._remove([row_of(slide_list, "aaa")])         # not in a section
+    slide_list._remove([row_of(slide_list, "ccc")])         # ddd is left in Two
+    assert asked == []
+    slide_list.undo()
+    slide_list.undo()
+    window.edits.clear()
+    slide_list._remove([row_of(slide_list, i) for i in ("bbb", "ccc", "ddd")])
+    assert asked == [["One", "Two"]]                        # Empty was empty before
+    if answer is None:
+        assert read(path) == original and window.edits == []
+        return
+    kept = ["\\section{One}", "\\section{Empty}", "\\section{Two}"] if not answer else ["\\section{Empty}"]
+    assert deck_lines(path) == ["\\slide{aaa-Front}", *kept]
+    assert ("and the sections One, Two" in window.edits[-1]) is answer
+    slide_list.undo()                                       # one step
+    assert read(path) == original and not make_list.errors
+
+
+@pytest.mark.parametrize("button, answer", [("Remove section", True), ("Keep section", False), ("Cancel", None)])
+def test_the_question_about_an_emptied_section(qapp, monkeypatch, button, answer):
+    texts = []
+
+    def click(box):
+        texts.append(box.text())
+        next(b for b in box.buttons() if b.text().replace("&", "") == button).click()
+
+    monkeypatch.setattr(remove_section.QMessageBox, "exec", click)
+    assert remove_section.ask_remove_emptied(None, ["One"]) is answer
+    assert texts == ["This leaves the section “One” without slides. Remove the section as well?"]
 
 
 def test_the_placeholder_offers_open_in_each_deck_that_uses_the_slide(make_list):

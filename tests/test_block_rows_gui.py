@@ -108,6 +108,26 @@ def test_unlink_then_undo_restores_exact_deck_text(block_list, make_list, monkey
     assert not make_list.errors
 
 
+def test_removing_a_sections_only_block_asks_about_the_section(block_list, make_list, monkeypatch):
+    from slidemage.ui.workspace import slide_list as module
+
+    listing, _window, deck, block = block_list
+    before, block_before = read(deck), read(block)
+    asked, menus = [], []
+    monkeypatch.setattr(module, "ask_remove_emptied", lambda _parent, titles: asked.append(titles) or True)
+    monkeypatch.setattr(listing, "_popup", lambda menu, *_args: menus.append(menu))
+    listing._remove([listing.rows()[0], listing.rows()[1]])     # the block stays in the deck, so no question
+    assert asked == [] and read(deck) == before
+    listing.undo(offered=True)
+    assert read(block) == block_before
+    listing.tree.block_menu.emit(listing.tree.section_items()[0].data(0, BLOCK), QPoint())
+    menus[0].triggered.emit("remove")
+    assert asked == [["Linked"]]
+    assert read(deck) == before.replace("\\section{Linked}\n\\slideblock{topic}\n", "")
+    listing.undo()
+    assert read(deck) == before and not make_list.errors
+
+
 @pytest.mark.parametrize("source", ["block", "deck"])
 def test_stale_repeated_rows_refuse_edits(block_list, make_list, source):  # noqa: F811 -- fixture
     from slidemage import deck_editor, deck_language
