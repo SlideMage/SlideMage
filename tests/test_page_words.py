@@ -61,7 +61,7 @@ def test_the_raster_child_reads_every_page_s_size_and_words_in_content_order(tmp
         page.insert_text((30, 40), "first")             # written later, higher up: content order, not position
         doc.new_page(width=200, height=100).insert_text((10, 20), "two")
         doc.save(pdf)
-    (size, words), (size2, words2) = preview_raster_client.page_words(pdf)
+    (size, words, _), (size2, words2, _) = preview_raster_client.page_layout(pdf)
     assert size == (320.0, 180.0) and size2 == (200.0, 100.0)
     assert [w[4] for w in words] == ["second", "line", "first"] and [w[4] for w in words2] == ["two"]
     x0, y0, x1, y1, _ = words[2]
@@ -87,7 +87,7 @@ def test_a_real_slide_s_words_are_found_in_its_source(tmp_path):
             "\\end{standardframe}\n")
     path.write_text(text, encoding="utf-8")
     pdf = preview_target.render_text(preview_target.for_path(ctx, path), text, "instructor", "EN", log=lambda _: None)
-    (_, found), = preview_raster_client.page_words(pdf)
+    (_, found, _), = preview_raster_client.page_layout(pdf)
     words = page_words.match(found, text)
     on_slide = [(w.text, text[:w.source[0]].count("\n") + 1, text[w.source[0]:w.source[1]])
                 for w in words if w.source is not None]

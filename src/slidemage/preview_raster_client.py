@@ -258,15 +258,25 @@ def page_sizes(path) -> list[tuple[float, float]]:
     return [(float(width), float(height)) for width, height in sizes]
 
 
-def page_words(path) -> list[tuple[tuple[float, float], tuple[tuple[float, float, float, float, str], ...]]]:
-    """Every page's ((width, height), words) of the PDF at `path`: its size in PDF points and its words as
-    (x0, y0, x1, y1, text) from the top-left, in the order they were typeset (page_words.match). Read in the raster
+def page_layout(path) -> list[tuple[tuple[float, float], tuple, tuple]]:
+    """Every page's ((width, height), words, images) of the PDF at `path`: its size in PDF points, its words as
+    (x0, y0, x1, y1, text) from the top-left (page_words.RawWord) and its images as (x0, y0, x1, y1, width, height), the
+    last two the image file's own size (page_images.RawImage), both in the order they were typeset. Read in the raster
     child. RuntimeError when it cannot. Blocks: call it from a worker."""
     with _pool.lease() as client:
-        found = client.ask(dict(op="page_words", path=str(path)), "Cannot read the PDF")
-    return [((float(width), float(height)), tuple((float(a), float(b), float(c), float(d), str(text))
-                                                  for a, b, c, d, text in words))
-            for (width, height), words in zip(found["sizes"], found["words"])]
+        found = client.ask(dict(op="page_layout", path=str(path)), "Cannot read the PDF")
+    return [((float(width), float(height)),
+             tuple((float(a), float(b), float(c), float(d), str(text)) for a, b, c, d, text in words),
+             tuple(tuple(float(value) for value in image) for image in images))
+            for (width, height), words, images in zip(found["sizes"], found["words"], found["pictures"])]
+
+
+def media_sizes(paths) -> list[list[list[float]]]:
+    """For each image file of `paths` its pages' own (width, height): a bitmap's pixels, a PDF's points; [] for one that
+    cannot be read. Read in the raster child. RuntimeError when that fails. Blocks: call it from a worker."""
+    with _pool.lease() as client:
+        return client.ask(dict(op="media_sizes", path="", paths=[str(path) for path in paths]),
+                          "Cannot read the image files")["sizes"]
 
 
 def _ask(request, failure, expected_images=None, timeout=None):
