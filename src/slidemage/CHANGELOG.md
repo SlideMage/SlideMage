@@ -5828,3 +5828,33 @@ NEW: All slide list sections now open or close in one click, and citations in th
 - "Expand all" and "Hide all" above the slide list unfold every section, or reduce them all to their headings.
 - Citations in the text show surnames only.
 - A citation no longer gains an author's initial because the deck also cites someone else with that surname: "Chen, Roll, Ross (1986)", not "Chen, Roll, S. Ross (1986)". The full references keep the initials.
+
+v1.3.6 (2026-12-19, release of 4 changes): A Fontsize menu in the Source view, clearer deck tabs and small fixes in the slide list.
+
+Fixed (direct request: "Hide all" above the slide list sounded strange; PowerPoint says "Collapse All"): The button above the slide list that reduces every section to its heading is now labeled "Collapse all"
+(`slide_list.py`, attribute `collapse_all`). Test: `test_slide_list_gui.py`.
+
+Fixed (direct request: a Fontsize menu between Color and Insert in the Source view): The Source view's format row (`source_view.py`) has a "Fontsize" menu between Color and Insert with LaTeX's size commands
+(`latex_edit.FONT_SIZES`, \tiny to \Huge). A pick puts the selection in a group, {\small ...}, through the new
+`latex_edit.wrap_size`; with no selection the cursor lands inside the group. Tests: `test_latex_edit.py`,
+`test_source_view_gui.py`.
+
+Fixed (direct request: the line on top of a tab shows which deck it belongs to): A deck's stripe (`CenterTabs.deck_color`) is the first one no other open deck has, and free again when the deck closes.
+Before, it was the number of decks opened so far, so two open decks could share one after a restart or a seventh deck.
+Stripes are no longer saved with the open tabs. The fill of the tab on show starts below the stripe (`kit_qss.py`), where
+a blue stripe was lost on it. Tests: `test_center_tabs.py`, `test_center_gui.py`.
+
+Fixed (direct request: the "x" in the slide list's find box was missing after switching back to a tab with a search): Coming back to a deck put its Find text into the box with the box's signals blocked, and Qt shows and hides the clear button
+by `textChanged`: the "x" stayed away until the text was edited. `SlideList._restore_find` (`slide_list.py`) disconnects only
+the filter. Test: `test_side_panels_gui.py`.
+
+NEW: A Fontsize menu in the Source view, clearer deck tabs and small fixes in the slide list.
+- "Hide all" above the slide list is now "Collapse all".
+- The button next to "Expand all" is called "Collapse all", as in PowerPoint.
+- Set the font size of selected text from the source toolbar.
+- The new Fontsize menu, between Color and Insert, sets the selected text in any size from \tiny to \Huge.
+- Each open deck's tabs have a line in a color of their own.
+- Two open decks no longer get the same line color on their tabs (with up to six decks open).
+- The line is visible on the selected tab too, also when it is blue.
+- The "x" that clears the slide search is there again when you switch back to a tab with a search.
+- Switching back to a deck with a search term in the slide list shows the "x" right away, not only after you edit the term.
