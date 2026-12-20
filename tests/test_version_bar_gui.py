@@ -3,7 +3,7 @@
 """The Preview's version buttons: the version each makes, the signals, the hints."""
 
 from slidemage.ui.kit.tokens import LIGHT
-from slidemage.ui.workspace.version_bar import ARROW, VersionBar, VersionState
+from slidemage.ui.workspace.version_bar import ARROW, SAVED, VersionBar, VersionState
 
 
 def test_the_buttons_show_versions_emit_requests_and_follow_state(qapp):
@@ -29,3 +29,25 @@ def test_the_buttons_show_versions_emit_requests_and_follow_state(qapp):
     assert bar._overwrite.toolTip() == "No changes since v1.0.0."
     bar.set_state(None)
     assert bar.isHidden()
+
+
+def test_the_button_of_a_finished_save_shows_a_green_tick_for_a_moment(qapp):
+    bar = VersionBar(lambda: LIGHT)
+    saved = VersionState("aaa-EN-x", "1.2.4", False, "No changes since v1.2.4.")
+    patch = bar._levels["patch"]
+    bar.show_saved("aaa-EN-x", "patch", "1.2.4")                    # buttons hidden: nothing to show it on
+    bar.set_state(VersionState("aaa-EN-x", "1.2.3", True))
+    bar.show_saved("bbb-EN-y", "patch", "1.2.4")                    # another slide's save
+    assert SAVED not in patch._label.text()
+
+    bar.show_saved("aaa-EN-x", "patch", "1.2.4")
+    bar.set_state(saved)                                            # the slide's new state keeps the tick
+    assert SAVED in patch._label.text() and LIGHT.ok in patch._label.text() and "1.2.4" not in patch._label.text()
+    assert patch.toolTip() == "Saved as v1.2.4" and SAVED not in bar._overwrite._label.text()
+    bar._saved_timer.timeout.emit()
+    assert SAVED not in patch._label.text() and patch.toolTip() == saved.why_not
+
+    bar.show_saved("aaa-EN-x", "overwrite", "1.2.4")
+    assert SAVED in bar._overwrite._label.text()
+    bar.set_state(VersionState("aaa-EN-x", "1.2.4", True))          # edited again: the button is needed
+    assert SAVED not in bar._overwrite._label.text() and bar._overwrite.isEnabled()

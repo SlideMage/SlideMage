@@ -6,7 +6,8 @@ Revert (back to the saved version), Overwrite (the changes go into that version)
 become the next version at that level) and "Save as new" (the changes become a slide of their own). Each button shows the version it makes,
 the digit that changes in the accent color with an arrow after it: 1.0.1↑ · 1.1↑.0 · 2↑.0.0. The Source view's
 toolbar computes the state (`VersionState`) and the pane shows it; the buttons send the same requests the Source
-view's button and caret menu do.
+view's button and caret menu do. Once a version is saved, its button shows a green tick for a moment
+(`show_saved`).
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from dataclasses import dataclass
 from html import escape
 from typing import Callable, Optional
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
 
 from ... import slide_versioning
@@ -25,6 +26,8 @@ from ..kit.widgets import Button, Surface
 ARROW = "↑"      # ↑ the digit that is bumped
 REVERT = "↶"     # ↶
 OVERWRITE = "↻"  # ↻
+SAVED = "✓"      # the version was saved
+SAVED_MS = 2000  # how long the tick stays
 
 
 @dataclass(frozen=True)
@@ -90,6 +93,11 @@ class VersionBar(Surface):
         super().__init__(parent)
         self._tokens = tokens
         self._state: Optional[VersionState] = None
+        self._saved: Optional[tuple[str, str, str]] = None      # (id_slug, "overwrite" or a level, version) just saved
+        self._saved_timer = QTimer(self)
+        self._saved_timer.setSingleShot(True)
+        self._saved_timer.setInterval(SAVED_MS)
+        self._saved_timer.timeout.connect(self._end_saved)
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(SPACE.sm)
@@ -117,9 +125,24 @@ class VersionBar(Surface):
     def set_state(self, state: Optional[VersionState]) -> None:
         """None: no slide that has versions on show, the buttons are hidden."""
         self._state = state
+        if self._saved is not None and (state is None or state.changes or state.id_slug != self._saved[0]):
+            self._saved = None      # another slide, or edited again: the buttons say what they do
         self.setVisible(state is not None)
         if state is not None:
             self._apply(state)
+
+    def show_saved(self, id_slug: str, action: str, version: str) -> None:
+        """The save behind a button is done: `action` ("overwrite", "patch", "minor" or "major") shows a green tick
+        for SAVED_MS, its tooltip says `version`. Nothing when the buttons are hidden or belong to another slide."""
+        if self._state is None or self._state.id_slug != id_slug:
+            return
+        self._saved = (id_slug, action, version)
+        self._saved_timer.start()
+        self._apply(self._state)
+
+    def _end_saved(self) -> None:
+        self._saved = None
+        self.refresh_colors()
 
     def refresh_colors(self) -> None:
         if self._state is not None:
@@ -145,3 +168,8 @@ class VersionBar(Surface):
                              "Save the changes as a new slide of their own; this slide goes back to its saved version")
         for widget in (self._revert, self._overwrite, *self._levels.values(), self._new):
             widget.setEnabled(state.changes)
+        if self._saved is not None:
+            _, action, version = self._saved
+            button = self._overwrite if action == "overwrite" else self._levels[action]
+            button.set_markup(f'<span style="color:{tokens.ok}">{SAVED}</span>')
+            button.setToolTip(f"Saved as v{version}")

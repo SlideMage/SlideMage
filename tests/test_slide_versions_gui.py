@@ -18,6 +18,7 @@ from slidemage.ui.kit.theme import ThemeManager
 from slidemage.ui.workspace.center import CenterColumn
 from slidemage.ui.workspace.details_view import DetailsPane
 from slidemage.ui.workspace.state import WorkspaceState
+from slidemage.ui.workspace.version_bar import SAVED
 
 
 SLUG = "abc-EN-Demo"
@@ -413,6 +414,46 @@ def test_update_version_can_overwrite_the_edited_version(ctx, dialog_center, bra
     monkeypatch.setattr(QMessageBox, "warning", lambda *args: told.append(args[2]))
     center.revise("update", [current])                 # nothing changed since: nothing to overwrite
     assert told and "has not changed since v1.2.0" in told[0] and len(asked) == 2
+
+
+def test_overwrite_asks_only_when_its_version_is_used(ctx, dialog_center, branchable, monkeypatch):
+    center, current = dialog_center, branchable / CURRENT
+    shown = []
+    monkeypatch.setattr(SlideUsageDialog, "exec", lambda dialog: shown.append(dialog) or QDialog.DialogCode.Rejected)
+    ticks = []
+    monkeypatch.setattr(center.preview, "show_version_saved", lambda *args: ticks.append(args))
+    for name, call in [("second", r"\slide{abc-EN-Demo}"), ("older", r"\slideversion{abc-EN-Demo}{1-1-0}")]:
+        (ctx.decks_dir / f"{name}.tex").write_text(
+            f"\\documentclass{{beamer}}\n\\begin{{document}}\n{call}\n\\end{{document}}\n", encoding="utf-8")
+    current.write_text(MARKED + "% one\n", encoding="utf-8")
+    assert center.revise("overwrite", [current])            # two decks follow the slide, one is pinned to another version
+    assert not shown and ticks == [("abc-EN-Demo", "overwrite", "1.2.0")]
+
+    (ctx.decks_dir / "pinned.tex").write_text(
+        "\\documentclass{beamer}\n\\begin{document}\n\\slideversion{abc-EN-Demo}{1-2-0}\n\\end{document}\n", encoding="utf-8")
+    current.write_text(MARKED + "% two\n", encoding="utf-8")
+    assert not center.revise("overwrite", [current])
+    assert len(shown) == 1 and len(ticks) == 1
+
+
+@pytest.mark.parametrize("mode", ["preview", "split"])
+@pytest.mark.parametrize("name, version", [("overwrite", "1.2.0"), ("patch", "1.2.1")])
+def test_the_clicked_version_button_shows_that_the_save_is_done(center, branchable, qapp, mode, name, version):
+    current = branchable / CURRENT
+    current.write_text(MARKED + "% a typo fixed\n", encoding="utf-8")
+    center.open_file(current)
+    center.state.set_mode(mode)
+    bar = center.preview._versions
+    button = bar._overwrite if name == "overwrite" else bar._levels[name]
+    assert button.isEnabled()
+    button.click()
+    center.refresh()                # as the window does after a save (after_version_updates)
+    qapp.processEvents()
+    text = current.read_text(encoding="utf-8")
+    assert "% a typo fixed" in text and f"{{{version.replace('.', '-')}}}" in text
+    assert SAVED in button._label.text() and version in button.toolTip() and not button.isEnabled()
+    bar._saved_timer.timeout.emit()
+    assert SAVED not in button._label.text()
 
 
 def test_preview_only_reverts_the_selected_slide_in_one_undo_step(center, branchable, monkeypatch):

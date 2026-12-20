@@ -335,6 +335,8 @@ def build_registry(mac: bool = sys.platform == "darwin") -> CommandRegistry:
         meta="selected text", enabled=selected)
     add("slides:unreviewed", "List not reviewed slides", SLIDE,
         lambda w: w.slide_list.review_filter.setChecked(True), enabled=_has_deck)
+    add("slides:not_updated", "List not updated slides", SLIDE,
+        lambda w: w.slide_list.update_filter.setChecked(True), enabled=_has_deck, keywords="version edited changed")
     for view in VIEWS:
         add(f"slide:visible:{view}", _visibility_label(view), SLIDE, _run_slide(f"visible:{view}"),
             visible=lambda w: bool(_slide_targets(w)), enabled=_editable_slides)
