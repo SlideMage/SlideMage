@@ -5881,3 +5881,63 @@ NEW: Removing sections asks only what matters, and drawing plugins can see where
 - Removing sections asks only what matters, and an emptied section can go along with its last slide.
 - Removing a section without slides no longer asks about slides, only whether to remove this section or all sections.
 - When you remove the last slide of a section, SlideMage asks whether to remove the section as well.
+
+v1.3.8 (2026-12-20, release of 7 changes): See which slides still need a new version, insert lettered lists, and read a manual that matches today's SlideMage.
+
+Fixed (direct request: no needless question on Overwrite, a sign that a version was saved, and a filter for slides without a new version): `ask_overwrite` (`ui/dialogs/slide_usage_dialog.py`) opens its dialog only when a call is pinned to the version that is
+replaced or the slide has a translation; several decks that follow the current slide no longer ask. The Preview's version
+buttons (`version_bar.VersionBar.show_saved`) show a green tick for two seconds after Overwrite, Patch, Minor or Major;
+`CenterColumn._revision_done` calls it once the files are written.
+
+The slide list (`slide_list.py`) has a second filter, "Not updated" (command `slides:not_updated`): slides whose version line
+has the "+" of an edit (`deck_outline.SlideRow.not_updated`, the same slides as `slide_versioning.changed_slides`). The filter
+and section buttons have the labels "Filter:" and "Sections:"; the column's least width is 240. Tests:
+`test_version_bar_gui.py`, `test_slide_versions_gui.py`, `test_slide_list_gui.py`, `test_not_updated_filter_gui.py`.
+
+Fixed (direct request: a lettered list in the Insert menu): Insert → Lists has "Lettered list, a) b) c)", which inserts the framework's `SMAlphaItemize` (`latex_edit.INSERT_LIST_COMMANDS`).
+The environment counts as a list in `LIST_ENVIRONMENTS`: selected lines become items, and Enter after a typed
+`\begin{SMAlphaItemize}` starts the first one. Test: `test_latex_edit.py`.
+
+Fixed (direct request: the manual shows the slide list's new filter and labels): Manual slide `1ti-EN-Deck-Editor` v1.0.3: the filter "Not updated", the section buttons, a new screenshot
+(`tools/manual/make_screenshots.py` selects one slide further down, so that a section heading stays in view) and its
+description.
+
+Fixed (found while repairing the manual's screenshots: the preview stayed at "Temporary preview" for minutes under load): The Preview's 5 s poll (`preview_view.PreviewPane._poll_selection`) no longer replaces a page lookup that is still out. Under
+load a lookup takes longer than 5 s, each poll dropped its answer and started another, and none ever counted. A render just
+stored, another revision or another selection still replaces the lookup. Tests: `test_preview_queue.py`.
+
+Fixed (direct request: the manual's screenshots showed an older workspace): New screenshots in `example/media/` (main window, slide editor, preview, Image descriptions page and its model pickers,
+deck switcher, Tags, transcript, side panel), made with `tools/manual/make_screenshots.py`, with new descriptions in
+`alt-text.json` and `alt-text.csv`. Slides that show them, each with a frozen version: `1ub` v1.3.3 (callouts moved;
+"+ Slide, + Section" replaced by the filter and section buttons, the version buttons added), `1b6` v1.1.3, `1gu` v1.0.2,
+`1be` v1.0.2, `1d8` v1.1.3, `1az` v1.0.2 and `1ih` v1.0.4 (menu entries and button names of today; `1ih` no longer runs
+off the page).
+
+Fixed (found while repairing tools/manual/make_screenshots.py, which hung with the background previews switched off): `BackgroundRenderer.tick` (`background_renders.py`) returned early while `bg_previews_enabled` is off and left `_replan`
+set, so the wait in `_plan_loop` came back at once every time: the planner looped without a pause and called `on_change`
+thousands of times a second. The step now clears the request and counts the plan as never made, so the first step after
+switching on makes it; `settings_changed` still wakes the planner at once. Tests: `test_background_renders.py`.
+
+Fixed (direct request: the manual named menus and buttons that no longer exist): The manual slides without screenshots name the menus and buttons as `ui/workspace/menus.py`, `actions.py` and the labels
+in `src/slidemage/ui/` do now; each has a new frozen patch version: `1kp`, `1r8`, `1vn` (Housekeeping, "+ Slide"), `1b2`,
+`1wk`, `1kg`, `1tb`, `1vd`, `1je`, `1n6`, `t8w`, `1ft`, `1x7`, `1bb`, `1u4`, `1nz`, `1pn` and `1nk`. Some sentences on
+`1pn`, `1wk`, `1n6`, `t8w` and `1x7` are shorter so that the slides stay on the page. No app code changed.
+
+NEW: See which slides still need a new version, insert lettered lists, and read a manual that matches today's SlideMage.
+- See at a glance which slides still need a new version, and when a version is saved.
+- "Not updated" above the slide list shows only the slides you edited since their last version.
+- After Overwrite, Patch, Minor or Major, the button above the preview shows a green tick for a moment.
+- Overwriting a version that no deck is pinned to no longer asks for confirmation.
+- Insert lists lettered a), b), c).
+- Insert → Lists in the Source view has a lettered list; each selected line becomes an item.
+- The manual explains the slide list's new filter.
+- The manual's page on the slide list shows the "Not updated" filter and the section buttons.
+- The preview shows the finished page also when the computer is busy.
+- While many previews were rendering, the preview could stay at "Temporary preview" although the finished page was there.
+- The manual's screenshots show today's workspace.
+- The manual's pictures of the workspace, the source editor, the preview, the image descriptions, the deck switcher and the transcript are up to date, and the slides name the menus and buttons as they are now.
+- The manual's page on describing images fits on its slide again.
+- SlideMage stays responsive with background previews switched off.
+- Switching background previews off no longer keeps the processor busy or makes the window sluggish.
+- The manual names the menus and buttons as they are now.
+- The manual's pages on maintenance tasks, languages, compiling, presenting, the AI assistant, updates and problem reports name today's menus and buttons, such as "Project → Maintenance tasks…" and "Compile deck PDF".
