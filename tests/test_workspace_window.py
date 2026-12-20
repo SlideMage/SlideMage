@@ -866,7 +866,7 @@ def test_the_right_column_hosts_the_side_panels_and_is_refreshed_with_the_decks(
     assert len(refreshed) == 3
 
 
-@pytest.mark.parametrize("width, expected", [(220, 220), (360, 360), (1000, 520)])
+@pytest.mark.parametrize("width, expected", [(240, 240), (360, 360), (1000, 520)])
 def test_the_left_splitter_handle_resizes_within_limits_at_the_centers_expense(window, width, expected):
     window.resize(2400, 800)
     window.show()
@@ -911,7 +911,7 @@ def test_double_clicking_a_column_handle_resets_only_its_column_and_remembers_it
     assert layout_settings.get(side_panels.WIDTH_SETTING) == expected[1]
 
 
-@pytest.mark.parametrize("value, expected", [(None, 280), (100, 220), (1000, 520), ("wide", 280)])
+@pytest.mark.parametrize("value, expected", [(None, 280), (100, 240), (1000, 520), ("wide", 280)])
 def test_the_left_column_restores_widths_within_its_limits(window, value, expected):
     layout_settings.set(slide_list.WIDTH_SETTING, value)
     window.resize(2400, 800)

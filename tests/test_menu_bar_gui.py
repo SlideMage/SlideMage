@@ -67,7 +67,7 @@ def test_ten_menus_and_every_command_is_in_the_menu_bar_once_per_place(qapp):
                                                    "archive_unused", "update_previews", "sync_links"}
     assert [i for i in ids if ids.count(i) > 1] == []
     slide = dict(next(sections for title, sections in MENU_BAR if title == "&Slide"))
-    assert slide["Review"] == ("slide:reviewed", "slide:review_mark", "slides:unreviewed", "slide:compare")
+    assert slide["Review"] == ("slide:reviewed", "slide:review_mark", "slides:unreviewed", "slides:not_updated", "slide:compare")
     assert next(e for e in slide.values() if "slide:remove" in e) == ("slide:rename", "slide:remove", "slide:delete")
 
 

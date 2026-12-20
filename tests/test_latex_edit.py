@@ -137,6 +137,14 @@ def test_wrapping_environments_preserves_indent_and_turns_selected_text_into_ite
     assert le.wrap_environment("\n\n", "", "itemize").text == "\\begin{itemize}\n\t\\item \n\\end{itemize}"
 
 
+def test_the_lettered_list_makes_items_of_the_selected_lines():
+    lettered = next(i for i in le.INSERT_LIST_COMMANDS if i.payload == "SMAlphaItemize")
+    assert le.insert_edit(lettered, "one\ntwo", "").text == (
+        "\\begin{SMAlphaItemize}\n\t\\item one\n\t\\item two\n\\end{SMAlphaItemize}")
+    empty = le.insert_edit(lettered, "", "\t")
+    assert empty.text[:empty.caret].endswith("\n\t\t\\item ")
+
+
 def test_ellipsis_list_has_its_own_item_label_and_a_reminder_comment():
     ellipsis = next(i for i in le.INSERT_LIST_COMMANDS if i.kind == "wrap_env_ellipsis")
     edit = le.insert_edit(ellipsis, "", "  ")

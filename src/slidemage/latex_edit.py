@@ -267,7 +267,7 @@ def format_hyperlink(word: str, url: str) -> str:
 
 # -- wrapping and inserting -------------------------------------------------------
 
-LIST_ENVIRONMENTS = {"itemize", "enumerate"}
+LIST_ENVIRONMENTS = {"itemize", "enumerate", "SMAlphaItemize"}
 
 
 def wrap_macro(selected: str, macro: str) -> Edit:
@@ -294,7 +294,7 @@ def wrap_environment(
     empty line is left in between with the cursor on it. \\end{env} gets the
     indentation of the line the selection starts on.
 
-    itemize/enumerate get extra care: with no selection the body is seeded with
+    The LIST_ENVIRONMENTS get extra care: with no selection the body is seeded with
     `item_prefix`, as pressing Enter after a typed \\begin{itemize} does; with
     a selection each non-blank line becomes its own item (turning typed lines
     into a list is the point of selecting them), a selection of only blank
@@ -427,6 +427,8 @@ INSERT_LIST_COMMANDS = [
            tip="A list whose items start with an ellipsis instead of a bullet."),
     Insert("Numbered list", "wrap_env", "enumerate", "\\begin{enumerate}",
            tip="A numbered list; each selected line becomes an item."),
+    Insert("Lettered list, a) b) c)", "wrap_env", "SMAlphaItemize", "\\begin{SMAlphaItemize}",
+           tip="A list lettered a), b), c) and so on; each selected line becomes an item."),
     Insert("\\tallitem", "literal",
            tip="An item with extra room above it, for a stacked fraction: use it on the fraction's line and on "
                "the item after it."),
