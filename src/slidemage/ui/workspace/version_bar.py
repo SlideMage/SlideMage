@@ -6,8 +6,8 @@ Revert (back to the saved version), Overwrite (the changes go into that version)
 become the next version at that level) and "Save as new" (the changes become a slide of their own). Each button shows the version it makes,
 the digit that changes in the accent color with an arrow after it: 1.0.1↑ · 1.1↑.0 · 2↑.0.0. The Source view's
 toolbar computes the state (`VersionState`) and the pane shows it; the buttons send the same requests the Source
-view's button and caret menu do. Once a version is saved, its button shows a green tick and the version's number for a
-moment (`show_saved`).
+view's button and caret menu do. Once a version is saved, its button shows a green tick for a moment
+(`show_saved`).
 """
 
 from __future__ import annotations
@@ -133,7 +133,7 @@ class VersionBar(Surface):
 
     def show_saved(self, id_slug: str, action: str, version: str) -> None:
         """The save behind a button is done: `action` ("overwrite", "patch", "minor" or "major") shows a green tick
-        and `version` for SAVED_MS. Nothing when the buttons are hidden or belong to another slide."""
+        for SAVED_MS, its tooltip says `version`. Nothing when the buttons are hidden or belong to another slide."""
         if self._state is None or self._state.id_slug != id_slug:
             return
         self._saved = (id_slug, action, version)
@@ -171,5 +171,5 @@ class VersionBar(Surface):
         if self._saved is not None:
             _, action, version = self._saved
             button = self._overwrite if action == "overwrite" else self._levels[action]
-            button.set_markup(rich([version], None, tokens.ok, tokens.ok, lead=SAVED))
+            button.set_markup(f'<span style="color:{tokens.ok}">{SAVED}</span>')
             button.setToolTip(f"Saved as v{version}")

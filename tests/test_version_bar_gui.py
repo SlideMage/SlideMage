@@ -42,7 +42,7 @@ def test_the_button_of_a_finished_save_shows_a_green_tick_for_a_moment(qapp):
 
     bar.show_saved("aaa-EN-x", "patch", "1.2.4")
     bar.set_state(saved)                                            # the slide's new state keeps the tick
-    assert SAVED in patch._label.text() and LIGHT.ok in patch._label.text() and "1.2.4" in patch._label.text()
+    assert SAVED in patch._label.text() and LIGHT.ok in patch._label.text() and "1.2.4" not in patch._label.text()
     assert patch.toolTip() == "Saved as v1.2.4" and SAVED not in bar._overwrite._label.text()
     bar._saved_timer.timeout.emit()
     assert SAVED not in patch._label.text() and patch.toolTip() == saved.why_not

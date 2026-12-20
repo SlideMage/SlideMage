@@ -58,6 +58,7 @@ TIPS: dict[str, str] = {
     "selection:rewrite": "Let the AI rewrite the text selected in the Source view; you choose how.",
     "selection:proofread": "Let the AI proofread the text selected in the Source view.",
     "slides:unreviewed": "Show only the slides that still wait for a review after an AI edit.",
+    "slides:not_updated": "Show only the slides edited since their last version.",
     "slide:duplicate": "Make a copy of the slide under a new id and put it into the deck after this one.",
     "slide:translate": "Make a translation of the slide in another language of the project.",
     "slide:before": "Add a new slide before this one.",

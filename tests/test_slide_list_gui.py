@@ -346,6 +346,25 @@ def test_expand_all_and_collapse_all_open_and_close_every_section(make_list):
     assert opened() == [True] * 4 and not slide_list.tree.collapsed
 
 
+def test_the_not_updated_filter_shows_the_slides_with_edits_since_their_version(make_list, ctx):
+    ctx.slides_dir.mkdir(exist_ok=True)
+    body = "\\section{One}\n\\slide{aaa-EN-One}\n\\slide{bbb-EN-Two}\n\\section{Two}\n\\slideversion{ccc-EN-Three}{1-0-0}\n"
+    for name, version in [("aaa-EN-One-current", "1-0-0"), ("bbb-EN-Two-current", "1-0-0+"),
+                          ("ccc-EN-Three-current", "1-0-1+"), ("ccc-EN-Three-v1-0-0", "1-0-0")]:
+        (ctx.slides_dir / f"{name}.tex").write_text(f"\\setSlideVersion{{{version}}}\n\\begin{{standardframe}}{{T}}\n\\end{{standardframe}}\n")
+    slide_list, _window, _path = make_list(body)
+    shown = lambda: [slide_list.tree.data_of(i).call.id for i in slide_list.tree.slide_items() if not i.isHidden()]  # noqa: E731
+    assert shown() == ["aaa", "bbb", "ccc"]
+    slide_list.update_filter.click()
+    assert shown() == ["bbb"]                                       # not ccc: the deck shows its pinned version
+    assert head_of(slide_list, "Two").isHidden() and not slide_list.expand_all.isEnabled()
+    slide_list.review_filter.click()                                # both filters: slides that match both
+    assert shown() == []
+    slide_list.review_filter.click()
+    slide_list.update_filter.click()
+    assert shown() == ["aaa", "bbb", "ccc"] and slide_list.expand_all.isEnabled()
+
+
 def test_focus_and_selection_go_through_the_workspace_state(make_list):
     slide_list, window, _path = make_list(FRONT_AND_SECTIONS)
     assert window.state.focused_slide is None

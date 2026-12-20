@@ -451,7 +451,7 @@ def test_the_clicked_version_button_shows_that_the_save_is_done(center, branchab
     qapp.processEvents()
     text = current.read_text(encoding="utf-8")
     assert "% a typo fixed" in text and f"{{{version.replace('.', '-')}}}" in text
-    assert SAVED in button._label.text() and version in button._label.text() and not button.isEnabled()
+    assert SAVED in button._label.text() and version in button.toolTip() and not button.isEnabled()
     bar._saved_timer.timeout.emit()
     assert SAVED not in button._label.text()
 

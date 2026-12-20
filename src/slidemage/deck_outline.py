@@ -19,7 +19,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Optional
 
-from . import ai_review, alt_blocks, deck_editor, deck_language, languages, latex_lint, slide_language
+from . import ai_review, alt_blocks, deck_editor, deck_language, languages, latex_lint, slide_language, slide_protection, slide_versioning
 from .fileio import text_sha256
 from .project import ProjectContext
 from .deck_editor import SlideCall
@@ -28,8 +28,8 @@ from .deck_scan import Chapter, Deck
 # What the first section is called when slides come before the first \section.
 UNSECTIONED = "(before the first section)"
 
-# path -> (mtime_ns, source has a lint error, frame title)
-_source_cache: dict[Path, tuple[int, bool, str]] = {}
+# path -> (mtime_ns, source has a lint error, frame title, its version line has the "+" of an edit)
+_source_cache: dict[Path, tuple[int, bool, str, bool]] = {}
 
 
 @dataclass(frozen=True)
@@ -48,6 +48,7 @@ class SlideRow:
     folded_calls: tuple[SlideCall, ...] = ()
     related_ids: tuple[str, ...] = ()
     unreviewed: bool = False
+    not_updated: bool = False   # edited since its last version (the "+"), as slide_versioning.changed_slides
     frame_number: Optional[int] = None
     thumbnail_verified: bool = False
     thumbnail_note: str = ""
@@ -82,21 +83,22 @@ def forget_lint() -> None:
     _source_cache.clear()
 
 
-def _source_facts(ctx: ProjectContext, call: SlideCall) -> tuple[bool, str]:
-    """(the source has a lint error, the slide's title): the frame title, else
-    the slug without its language segment ("EN-Quote-Demo" -> "Quote Demo")."""
+def _source_facts(ctx: ProjectContext, call: SlideCall) -> tuple[bool, str, bool]:
+    """(the source has a lint error, the slide's title, its version line has a "+"): the title is the frame title,
+    else the slug without its language segment ("EN-Quote-Demo" -> "Quote Demo")."""
     path = ctx.slides_dir / call.source_filename
     try:
         mtime = path.stat().st_mtime_ns
     except OSError:
         # A missing slide file is an error (lint_file reports it).
-        return True, _title(ctx, "", call.id_slug)
+        return True, _title(ctx, "", call.id_slug), False
     cached = _source_cache.get(path)
     if cached is None or cached[0] != mtime:
         errors = any(i.severity == latex_lint.ERROR for i in latex_lint.lint_file(ctx, path))
         text = path.read_text(encoding="utf-8", errors="replace")
-        cached = _source_cache[path] = (mtime, errors, _title(ctx, text, call.id_slug))
-    return cached[1], cached[2]
+        marker = slide_versioning.parse_marker(text)
+        cached = _source_cache[path] = (mtime, errors, _title(ctx, text, call.id_slug), bool(marker and marker[1]))
+    return cached[1:]
 
 
 def _title(ctx: ProjectContext, source: str, id_slug: str) -> str:
@@ -115,7 +117,7 @@ def _row(ctx: ProjectContext, slot: deck_language.SlideSlot, key: tuple, positio
          links: slide_language.TranslationLinks, unreviewed_paths: set[str]) -> SlideRow:
     call = slot.call
     badge = slide_language.badge_for(ctx, call.id_slug, links=links)
-    lint_error, title = _source_facts(ctx, call)
+    lint_error, title, edited = _source_facts(ctx, call)
     return SlideRow(
         call=call,
         key=key,
@@ -131,6 +133,8 @@ def _row(ctx: ProjectContext, slot: deck_language.SlideSlot, key: tuple, positio
         folded_calls=slot.folded,
         related_ids=slot.related_ids,
         unreviewed=f"slides/{call.source_filename}" in unreviewed_paths,
+        not_updated=edited and call.version is None
+        and slide_protection.manual_reason(ctx, ctx.slides_dir / call.source_filename) is None,
     )
 
 

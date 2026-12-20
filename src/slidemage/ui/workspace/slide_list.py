@@ -60,7 +60,7 @@ BLOCK_MOVE_REFUSED = "Moving a slide out of a topic block is refused. Unlink the
 
 
 WIDTH = 280   # the default width of the column
-MIN_WIDTH = 220
+MIN_WIDTH = 240
 MAX_WIDTH = 520
 WIDTH_SETTING = "left_column_width"
 # QAbstractItemView.DropIndicatorPosition: where in a row a drop landed.
@@ -139,20 +139,21 @@ class SlideList(QWidget):
         self.review_filter.setToolTip("Show only slides changed by Claude that still need your review "
                                       "(highlighted while on; click again to show every slide)")
         self.review_filter.toggled.connect(self._apply_filter)
-        layout.addWidget(self.review_filter)
+        self.update_filter = Button("Not updated", "secondary", compact=True)
+        self.update_filter.setCheckable(True)
+        self.update_filter.setToolTip("Show only slides edited since their last version: they still need Overwrite, Patch, "
+                                      "Minor or Major (highlighted while on; click again to show every slide)")
+        self.update_filter.toggled.connect(self._apply_filter)
+        self.filter_bar = self._button_row("Filter:", self.review_filter, self.update_filter)
+        layout.addWidget(self.filter_bar)
 
-        self.section_bar = QWidget()
-        sections = QHBoxLayout(self.section_bar)
-        sections.setContentsMargins(0, 0, 0, 0)
-        sections.setSpacing(SPACE.sm)
         self.expand_all = Button("Expand all", "secondary", compact=True)
         self.expand_all.setToolTip("Unfold every section")
         self.expand_all.clicked.connect(lambda: self.tree.set_all_collapsed(False))
         self.collapse_all = Button("Collapse all", "secondary", compact=True)
         self.collapse_all.setToolTip("Reduce every section to its heading")
         self.collapse_all.clicked.connect(lambda: self.tree.set_all_collapsed(True))
-        sections.addWidget(self.expand_all, 1)
-        sections.addWidget(self.collapse_all, 1)
+        self.section_bar = self._button_row("Sections:", self.expand_all, self.collapse_all)
         layout.addWidget(self.section_bar)
 
         self.note = QLabel()
@@ -212,6 +213,20 @@ class SlideList(QWidget):
         state.focused_slide_changed.connect(self._on_state_focus)
         self.rebuild()
 
+    @staticmethod
+    def _button_row(text: str, *buttons: Button) -> QWidget:
+        """The label `text` and its buttons, which share the rest of the width."""
+        bar = QWidget()
+        row = QHBoxLayout(bar)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(SPACE.sm)
+        label = QLabel(text)
+        label.setObjectName(q.LABEL_SECONDARY)
+        row.addWidget(label)
+        for button in buttons:
+            row.addWidget(button, 1)
+        return bar
+
     def _build_placeholder(self) -> QWidget:
         page = QWidget()
         column = QVBoxLayout(page)
@@ -259,7 +274,7 @@ class SlideList(QWidget):
             self.placeholder_back.setText(back)
             self.placeholder_back.setVisible(bool(back))
         self.stack.setCurrentWidget(self.placeholder if shown else self.tree)
-        for part in (self.find, self.review_filter, self.section_bar, self.add_first, self.bulk_bar):
+        for part in (self.find, self.filter_bar, self.section_bar, self.add_first, self.bulk_bar):
             part.setEnabled(not shown)
 
     def _build_bulk_bar(self) -> QWidget:
@@ -628,6 +643,8 @@ class SlideList(QWidget):
 
     def _apply_filter(self) -> None:
         words = self.find.text().lower().split()
+        unreviewed, not_updated = self.review_filter.isChecked(), self.update_filter.isChecked()
+        filtering = bool(words) or unreviewed or not_updated
         matches = 0
         for head in self.tree.section_items():
             shown = 0
@@ -636,7 +653,7 @@ class SlideList(QWidget):
                 if isinstance(row, BlockRow):
                     continue
                 hit = all(w in f"{row.call.id_slug} {row.deck_call.id_slug} {row.title}".lower() for w in words)
-                hit = hit and (not self.review_filter.isChecked() or row.unreviewed)
+                hit = hit and (not unreviewed or row.unreviewed) and (not not_updated or row.not_updated)
                 head.child(i).setHidden(not hit)
                 shown += hit
             for i in range(head.childCount()):
@@ -646,9 +663,8 @@ class SlideList(QWidget):
                     keys = {r.key for r in block.rows}
                     item.setHidden(not any(not child.isHidden() for child in self.tree.slide_items()
                                            if self.tree.data_of(child).key in keys))
-            head.setHidden((bool(words) or self.review_filter.isChecked()) and not shown)
+            head.setHidden(filtering and not shown)
             matches += shown
-        filtering = bool(words) or self.review_filter.isChecked()
         self.tree.show_sections(all_open=filtering)
         for button in (self.expand_all, self.collapse_all):    # a filter keeps every section open
             button.setEnabled(bool(self.tree.section_items()) and not filtering)
@@ -658,6 +674,8 @@ class SlideList(QWidget):
             self.note.setText("")
         elif empty:
             self.note.setText("This deck has no slides yet.")
+        elif not matches and not_updated and not unreviewed and not words:
+            self.note.setText("No slide has been edited since its last version.")
         elif not matches:
             self.note.setText("No slide matches. Search all files with Ctrl+K.")
         else:
@@ -713,6 +731,7 @@ class SlideList(QWidget):
         self.tree.collapsed.discard(self.tree.data_of(head).title)
         if item.isHidden():
             self.review_filter.setChecked(False)
+            self.update_filter.setChecked(False)
             self.find.clear()   # shows every slide again, the sections open as the user left them
         head.setExpanded(True)
         current = self.tree.data_of(self.tree.currentItem())
