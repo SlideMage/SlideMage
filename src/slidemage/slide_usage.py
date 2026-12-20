@@ -245,7 +245,10 @@ def find_translations(ctx: ProjectContext, id_slug: str, text: str, decks: Optio
 
 
 def needs_dialog(usages: list[DeckUsage], translations: list[Translation]) -> bool:
-    """More than one deck, a pinned call anywhere, or a translation."""
+    """More than one deck, a pinned call anywhere, or a translation. An archived deck counts only where it follows
+    the current version: its pinned calls are never offered the new version (user, 2026-12-20), so they leave
+    nothing to choose."""
+    usages = [u for u in usages if u.block or not u.deck.archived or u.following]
     decks = {d.path for u in usages for d in (u.decks if u.block else [u.deck])}
     return len(decks) > 1 or any(u.pinned_versions for u in usages) or bool(translations)
 

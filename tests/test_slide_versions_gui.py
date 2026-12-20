@@ -651,3 +651,23 @@ def test_overwrite_and_patch_skip_confirmation_for_one_deck(center, branchable, 
     current.write_text(EDITED + "% more\n", encoding="utf-8")
     assert center.revise("patch", [current])
     assert (branchable / "abc-EN-Demo-v1-2-1.tex").exists()
+
+
+def test_archived_decks_are_never_offered_the_new_version(ctx, dialog_center, second_deck, monkeypatch):
+    """Saving a new version does not offer to move an archived deck along (user, 2026-12-20): a pinned one keeps
+    its calls, one that follows the slide may only be kept on the outgoing version."""
+    ctx.archive_dir.mkdir()
+    pinned, follows = ctx.archive_dir / "pinned.tex", ctx.archive_dir / "follows.tex"
+    pinned.write_text(DECK.replace(r"\slide{abc-EN-Demo}", r"\slideversion{abc-EN-Demo}{1-0-0}"), encoding="utf-8")
+    follows.write_text(DECK, encoding="utf-8")
+    offered = {}
+
+    def inspect(dialog):
+        offered.update({path.name: ([combo.itemData(i) for i in range(combo.count())], combo.isEnabled())
+                        for path, combo in dialog._combos.items()})
+        return QDialog.DialogCode.Rejected
+
+    monkeypatch.setattr(SlideUsageDialog, "exec", inspect)
+    assert not dialog_center.revise("patch", [second_deck / CURRENT])
+    assert offered == {"talk.tex": ([None, "current", "keep"], True), "other.tex": ([None, "current", "keep"], True),
+                       "follows.tex": ([None, "keep"], True), "pinned.tex": ([None], False)}

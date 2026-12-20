@@ -201,3 +201,23 @@ def test_block_version_asks_once_for_two_decks_and_pins_the_block(ctx, qapp, mon
     write_texts(edits)
     assert block.read_text(encoding="utf-8") == "\\slideversion{abc-EN-Demo}{1-1-0}\n"
     assert wrapper.read_text() == by_path[wrapper].deck.text and course.read_text() == before.replace(include, r"\input{nested}")
+
+
+def test_an_archived_deck_asks_only_when_it_follows_the_slide(ctx, project):
+    """An archived deck's pinned calls are never moved to a new version (user, 2026-12-20), so they alone do not
+    open the dialog; one that follows the current version still can be kept on the old one."""
+    for name in ("follows", "pinned", "steps"):
+        (project / f"{name}.tex").unlink()
+    (project / "archive" / "old.tex").write_text(
+        "\\documentclass{beamer}\n\\begin{document}\n\\slideversion{abc-EN-Demo}{1-0-0}\n\\end{document}\n",
+        encoding="utf-8", newline="")
+    (project / "talk.tex").write_text(
+        "\\documentclass{beamer}\n\\begin{document}\n\\slide{abc-EN-Demo}\n\\end{document}\n",
+        encoding="utf-8", newline="")
+    usages = slide_usage.find_usage(ctx, "abc-EN-Demo")
+    assert {(u.deck.name, u.deck.archived) for u in usages} == {("old", True), ("talk", False)}
+    assert not slide_usage.needs_dialog(usages, [])
+    (project / "archive" / "old.tex").write_text(
+        "\\documentclass{beamer}\n\\begin{document}\n\\slide{abc-EN-Demo}\n\\end{document}\n",
+        encoding="utf-8", newline="")
+    assert slide_usage.needs_dialog(slide_usage.find_usage(ctx, "abc-EN-Demo"), [])

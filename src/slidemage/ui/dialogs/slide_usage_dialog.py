@@ -122,10 +122,12 @@ class SlideUsageDialog(QDialog):
             grid.addWidget(state, row, 1)
             combo = QComboBox()
             combo.addItem("Leave calls as written", None)
-            if usage.only_unpinnable:
+            archived = usage.deck.archived and not usage.block
+            if usage.only_unpinnable or (archived and not (usage.following and old)):
                 combo.setEnabled(False)
             else:
-                combo.addItem(f"Move to current (v{new})", CURRENT)
+                if not archived:    # an archived deck is never moved to the new version (user, 2026-12-20)
+                    combo.addItem(f"Move to current (v{new})", CURRENT)
                 if usage.following and old:
                     combo.addItem(f"Keep {old}", KEEP)
             self._combos[usage.deck.path] = combo
