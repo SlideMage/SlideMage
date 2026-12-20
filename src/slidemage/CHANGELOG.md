@@ -5858,3 +5858,26 @@ NEW: A Fontsize menu in the Source view, clearer deck tabs and small fixes in th
 - The line is visible on the selected tab too, also when it is blue.
 - The "x" that clears the slide search is there again when you switch back to a tab with a search.
 - Switching back to a deck with a search term in the slide list shows the "x" right away, not only after you edit the term.
+
+v1.3.7 (2026-12-20, release of 2 changes): Removing sections asks only what matters, and drawing plugins can see where a slide's images are.
+
+Fixed (direct request: the TikZ drawing plugin should pin shapes to images; a patch by the user's decision): `plugin_api.PreviewPage.images`: the bitmaps and included PDFs on the page on show, each a `PageImage` with its box, its
+path as the slide names the file, and the place of the command that sets it in `rendered_text`. `page_images_pdf.py` reads
+the placed images from the page's content stream in the raster child (op `page_layout`, which replaces `page_words`, and
+`media_sizes` for the image files' own sizes); `page_images.py` matches them with `\includegraphics`, `\cornerfigure`,
+`\fitfigure` and `besidefigure` by size. The preview tools read the files' sizes on a worker.
+
+Tests: `test_page_images.py`, `test_page_words.py`, `test_plugin_preview_tool.py`; the plugin API fixture is updated.
+
+Fixed (direct request: removing an empty section still asked about its slides, and emptying a section did not offer to remove it): `RemoveSectionSheet` (`ui/dialogs/remove_section.py`) has no "with its slides" option for a section without slides; the
+deck's only section goes unasked then. `SlideList._remove` and the block menu's "Remove from deck" ask
+(`ask_remove_emptied`) whether the sections that lose their last slide go too: `deck_editor.remove_slide_calls` and
+`remove_block` take those markers out in the same write, so one Undo restores both. Tests: `test_slide_list_gui.py`,
+`test_block_rows_gui.py`.
+
+NEW: Removing sections asks only what matters, and drawing plugins can see where a slide's images are.
+- Drawing plugins can see where the images on a slide are.
+- Plugins that draw on the preview now know where a slide's images are. The next version of the TikZ drawing plugin uses this to pin arrows and shapes to images, so that they follow when an image moves or changes size.
+- Removing sections asks only what matters, and an emptied section can go along with its last slide.
+- Removing a section without slides no longer asks about slides, only whether to remove this section or all sections.
+- When you remove the last slide of a section, SlideMage asks whether to remove the section as well.
