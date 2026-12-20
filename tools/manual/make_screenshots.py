@@ -238,12 +238,12 @@ def shot_slide_list(shooter: Shooter) -> None:
     from slidemage.ui.workspace import slide_list
 
     window = shooter.window
-    shooter.focus("1gu")
+    shooter.focus("1kg")
     window.resize(WINDOW[0], 530)
     window.set_column_widths(left=SLIDE_LIST_WIDTH)
     shooter.settle(10)
     tree = window.slide_list.tree
-    wanted = [item for item in tree.slide_items() if tree.data_of(item).call.id in ("1gu", "1kg", "1tb")]
+    wanted = [item for item in tree.slide_items() if tree.data_of(item).call.id in ("1kg", "1tb", "1vd")]
     for item in wanted:
         item.setSelected(True)
     tree.scrollToItem(wanted[0], QAbstractItemView.ScrollHint.PositionAtTop)
