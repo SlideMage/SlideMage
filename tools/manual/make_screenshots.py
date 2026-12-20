@@ -31,7 +31,9 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 from pathlib import Path
+from typing import Callable
 
 REPO = Path(__file__).resolve().parents[2]
 PREFIX = "screenshot-slidemage-"
@@ -54,13 +56,13 @@ MANUAL_IMAGES = {
     "main-window": ("workspace-preview", None),
     "slide-list": ("slide-list", (0.004, 0.163, 0.209, 1.0)),
     "slide-editor": ("workspace-source", None),
-    "slide-details": ("workspace-details", (0.19, 0.14, 0.765, 0.535)),
-    "slide-preview": ("workspace-preview", (0.176, 0.113, 0.778, 0.99)),
+    "slide-details": ("workspace-details", (0.19, 0.176, 0.765, 0.571)),
+    "slide-preview": ("workspace-preview", (0.176, 0.15, 0.778, 0.99)),
     "side-panel": ("panel-visibility", (0.785, 0.125, 0.9925, 0.25)),
-    "deck-switcher": ("menu-deck", (0.0, 0.033, 0.245, 0.303)),
+    "deck-switcher": ("menu-deck", (0.0, 0.033, 0.245, 0.33)),
     "tags-dialog": ("deck-group", None),
     "images-page": ("images-page", None),
-    "images-toolbar": ("images-page", (0.0, 0.745, 0.2, 0.985)),
+    "images-toolbar": ("images-page", (0.0, 0.757, 0.1715, 0.992)),
     "save-dialog": ("save-prompt", None),
     "transcript": ("transcript", None),
     "chat": ("chat", (0.782, 0.462, 0.995, 0.99)),
@@ -110,6 +112,12 @@ def prepare_project(parent: Path) -> Path:
     return project
 
 
+def isolate_config(folder: Path) -> None:
+    """Point project.config_dir() at `folder`, as package_selftest does."""
+    folder.mkdir(parents=True, exist_ok=True)
+    os.environ[{"win32": "APPDATA", "darwin": "HOME"}.get(sys.platform, "XDG_CONFIG_HOME")] = str(folder)
+
+
 # -- the grabbing helpers (Qt is imported in run(), after the environment is set) --------------------
 
 class Shooter:
@@ -122,36 +130,33 @@ class Shooter:
             self.app.processEvents()
             QTest.qWait(ms)
 
+    def wait_until(self, done: Callable[[], bool], what: str, timeout: float = 30) -> None:
+        deadline = time.monotonic() + timeout
+        while not done():
+            if time.monotonic() > deadline:
+                raise SystemExit(f"{what} did not finish in {timeout:g} s")
+            self.settle(1, 100)
+
     def save(self, image, name: str) -> None:
         path = self.out_dir / f"{PREFIX}{name}.png"
         image.save(str(path))
         print(f"{path.name}  {image.width()} x {image.height()}")
 
-    def show_cached_preview(self) -> None:
-        """Show the focused slide's cached snapshot as a finished render, without the "Cached preview" note
-        (a real render needs a full LaTeX build, which a throwaway copy has not got). The Preview's own lookup
-        answers with that page as current for this slide (since v8.54.0 a held page is checked first)."""
+    def show_rendered_preview(self, timeout: float = 600) -> None:
+        """Render the focused slide and wait until the Preview shows the recorded page, so that its status line says
+        what a user sees after a render, not "Previous render" of a stored preview made elsewhere."""
         preview = self.window.center.preview
-        target = preview._target
-        found = preview._image(target)
-        for _ in range(40):            # a stored page is looked up off the GUI thread: wait for it to arrive
-            if found is not None:
-                break
-            self.settle(2, 50)
-            found = preview._image(target)
-        if found is None:              # the throwaway copy has no stored previews: render the slide once
+        source = preview.preview_target().source_path
+        recorded: list[Path] = []
+        preview.rendered_target.connect(recorded.append)
+        try:
             preview.render_now()
-            for _ in range(1800):      # a cold LaTeX run takes up to a few minutes
-                self.settle(1, 100)
-                found = preview._image(target)
-                if found is not None:
-                    break
-        if found is None:
-            raise SystemExit(f"no preview of {target.key}: the render did not finish")
-        pixmap = found[0]
-        lookup = preview._image
-        preview._image = lambda shown, **kw: (pixmap, True, '') if shown.key == target.key else lookup(shown, **kw)
-        preview._refresh()
+            # The pane shows its own render first ("Temporary preview") and the stored one, which has a PDF, once it
+            # is recorded and looked up.
+            self.wait_until(lambda: source in recorded and (shown := preview.shown_page()) is not None
+                            and shown.pdf is not None, f"the render of {source.name}", timeout)
+        finally:
+            preview.rendered_target.disconnect(recorded.append)
         self.settle(10)
 
     def window_shot(self, name: str) -> None:
@@ -182,7 +187,7 @@ class Shooter:
         self.save(sheet.grab(), name)
 
     def focus(self, slide_id: str, mode: str = "preview") -> None:
-        self.window.stack.setCurrentWidget(self.window.center)
+        self.window.center.leave_page()
         self.window.state.set_mode(mode)
         self.window.state.set_focused_slide(slide_id)
         self.settle(10)
@@ -192,7 +197,7 @@ class Shooter:
 
 def shot_workspace(shooter: Shooter) -> None:
     shooter.focus(SLIDE)
-    shooter.show_cached_preview()
+    shooter.show_rendered_preview()
     for mode in ("preview", "source", "split", "details"):
         shooter.focus(SLIDE, mode)
         shooter.window_shot(f"workspace-{mode}")
@@ -204,6 +209,7 @@ def shot_panels(shooter: Shooter) -> None:
     on_slide = {"citations": CITING_SLIDE, "images": PICTURE_SLIDE, "transcript": PICTURE_SLIDE}
     for key in panels.panels:
         shooter.focus(on_slide.get(key, SLIDE))
+        shooter.show_rendered_preview()
         panels.set_panel(key)
         shooter.window_shot(f"panel-{key}")
     panels.set_panel("used")
@@ -327,12 +333,13 @@ def shot_compile_job(shooter: Shooter) -> None:
 
 
 def shot_images_page(shooter: Shooter) -> None:
+    from slidemage.ui.workspace.window import IMAGES
+
     window = shooter.window
-    window.stack.setCurrentWidget(window.images_page)
+    window.open_images_for_slide(PICTURE_SLIDE)
     shooter.settle(20, 100)
-    window.images_page.show_slide(PICTURE_SLIDE)
     shooter.window_shot("images-page")
-    window.stack.setCurrentWidget(window.center)
+    window.center.close_page(IMAGES)
 
 
 def shot_sheets(shooter: Shooter) -> None:
@@ -356,6 +363,8 @@ def shot_sheets(shooter: Shooter) -> None:
     sheet.close()
     sheet = AddSlideSheet(window, deck, 0, "\t", where="after 1y8", source="existing",
                          is_dirty=window.center.is_dirty)
+    sheet.show()
+    shooter.wait_until(lambda: not (sheet.problem() or "").startswith("Loading"), "the list of the project's slides")
     shooter.sheet_shot("add-slide-existing", sheet)
     sheet.close()
     templates = [(key, key) for key in ("slidemage", "stress-test")]
@@ -429,19 +438,20 @@ def run(args: argparse.Namespace, work: Path) -> None:
     app = QApplication([sys.argv[0]])
 
     from slidemage import app_settings
+    from slidemage import project as project_module
     from slidemage.project import ProjectContext
-    from slidemage.ui import layout_settings
 
-    # This computer's own settings and plugins are neither read nor written: the shots look the same on every machine.
-    layout_settings.STORE_PATH = work / "layout.json"
-    app_settings.MACHINE_STORE_PATH = work / "ai_settings.json"
+    # This computer's own settings, themes and plugins are neither read nor written: the shots look the same on every
+    # machine. Everything of that kind is below config_dir().
+    isolate_config(work / "config")
+    if not project_module.config_dir().is_relative_to(work):
+        raise SystemExit(f"the run would use this computer's own settings ({project_module.config_dir()})")
     from slidemage.plugins import credentials, loader
     from slidemage.ui.app import load_plugins
     from slidemage.ui.kit.fonts import load_fonts
     from slidemage.ui.kit.theme import ThemeManager
-    from slidemage.ui.workspace.window import WorkspaceWindow
+    from slidemage.ui.workspace.window import LAST_DECK_KEY, WorkspaceWindow
 
-    loader.plugins_dir = lambda: work / "plugins"
     os.environ[loader.PATH_ENV] = os.pathsep.join(str(p) for p in plugin_folders(args))
     credentials._keyring = lambda: None
     os.environ.pop("ANTHROPIC_API_KEY", None)
@@ -460,10 +470,16 @@ def run(args: argparse.Namespace, work: Path) -> None:
         from claude.api.provider import AnthropicProvider
         AnthropicProvider.list_models = lambda self: []
 
+    app_settings.set(ProjectContext.at(project), LAST_DECK_KEY, MANUAL)     # opened first: no tab of another deck
     load_fonts()
     theme = ThemeManager(dark=args.dark)
     theme.apply()
     window = WorkspaceWindow(theme, ProjectContext.at(project))
+    # In a fresh copy a lookup of the stored page can take longer than the 5 s after which the Preview's poll starts it
+    # anew, so its answer never counted and the pane stayed at "Temporary preview". Nothing edits the copy's files, so
+    # the poll is not needed; the background renders of all the other slides would only slow the lookups down.
+    window.center.preview._validation_poll.stop()
+    window.background.toggle_pause()
     window.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)     # not on screen, so not cut to the screen's size
     window.resize(*WINDOW)
     window.show()
