@@ -680,6 +680,12 @@ class BackgroundRenderer:
         """One planner step: replan when asked or stale, top up the scheduler while the gate allows."""
         now = self._clock()
         if not self.enabled:
+            # Cleared here too: left set, _plan_loop's wait would return at once every time (2026-12-20: it looped
+            # without a pause and flooded the GUI thread). The plan counts as never made instead, so the first step
+            # after switching on makes it, also without another replan().
+            if self._replan.is_set():
+                self._replan.clear()
+                self._planned_at = 0.0
             self.progress.paused_because = "switched off"
             self._changed()
             return

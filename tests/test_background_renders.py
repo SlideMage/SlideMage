@@ -8,6 +8,7 @@ import logging
 import os
 import shutil
 import tempfile
+import threading
 import time
 from dataclasses import replace
 from pathlib import Path
@@ -715,7 +716,6 @@ def test_a_slide_that_needs_its_deck_is_typeset_in_the_decks_compile_and_kept(pr
 
 def test_start_does_not_rescan_the_store_on_the_calling_thread_and_the_rescan_can_be_stopped(project, store, raster, monkeypatch):
     # 2026-10-29: the rescan of 6000 folders ran before the window opened; it runs on the planner's thread now.
-    import threading
     r = make(project, store, raster)
     seen = []
     entered, release = threading.Event(), threading.Event()
@@ -1069,3 +1069,38 @@ def test_editing_the_open_deck_replans_at_once_and_drops_the_queued_renders_of_i
     r.tick()
     queued = {job.key for job in r.scheduler.jobs(P_IDLE)}
     assert "stale-open" not in queued and "stale-other" not in queued
+
+
+def test_a_switched_off_planner_idles_and_replans_promptly_once_switched_on(project, store, raster, monkeypatch):
+    # 2026-12-20: a replan asked for while the previews were off stayed set, so the planner looped without a pause
+    # and flooded the GUI thread with on_change calls.
+    background_renders.app_settings.set(project, background_renders.ENABLED_KEY, False)
+    changes, scanned = [], threading.Event()
+    r = make(project, store, raster, on_change=lambda: changes.append(1))
+    monkeypatch.setattr(r, "scan", lambda: scanned.set() or [])
+    r.replan()
+    r.start()
+    try:
+        time.sleep(1)
+        assert 1 <= len(changes) <= 5                         # the end of the rescan and a step or two
+        assert not scanned.is_set()
+        background_renders.app_settings.set(project, background_renders.ENABLED_KEY, True)
+        r.settings_changed()
+        assert scanned.wait(1.5)                              # woken, not found at the next 2 s look
+    finally:
+        r.stop()
+
+
+def test_a_replan_asked_for_while_switched_off_is_made_up_at_the_first_step_after(project, store, raster, monkeypatch):
+    scans = []
+    r = make(project, store, raster)
+    monkeypatch.setattr(r, "scan", lambda: scans.append(1) or [])
+    r.tick()
+    assert len(scans) == 1                                    # planned just now: not due again by itself
+    background_renders.app_settings.set(project, background_renders.ENABLED_KEY, False)
+    r.replan()
+    r.tick()
+    assert len(scans) == 1 and not r._replan.is_set()
+    background_renders.app_settings.set(project, background_renders.ENABLED_KEY, True)
+    r.tick()                                                  # no settings_changed() in between
+    assert len(scans) == 2
