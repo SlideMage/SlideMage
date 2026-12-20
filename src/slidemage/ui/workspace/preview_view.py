@@ -58,7 +58,7 @@ from ..kit import kit_qss as q
 from ..kit.review_mark import paint_review_mark
 from ..kit.tokens import Tokens
 from ..polling import PollTimer
-from .version_bar import VersionBar
+from .version_bar import VersionBar, VersionState
 from ..kit.widgets import Button, Chip, ElidedLabel, PopoverMenu, SplitButton, Surface, clear_layout
 from . import render_check
 from .. import font_fix_ui
@@ -673,6 +673,13 @@ class PreviewPane(Surface):
         """The version buttons for the slide in the Source view (a VersionState), None to hide them."""
         self._version_state = state
         self._show_versions()
+
+    def show_version_saved(self, id_slug: str, action: str, version: str) -> None:
+        """A green tick on the version button whose save is done (VersionBar.show_saved). The state is set with it:
+        in the Preview view the one held is from before the save until the center's refresh ends."""
+        if self._version_state is not None and self._version_state.id_slug == id_slug:
+            self.set_version_state(VersionState(id_slug, version, False, f"No changes since v{version}."))
+        self._versions.show_saved(id_slug, action, version)
 
     def _show_versions(self) -> None:
         """Shown for the current file of the slide on show, not for a frozen version or another slide."""

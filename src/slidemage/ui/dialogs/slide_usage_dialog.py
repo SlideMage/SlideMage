@@ -201,4 +201,10 @@ def ask_deck_versions(
 
 
 def ask_overwrite(parent: QWidget, root: Path, proposal: slide_versioning.Proposal, current: Path) -> bool:
+    """Confirm an Overwrite. Asked only when a call is pinned to the version that is replaced, or the slide has a
+    translation; decks that follow the current slide, however many, get the new text anyway (user, 2026-12-20)."""
+    base = slide_versioning.parse_version(proposal.inputs[current]) or slide_versioning.DEFAULT_BASELINE
+    pinned = slide_usage.revision_outcomes(proposal, current, pin=slide_versioning.format_hyphen(base))
+    if not pinned and not proposal.translations:
+        return True
     return SlideUsageDialog(parent, root, proposal, current, None).exec() == QDialog.DialogCode.Accepted
