@@ -1119,6 +1119,59 @@ def test_a_fresh_render_the_store_did_not_keep_stays_on_show(pane, stored_pages)
     assert_page(view, current, 0, 'Instructor · EN · v1.0.0')
 
 
+def test_a_lookup_slower_than_the_poll_still_gets_to_answer(pane, stored_pages):
+    """2026-12-20: under load a lookup took longer than the 5 s between two polls; each poll replaced the one still
+    out, so no answer ever counted and the pane stayed at "Temporary preview"."""
+    view, target, path = pane
+    choices, pending, answer = stored_pages
+    view.buffer[0] = None
+    path.write_text(r'\setSlideVersion{1-0-0}')
+    view.show_slide(target, None, 'One', '')
+    spec = request_for(view, target)
+    record = page_record(spec, 'blue')
+    choices[target.id_slug, 'instructor', False] = 'current', record
+    view.show()
+    out = view.model.lookups.slots['page']
+    started = len(pending)
+    for _ in range(3):
+        view._poll_selection()
+    assert view.model.lookups.slots['page'] is out and len(pending) == started
+    answer()
+    assert_page(view, record, 0, 'Instructor · EN · v1.0.0')
+    view._poll_selection()                                  # answered: the next poll asks the store again
+    assert 'page' in view.model.lookups
+    answer()
+
+
+def test_a_render_stored_during_a_slow_lookup_replaces_it(pane, stored_pages):
+    """The lookup begun before the render was stored has the old state: its answer must not win, polls or not."""
+    view, target, path = pane
+    choices, pending, answer = stored_pages
+    view.buffer[0] = None
+    path.write_text(r'\setSlideVersion{1-0-0}')
+    view.show_slide(target, None, 'One', '')
+    spec = request_for(view, target)
+    view.show()
+    choices[target.id_slug, 'instructor', False] = 'previous', page_record(spec, 'red', source_hash='old content')
+    old = [lookup() for lookup in pending]                  # has read the store, has not answered yet
+    pending.clear()
+    out = view.model.lookups.slots['page']
+    current = page_record(spec, 'blue')
+    choices[target.id_slug, 'instructor', False] = 'current', current
+    request = SimpleNamespace(spec=spec, done=threading.Event())
+    view._last_request = request
+    view._check_when_recorded(request)
+    request.done.set()
+    wait_for(lambda: view._last_request is None)
+    assert view.model.lookups.slots['page'] is not out
+    view._poll_selection()
+    for deliver in old:
+        deliver()
+    assert 'page' in view.model.lookups and view.model.lookups.stored is None
+    answer()
+    assert_page(view, current, 0, 'Instructor · EN · v1.0.0')
+
+
 def test_page_rect_is_where_the_image_lies(pane):
     from PySide6.QtCore import QRectF
 

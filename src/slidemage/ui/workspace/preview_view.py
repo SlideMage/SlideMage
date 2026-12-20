@@ -713,7 +713,11 @@ class PreviewPane(Surface):
 
     def _poll_selection(self):
         if self._target is not None and self.isVisible() and not self._closed:
-            self.model.lookups.asked = None
+            # A page lookup still out is left to answer: under load one takes longer than the poll's 5 s, and replacing
+            # it each time meant that no answer ever counted (2026-12-20). What it may have missed the next poll finds;
+            # another revision, or a render just stored, replaces it all the same (`_selected_lookup`).
+            if 'page' not in self.model.lookups:
+                self.model.lookups.asked = None
             # Ask the store again for the saved step lists, but keep showing them until it answers: dropping them
             # here put "Counting…" in the step bar and the last step on the page every 5 s.
             self.model.steps.recheck_saved()
