@@ -406,8 +406,8 @@
       "role": "informative",
       "status": "auto",
       "short": "The slide list with three slides selected and the selection bar below it.",
-      "long": "The left column of the workspace: the field Find slide by id or title, then rows of slides, each with a thumbnail, the number, the ID and language, such as 32 1gu EN, and the title, such as Slide previews. Three rows (Slide previews, Getting slides out, Compiling single pages) are highlighted as selected, the first with an outline. Below them Options and other formats, Safety nets, the section heading Accessibility with the count 5 and the slide Accessibility. At the bottom the selection bar: 3 slides selected, Select all, a close button, the dark button Hide in Instructor, the button More and a bin button. Four numbered callouts mark the find field, a row, the selection bar and a section heading.",
-      "source": "Screenshot of SlideMage 6.0.",
+      "long": "The left column of the workspace: the field Find slide by id or title, the row Filter with the buttons Not reviewed and Not updated, the row Sections with the buttons Expand all and Collapse all, then rows of slides, each with a thumbnail, the number, the ID and language, such as 33 1kg EN, and the title, such as Getting slides out. Three rows (Getting slides out, Compiling single pages, Options and other formats) are highlighted as selected, the first with an outline. Below them Presenting, Safety nets, Logs and problem reports, and the section heading Plugins with the count 6. At the bottom the selection bar: 3 slides selected, Select all, a close button, the dark button Hide in Instructor, the button More and a bin button. Five numbered callouts mark the find field, the filter, a row, the selection bar and a section heading.",
+      "source": "Screenshot of SlideMage 1.3.",
       "takeaway_default": "The slide list: find, rows with their status, selection and sections.",
       "drafted_by": "claude-sonnet-5.5 (manual build)",
       "used_on": {
