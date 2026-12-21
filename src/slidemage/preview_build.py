@@ -228,10 +228,13 @@ def _entry_guard(paths, project_root: Path):
 
 
 def _entries(project_root: Path, build_dir: Path) -> list[tuple[Path, ...]]:
-    """The deletable units: (wrapper, its cache) and (format,)."""
+    """The deletable units: (wrapper, its cache), (a cache without wrapper,) and (format,)."""
     wrappers = [*(project_root / 'decks').glob(WRAPPER_PREFIX + '*.tex'),
                 *(build_dir / WRAPPER_FOLDER).glob(WRAPPER_PREFIX + '*.tex')]
+    known = {wrapper.stem[len(WRAPPER_PREFIX):] for wrapper in wrappers}
     return [*((wrapper, build_dir / 'preview-cache' / wrapper.stem[len(WRAPPER_PREFIX):]) for wrapper in wrappers),
+            *((cache,) for cache in (build_dir / 'preview-cache').glob('*')
+              if cache.is_dir() and cache.name not in known),
             *((directory,) for directory in (build_dir / 'preview-formats').glob('*') if directory.is_dir())]
 
 
@@ -269,6 +272,11 @@ def prune_unused(project_root: Path, build_dir: Path, days=UNUSED_DAYS):
         used = _last_used(entry)
         if used is not None and used <= limit:
             _delete(entry, project_root, limit)
+
+
+def work_size(project_root: Path, build_dir: Path) -> int:
+    """The bytes of all caches and formats."""
+    return sum(_folder_size(entry[-1]) for entry in _entries(project_root, build_dir))
 
 
 def trim(project_root: Path, build_dir: Path, limit_bytes: int) -> int:

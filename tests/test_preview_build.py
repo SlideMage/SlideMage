@@ -157,6 +157,15 @@ def test_trim_deletes_the_longest_unused_first(tmp_path):
     assert left(build) == {'a', 'd'}
 
 
+def test_a_cache_that_lost_its_wrapper_goes_too(tmp_path):
+    build = work_folder(tmp_path, {'new': 1, 'old': 41})
+    for wrapper in (tmp_path / 'decks').iterdir():
+        wrapper.unlink()
+    assert preview_build.work_size(tmp_path, build) == 2002
+    preview_build.prune_unused(tmp_path, build, preview_build.WORK_DAYS)
+    assert left(build) == {'new'}
+
+
 def test_a_build_reserves_its_format_and_its_cache(tmp_path, monkeypatch):
     seen = {}
 
