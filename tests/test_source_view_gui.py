@@ -11,7 +11,7 @@ from PySide6.QtGui import QTextCursor
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMessageBox
 
-from slidemage import latex_edit
+from slidemage import latex_edit, slide_history
 from slidemage.ui import layout_settings
 from slidemage.ui.kit.theme import ThemeManager
 from slidemage.ui.kit.widgets import PopoverMenu
@@ -294,6 +294,45 @@ def test_slide_autosave_freezes_first_and_marks_the_buffer_without_requesting_a_
     assert pane.save() and saved == [path]
     assert path.read_text(encoding="utf-8") == after.replace("Text", "xText")
     assert len(list((pane.app.project.slide_backups_dir / path.name).glob("*.tex"))) == 1
+
+
+def test_the_history_gets_one_state_a_minute_and_only_of_slides(pane, slides, tmp_path, monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(source_file.time, "monotonic", lambda: clock[0])
+
+    def write(file, text, seconds):
+        clock[0] += seconds
+        file.editor.replace_all_text(text)
+        assert file.write_now(explicit=True)
+
+    def states(path):
+        return [s.path.read_text(encoding="utf-8").replace("\r\n", "\n")
+                for s in slide_history.states(pane.app.project, path)]
+
+    path = slides / CURRENT
+    before = path.read_text(encoding="utf-8")
+    pane.show_path(path)
+    file = pane.current
+    write(file, before + "% 1\n", 0)
+    one = file.text
+    write(file, before + "% 2\n", 30)
+    assert states(path) == [before]                      # a minute has not passed
+    two = file.text
+    write(file, before + "% 3\n", 31)
+    assert states(path) == [two, before] and one not in states(path)
+    three = file.text
+    write(file, before + "% 4\n", 3600)                  # the text an evening ended with is there the next day
+    assert states(path) == [three, two, before]
+    write(file, three, 10)
+    write(file, before + "% 5\n", 100)
+    assert states(path) == [three, two, before]          # the same text again is no new state
+
+    bib = tmp_path / "refs.bib"
+    bib.write_text("a\n", encoding="utf-8")
+    pane.show_path(bib)
+    write(pane.current, "b\n", 100)
+    write(pane.current, "c\n", 100)
+    assert states(bib) == ["a\n"]
 
 
 def test_plain_files_autosave_with_crlf_and_pause_on_disk_conflict(pane, tmp_path, monkeypatch, quick):

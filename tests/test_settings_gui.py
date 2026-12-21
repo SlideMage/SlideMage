@@ -9,7 +9,7 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QComboBox, QMessageBox, QWidget
 
-from slidemage import alt_draft, app_settings, draft_prompts, languages, slide_templates, updater
+from slidemage import alt_draft, app_settings, draft_prompts, languages, slide_history, slide_templates, updater
 from slidemage import translation_prompts as tp
 from slidemage.ai import ai_profile
 from slidemage.ui.kit.theme import ThemeManager
@@ -423,3 +423,14 @@ def test_removing_a_language_in_use_asks_with_the_counts(tmp_path, qapp, monkeyp
     assert page.remove_language() and shown(page) == [] and languages.project_languages(app.project).secondary == ()
     assert asked == ["2 slides and 1 deck are in German; they stay as they are, but SlideMage no longer offers "
                      "German. Remove it?"] * 2
+
+
+def test_the_days_of_the_autosave_history_are_a_setting(qapp, tmp_path):
+    app = FakeApp(ProjectContext.at(tmp_path))
+    sheet = open_sheet(qapp, app)
+    spin = sheet.general.history_days
+    assert spin.value() == slide_history.DEFAULT_DAYS and spin.text() == "40 days"
+    spin.setValue(90)
+    assert slide_history.days_setting(app.project) == 90
+    spin.setValue(0)
+    assert spin.text() == "Never" and slide_history.days_setting(app.project) == slide_history.KEEP_ALWAYS

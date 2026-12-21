@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from . import ai_review, alt_archive, alt_images, deck_editor, deck_headers, deck_language, fileio, library_data
-from . import processes, slide_ids, slide_language
+from . import processes, slide_history, slide_ids, slide_language
 from .fileio import read_text_exact
 from .processes import move_file
 from .project import ProjectContext
@@ -410,6 +410,8 @@ def apply(plan: SlideEdit) -> SlideEditResult:
         except OSError as exc:
             log.exception("could not remove %s", plan.trash)
             result.warnings.append(f"The deleted files are still in {plan.trash}: {exc}")
+    if plan.trash is None:
+        slide_history.follow_moves(ctx, plan.moves)      # after the last step that can be undone
     _rebuild_derived(ctx, result)
     return result
 

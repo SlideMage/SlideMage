@@ -27,6 +27,9 @@ def test_the_buttons_show_versions_emit_requests_and_follow_state(qapp):
     bar.set_state(VersionState("aaa-EN-x", "1.0.0", False, "No changes since v1.0.0."))
     assert all(not button.isEnabled() for button in buttons)
     assert bar._overwrite.toolTip() == "No changes since v1.0.0."
+    bar.list_requested.connect(lambda s: got.append(("list", s)))
+    bar._list.click()                                               # the Versions window needs no changes
+    assert got[-1] == ("list", "aaa-EN-x")
     bar.set_state(None)
     assert bar.isHidden()
 

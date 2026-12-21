@@ -3,7 +3,8 @@
 """The version buttons at the top right of the Preview (Split and Preview views).
 
 Revert (back to the saved version), Overwrite (the changes go into that version), Patch / Minor / Major (the changes
-become the next version at that level) and "Save as new" (the changes become a slide of their own). Each button shows the version it makes,
+become the next version at that level), "Save as new" (the changes become a slide of their own) and "Versions" (the
+Versions window: also without changes). Each other button shows the version it makes,
 the digit that changes in the accent color with an arrow after it: 1.0.1↑ · 1.1↑.0 · 2↑.0.0. The Source view's
 toolbar computes the state (`VersionState`) and the pane shows it; the buttons send the same requests the Source
 view's button and caret menu do. Once a version is saved, its button shows a green tick for a moment
@@ -20,6 +21,7 @@ from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
 
 from ... import slide_versioning
+from ..kit.flow import TitleFlowLayout
 from ..kit.tokens import SPACE, Tokens
 from ..kit.widgets import Button, Surface
 
@@ -89,6 +91,7 @@ class VersionBar(Surface):
     overwrite_requested = Signal(str)         # id_slug
     level_requested = Signal(str, str)        # id_slug, "patch" | "minor" | "major"
     new_slide_requested = Signal(str)         # id_slug: Save as new (slide_branch)
+    list_requested = Signal(str)              # id_slug: Versions (versions_dialog)
 
     def __init__(self, tokens: Callable[[], Tokens], parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -99,18 +102,19 @@ class VersionBar(Surface):
         self._saved_timer.setSingleShot(True)
         self._saved_timer.setInterval(SAVED_MS)
         self._saved_timer.timeout.connect(self._end_saved)
-        row = QHBoxLayout(self)
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(SPACE.sm)
+        row = TitleFlowLayout(self, SPACE.sm)       # one line, or two in a narrow Preview, rather than cut-off buttons
         self._revert = _VersionButton("")
         self._overwrite = _VersionButton("")
         self._levels = {level: _VersionButton("") for level in ("patch", "minor", "major")}
         self._new = Button("Save as new", "secondary", compact=True)
-        for button in (self._revert, self._overwrite, *self._levels.values(), self._new):
+        self._list = Button("Versions", "secondary", compact=True)
+        self._list.setToolTip("Look at this slide's saved versions and autosaved states, and go back to one")
+        for button in (self._revert, self._overwrite, *self._levels.values(), self._new, self._list):
             row.addWidget(button)
         self._revert.clicked.connect(lambda: self._send(self.revert_requested))
         self._overwrite.clicked.connect(lambda: self._send(self.overwrite_requested))
         self._new.clicked.connect(lambda: self._send(self.new_slide_requested))
+        self._list.clicked.connect(lambda: self._send(self.list_requested))
         for level, button in self._levels.items():
             button.clicked.connect(lambda _=False, level=level: self._send_level(level))
         self.setVisible(False)

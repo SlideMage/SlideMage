@@ -44,7 +44,7 @@ def can_compare(window, path: Path) -> bool:
     return preview_target.for_path(window.project, path) is not None
 
 
-def _pages(request, cancel: threading.Event, resolver) -> list[bytes]:
+def rendered_pages(request, cancel: threading.Event, resolver) -> list[bytes]:
     artifact = request.wait(cancel)
     pages = preview_pages.sequence_images(request.spec, resolver, count=MAX_PAGES, dpi=PAGE_DPI)
     return pages if pages is not None else preview_pages.read_document(
@@ -53,7 +53,7 @@ def _pages(request, cancel: threading.Event, resolver) -> list[bytes]:
 
 @dataclass
 class _Side:
-    name: str                          # "Before" or "After"
+    name: str                          # "Before" or "After", or as the caller names them
     view: PageView
     chip: Chip
     pages: list[QPixmap] = field(default_factory=list)
@@ -65,14 +65,15 @@ class _Side:
 class CompareRendered(QDialog):
     """See the module docstring. `renders` is a RenderService (a test passes its own)."""
 
-    def __init__(self, app, path: Path, before: str, after: str, *, renders: Optional[RenderService] = None) -> None:
+    def __init__(self, app, path: Path, before: str, after: str, *,
+                 names: tuple[str, str] = ("Before", "After"), renders: Optional[RenderService] = None) -> None:
         super().__init__(app)
         context = render_context(app, path)
         if context is None:
             raise ValueError(f"{path.name} is not a slide file")
         self.app = app
         self.target, self.view, self.language = context
-        self.texts = {"Before": before, "After": after}
+        self.texts = dict(zip(names, (before, after), strict=True))
         self.setObjectName(q.SHEET)
         self.setModal(False)
         self.setWindowTitle(f"Compare rendered · {self.target.bare_id} · {short_view(self.view)} · {self.language}")
@@ -170,7 +171,7 @@ class CompareRendered(QDialog):
             cancel = self._cancel
             resolver = app.background.renderer.resolver
             side.worker = background.run_in_background(
-                lambda request=request: _pages(request, cancel, resolver),
+                lambda request=request: rendered_pages(request, cancel, resolver),
                 lambda pages, error, side=side: self._on_done(side, pages, error), parent=self, cancel=cancel)
 
     # -- the pages ---------------------------------------------------------------------------
@@ -243,12 +244,13 @@ class CompareRendered(QDialog):
         self.deleteLater()
 
 
-def open_compare(app, path: Path, before: str, after: str) -> Optional[CompareRendered]:
+def open_compare(app, path: Path, before: str, after: str,
+                 names: tuple[str, str] = ("Before", "After")) -> Optional[CompareRendered]:
     """Show the dialog for the slide file `path`; None (nothing shown) for a file that is not a slide, or when the two
     texts are the same."""
     if before == after or not can_compare(app, path):
         return None
-    dialog = CompareRendered(app, path, before, after)
+    dialog = CompareRendered(app, path, before, after, names=names)
     dialog.show()
     return dialog
 

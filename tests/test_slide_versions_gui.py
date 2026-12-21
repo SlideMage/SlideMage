@@ -132,6 +132,21 @@ def test_update_version_makes_the_current_content_a_version(center, versioned_sl
     assert "1-3-0" not in editor.text()
 
 
+def test_saving_a_version_is_noted_in_the_history_and_a_revert_is_not(ctx, center, versioned_slide, monkeypatch):
+    current = versioned_slide / CURRENT
+    folder = ctx.slide_backups_dir / CURRENT
+    center.revise("minor", [current])
+    assert len(list(folder.glob("*.version"))) == 1
+    center.open_file(current)
+    edit_and_save(center, "% more\n")
+    monkeypatch.setattr(center, "_confirm_revert", lambda *_a: True)
+    assert center.revise("revert", [current])
+    assert len(list(folder.glob("*.version"))) == 1
+    edit_and_save(center, "% again\n")
+    assert center.revise("patch", [current])
+    assert len(list(folder.glob("*.version"))) == 2
+
+
 def test_update_version_can_keep_a_deck_on_the_previous_version(ctx, center, branchable, monkeypatch):
     current = branchable / CURRENT
     deck = ctx.decks_dir / "talk.tex"

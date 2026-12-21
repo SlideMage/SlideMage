@@ -176,7 +176,7 @@ MENU_BAR = (
     ("&Slide", (("Views", ("slide:open", "slide:preview", "slide:images")),
                 ("Add", ("slide:before", "slide:after", "slide:section_before", "slide:section_after",
                          "slide:duplicate", "slide:translate")),
-                ("Visibility", ("slide:visible:*", "slide:update_versions")),
+                ("Visibility", ("slide:visible:*", "slide:versions", "slide:update_versions")),
                 ("Review", ("slide:reviewed", "slide:review_mark", "slides:unreviewed", "slides:not_updated", "slide:compare")),
                 ("", ("slide:readability",)),
                 ("", (Submenu("Section", ("section:*",)),)),

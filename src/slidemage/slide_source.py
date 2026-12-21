@@ -1,9 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Encoding/EOL-safe slide-source read/save, with a full timestamped
-backup history kept on every save (not a single rolling backup -- an
-explicit scope decision, see SESSION_HANDOFF.md).
-"""
+"""Encoding/EOL-safe slide-source read/save, with a timestamped copy of the text a save replaces
+(the slide's autosave history, slide_history.py)."""
 from __future__ import annotations
 
 import logging
@@ -13,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .fileio import Edits, StaleFileError as StaleFileError, read_text_exact, write_texts
-from . import alt_blocks
+from . import alt_blocks, slide_history
 from .project import ProjectContext
 from .tex_source import braced_argument, masked_same_length
 
@@ -31,14 +29,7 @@ def editor_text(raw: str) -> tuple[str, str]:
 
 
 def backup_path(ctx: ProjectContext, path: Path) -> Path:
-    backup_dir = ctx.slide_backups_dir / path.name
-    ts = datetime.now().strftime("%Y%m%d-%H%M%S")
-    candidate = backup_dir / f"{ts}.tex"
-    n = 2
-    while candidate.exists():
-        candidate = backup_dir / f"{ts}-{n}.tex"
-        n += 1
-    return candidate
+    return slide_history.new_path(ctx, path)
 
 
 def save_slide_source(
