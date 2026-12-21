@@ -50,7 +50,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Callable, Optional
 
-from . import compile_log, compile_records, compiler, deck_groups, deck_scan, project
+from . import auto_bibliography, compile_log, compile_records, compiler, deck_groups, deck_scan, project
 from .compiler import CancelToken, CompileJob
 from .deck_editor import SlideCall
 from .fileio import replace_with_retry, text_sha256, write_json
@@ -372,7 +372,10 @@ def wrapper_text(plan: PartialPlan) -> str:
     end = compiler.DOCUMENT_END_RE.search(text, deck.preamble_end)
     body_end = end.start() if end else len(text)
     kept = {k.call.identity: k for k in plan.kept}
-    out: list[str] = [text[:deck.preamble_end]]
+    preamble = text[:deck.preamble_end]
+    if job.deck.archived:       # as compiler.wrapper_text does
+        preamble = auto_bibliography.found_from(preamble, job.deck.path.parent)
+    out: list[str] = [preamble]
     language = deck_language.language_for_job(job)
     if language_lines := deck_language.language_lines(plan.context, language if job.language else None, deck=language):
         out.append("\n" + language_lines)

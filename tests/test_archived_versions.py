@@ -1,12 +1,14 @@
 # SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
 # SPDX-License-Identifier: GPL-3.0-or-later
 """An archived deck keeps its slide versions (version_list.py, archive.py), and the versions it keeps do not change."""
+import os
+import shutil
 from datetime import date
 
 import pytest
 
-from slidemage import (archive, deck_editor, deck_language, deck_scan, preview_target, slide_edit, slide_usage,
-                       slide_versioning, unused_content, version_list)
+from slidemage import (archive, compile_selftest, compiler, deck_editor, deck_language, deck_scan, preview_target, project, slide_edit,
+                       slide_usage, slide_versioning, unused_content, version_list)
 from slidemage.project import MARKER, ProjectContext
 
 DAY = date(2026, 12, 21)
@@ -230,3 +232,118 @@ def test_decks_archived_earlier_are_locked_at_todays_versions(ctx):
     locked = deck(ctx, "old", True)
     assert version_list.read(locked.text) == KEPT and version_list.archived_on(locked.text) is None
     assert archive.unlocked_decks([locked]) == []
+
+
+CALL = "\\SMUseBibliography"
+
+
+@pytest.mark.parametrize("line, moved", [
+    (CALL, CALL + "[../SlideMage.bib]"),
+    (CALL + "% the project's", CALL + "[../SlideMage.bib]% the project's"),
+    (CALL + "[SlideMage.bib]", CALL + " [../SlideMage.bib]"),
+    (CALL + "  [SlideMage.bib]", CALL + "   [../SlideMage.bib]"),
+    (CALL + "% own\n  [SlideMage.bib]", CALL + " % own\n  [../SlideMage.bib]"),
+    (CALL + "[../SlideMage.bib]", CALL + "[../../SlideMage.bib]"),
+    (CALL + "[other.bib]", CALL + "[../other.bib]"),
+    (CALL + " [refs/other.bib]", CALL + " [../refs/other.bib]"),
+    (CALL + "[{other.bib}]", CALL + "[{../other.bib}]"),
+    (CALL + "[\\jobname.bib]", CALL + "[../\\jobname.bib]"),
+    (CALL + "[C:/refs/other.bib]", None),
+    ("% " + CALL, None),
+    ("% " + CALL + "[other.bib]", None),
+    ("\\iffalse " + CALL + "\\fi", None),
+    ("\\providecommand{" + CALL + "}{}", None),
+    ("\\ifdefined" + CALL + "\\else\\fi", None),
+    (CALL + "Mine", None),
+    ("% " + CALL + "\n" + CALL, "% " + CALL + "\n" + CALL + "[../SlideMage.bib]"),
+])
+@pytest.mark.parametrize("eol", ["\n", "\r\n"])
+def test_the_bibliography_call_moves_along_and_back(ctx, line, moved, eol):
+    path = ctx.decks_dir / "talk.tex"
+    raw = DECK.replace("\\begin{document}", line + "\n\\begin{document}").replace("\n", eol).encode()
+    path.write_bytes(raw)
+    old = archived(ctx)
+    expected = "\\input{SlideMage_base}\n" if line == CALL else ""
+    assert (expected + (moved or line) + "\n% SlideMage: archived").replace("\n", eol).encode() in old.path.read_bytes()
+    archive.unarchive_deck(ctx, old, latest=KEPT)
+    assert path.read_bytes() == raw
+
+
+def compiled(ctx, name="old"):
+    return compiler.wrapper_text(ctx, compiler.CompileJob(deck(ctx, name, True), None, None))
+
+
+def test_a_deck_archived_with_the_plain_call_finds_its_bibliography(ctx):
+    (ctx.root / "SlideMage.bib").write_text("", encoding="utf-8")
+    old = ctx.archive_dir / "old.tex"
+    text = version_list.write(DECK.replace("{{../}}", "{{../../}}").replace(
+        "\\begin{document}", CALL + "\n\\begin{document}"), KEPT, DAY)
+    old.write_text(text, encoding="utf-8", newline="")
+    assert CALL + "[../SlideMage.bib]" in compiled(ctx)                 # the compile's copy only
+    assert old.read_text(encoding="utf-8") == text and archive.unlocked_decks([deck(ctx, "old", True)]) == []
+    archive.unarchive_deck(ctx, deck(ctx, "old", True), latest=KEPT)
+    assert CALL + "\n" in deck(ctx, "old").text
+
+
+def test_a_compile_leaves_a_bibliography_it_finds_or_knows_nothing_about(ctx):
+    for place, moved in ((ctx.archive_dir, False), (ctx.decks_dir, False), (ctx.root, True), (None, False)):
+        if place is not None:
+            (place / "other.bib").write_text("", encoding="utf-8")
+        (ctx.archive_dir / "old.tex").write_text(
+            DECK.replace("\\begin{document}", CALL + "[other.bib]\n\\begin{document}"), encoding="utf-8")
+        assert (CALL + "[../other.bib]" in compiled(ctx)) is moved
+        if place is not None:
+            (place / "other.bib").unlink()
+
+
+def test_the_line_a_compile_adds_finds_the_bibliography_of_an_archived_deck(ctx):
+    (ctx.root / "SlideMage.bib").write_text("", encoding="utf-8")
+    (ctx.decks_dir / "talk.tex").write_text(DECK.replace("\\section{One}", "\\textcite{key}"), encoding="utf-8")
+    assert CALL + "[../" not in compiler.wrapper_text(ctx, compiler.CompileJob(deck(ctx), None, None))
+    assert CALL not in archived(ctx).text
+    assert "\\else" + CALL + "[../SlideMage.bib]\\fi" in compiled(ctx, "talk")
+
+
+def test_locking_an_earlier_archived_deck_puts_its_call_right(ctx):
+    (ctx.root / "SlideMage.bib").write_text("", encoding="utf-8")
+    (ctx.archive_dir / "old.tex").write_text(DECK.replace("{{../}}", "{{../../}}").replace(
+        "\\begin{document}", CALL + "\n\\begin{document}"), encoding="utf-8", newline="")
+    archive.lock_deck(ctx, deck(ctx, "old", True))
+    text = deck(ctx, "old", True).text
+    assert CALL + "[../SlideMage.bib]" in text
+    archive.lock_deck(ctx, deck(ctx, "old", True))
+    assert deck(ctx, "old", True).text == text
+
+
+@pytest.mark.skipif(not os.environ.get("SLIDEMAGE_TEX_TESTS") or not shutil.which("latexmk"),
+                    reason="real LaTeX compile; set SLIDEMAGE_TEX_TESTS=1")
+@pytest.mark.parametrize("how", ["archived", "archived earlier", "own file", "no call"])
+def test_a_real_compile_of_an_archived_deck_prints_its_citation(tmp_path, how):
+    import pymupdf
+
+    root = tmp_path / "Real"
+    project.init_project(root, copy_example=True)
+    # A project whose .latexmkrc does not lead biber to the root (an older one does not on every drive): there latexmk
+    # skips biber unless the deck's own path is right.
+    for rc in (root / ".latexmkrc", root / "decks" / ".latexmkrc"):
+        rc.write_text(rc.read_text(encoding="utf-8").replace("BIBINPUTS", "UNUSEDINPUTS"), encoding="utf-8")
+    ctx = ProjectContext.at(root)
+    text = compile_selftest.deck_text("slidemage", None)
+    if how == "own file":
+        (root / "SlideMage.bib").rename(root / "other.bib")
+        text = text.replace(CALL, CALL + "[other.bib]")
+    if how == "no call":
+        text = text.replace(CALL + "\n", "")
+    (ctx.decks_dir / "talk.tex").write_text(text, encoding="utf-8", newline="")
+    old = archived(ctx)
+    if how == "archived earlier":
+        old.path.write_text(old.text.replace(CALL + "[../SlideMage.bib]", CALL), encoding="utf-8", newline="")
+        old = deck(ctx, archived=True)
+        assert CALL + "\n" in old.text
+    log = []
+    passed, reason, pdf = compile_selftest.compile_deck(ctx, old, log.append)
+    assert passed, reason
+    with pymupdf.open(pdf) as document:
+        shown = " ".join(page.get_text() for page in document)
+    print(shown)
+    assert compile_selftest.CITATION_KEY not in shown and shown.count(compile_selftest.CITATION_AUTHOR) == 2

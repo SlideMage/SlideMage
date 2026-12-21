@@ -13,7 +13,7 @@ import pytest
 from PIL import Image
 
 from conftest import EXAMPLE
-from slidemage import compiler, deck_scan, fileio, latex_export
+from slidemage import archive, compiler, deck_scan, fileio, latex_export
 from slidemage.project import ProjectContext, _ignore_template_build_output
 
 HEAD = """\\documentclass[aspectratio=169]{{beamer}}
@@ -96,6 +96,18 @@ def test_export_copies_only_the_decks_dependencies_and_reports_progress(project)
     assert r"\def\input@path{{./}}" in text and r"\graphicspath{{./}}" in text
     assert text.replace("./", "../") == original
     assert len(steps) == len(names) - 1 and steps[-1].fraction == 1  # .latexmkrc is generated
+
+
+@pytest.mark.parametrize("line", ["\\SMUseBibliography", "\\SMUseBibliography[other.bib]", "\\SMUseBibliography[SlideMage.bib]"])
+def test_an_archived_deck_exports_with_its_bibliography_beside_it(project, line):
+    (project.root / "other.bib").write_text("", encoding="utf-8")
+    path = project.decks_dir / "acme.tex"
+    path.write_text(path.read_text(encoding="utf-8").replace("\\SMUseBibliography", line), encoding="utf-8")
+    archive.archive_deck(project, deck_of(project, "acme"))
+    assert "[../" in deck_of(project, "acme").text
+    result = export(project)
+    assert result.missing == [] and ("other.bib" if "other" in line else "SlideMage.bib") in result.files
+    assert line + "\n" in (result.folder / "acme.tex").read_text(encoding="utf-8")
 
 
 def test_setups_default_profile_is_the_one_the_export_assumes():
