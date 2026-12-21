@@ -179,7 +179,7 @@ def rename_slide_slug(ctx: ProjectContext, id_slug: str, new_slug: str, warnings
     """Give a slide a new descriptive slug, keeping its bare id (and
     language segment, if any) unchanged -- for the "Rename slide" button
     (2026-09-23, direct instruction), which only ever changes the
-    human-readable part of the id-slug, not the 3-character id itself
+    human-readable part of the id-slug, not the id itself
     (rename_slide_id()'s job) or its language (set_slide_language()'s
     job). Same move + reference-rewrite + header-regen machinery as both
     of those. Returns the new id-slug (unchanged from id_slug if it
@@ -324,7 +324,7 @@ def make_original(ctx: ProjectContext, id_slug: str) -> None:
 
 def rename_slide_id(ctx: ProjectContext, old_id: str, new_id: str, reserved: bool = False,
                     warnings: Optional[list[str]] = None) -> dict[str, str]:
-    """Give a slide a new 3-character id (2026-09-21, direct instruction:
+    """Give a slide a new id (2026-09-21, direct instruction:
     "838"/"538" are all-digit ids, which slide_ids.illegal_id_reason() now
     rules out for good). Everything that carries the bare id follows:
 

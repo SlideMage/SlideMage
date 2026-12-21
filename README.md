@@ -1511,11 +1511,21 @@ same thing above) rather than invoking `lualatex`/`biber` by hand.
 
 ## Naming and versioning convention
 
-Every slide has a permanent, opaque **ID** (3 characters, e.g. `k7f`, minted
+Every slide has a permanent, opaque **ID** (3 characters by default, e.g. `k7f`, minted
 by `slide.new.id()` — see below). The ID never changes, even if the slide's
 description or content changes, so it's safe to reference in your own notes
 ("see slide `xyz`") or to cite across decks. IDs deliberately avoid
 confusable characters (no `l`/`1`, `o`/`0`, etc.).
+
+**Length of new IDs.** There are 24,558 regular IDs of 3 characters, and the IDs
+of deleted slides are never reused. A project can use longer IDs for *new*
+slides (**Settings → Project → Length of new slide ids**, 3 to 6 characters;
+4 characters give about 786,000 IDs). Existing slides keep their IDs, and IDs
+of different lengths work side by side. SlideMage warns once when 80% of the
+IDs of the current length are used and switches new slides to one more
+character by itself at 90%. Everyone who opens a project with longer IDs needs
+a SlideMage version that knows them. Manual, demo and extension slides always
+have 3 characters.
 
 **Regular slide IDs start with a letter** (since v5.10.0; SlideMage and
 `slide.new.id()` only mint such IDs). IDs **starting with a digit are
@@ -3052,7 +3062,7 @@ where you actually want a reminder.
 point every `\slide{}`/`\slidefinal{}`/`\slideversion{}`/`\omitslide{}`/
 `\omitslideversion{}`/`\conditionalslide{}` call already passes through,
 regardless of frame type — plants a `\hypertarget{<bare id>}{}` there, so
-any slide can be linked to by its own three-character id with no per-slide
+any slide can be linked to by its own id with no per-slide
 authoring. Use this directly for an excursus/"jump to details and back"
 pattern:
 

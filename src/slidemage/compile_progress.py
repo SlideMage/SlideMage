@@ -51,7 +51,7 @@ PASSES_WITHOUT_BIBLIOGRAPHY = 3
 SINGLE_RENDER_PASSES = 3
 
 _RUN_RE = re.compile(r"^Run number (\d+) of rule '([^']+)'")
-_SLIDE_OPEN_RE = re.compile(r"\(\S*?/slides/[0-9A-Za-z]{3}-")
+_SLIDE_OPEN_RE = re.compile(r"\(\S*?/slides/[0-9A-Za-z]{3,}-")
 
 _HOLD_BELOW_DONE = 0.99
 

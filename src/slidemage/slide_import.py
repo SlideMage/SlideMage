@@ -497,7 +497,7 @@ def import_presentation(ctx: ProjectContext, source_path: Path, deck, language: 
     insert_at, indent = deck_editor.append_position(deck)
     csv = ctx.slide_ids_csv
     before = slide_ids.read_registry(csv)
-    occupied = slide_ids.occupied_ids(ctx, before)
+    occupied, id_length = slide_ids.occupied_ids(ctx, before), slide_ids.id_length(ctx)
     media: dict[Path, bytes] = {}
     edits: Edits = {}
     ids, calls = [], []
@@ -509,7 +509,7 @@ def import_presentation(ctx: ProjectContext, source_path: Path, deck, language: 
             summary.skipped_blank += 1
             continue
 
-        slide_id = slide_ids.draw_slide_id(occupied)
+        slide_id = slide_ids.draw_slide_id(occupied, id_length)
         ids.append(slide_id)
         fallback_slug = f"Imported-Slide-{len(summary.imported) + summary.skipped_blank + 1}"
         slug = slug_from_title(content.title, fallback_slug)

@@ -34,7 +34,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
 
 from ... import alt_images, app_settings, bundled_copies, compat, extension_sync, housekeeping, open_path, project
 from ... import busy, instances, manual_renders, project_access
-from ... import slide_preview, slide_rename, timing, updater
+from ... import slide_ids, slide_preview, slide_rename, timing, updater
 from ... import citation_sources, diagnostics, theme_sources, view_themes
 from ... import version as version_mod
 from ...progress import Progress
@@ -53,6 +53,7 @@ from ..dialogs.project_compat import DONT_ASK, MARK_READ, UPDATE, CompatSheet, P
 from ..dialogs.settings_plugins import (ask_citation_update, ask_plugin_update, ask_restart, ask_theme_update,
                                         download_release,
                                         install_downloaded)
+from ..dialogs.slide_id_length import SlideIdNoticeSheet
 from ..kit.widgets import BusySheet
 from . import compile_actions
 
@@ -87,6 +88,10 @@ COMPAT_CHECK_DELAY_MS = 1000
 # client that stops (or starts again) while the window is open is noticed too.
 ACCESS_CHECK_DELAY_MS = 500
 ACCESS_CHECK_INTERVAL_MS = 60_000
+# Whether the project's slide ids run out (slide_ids.length_notice): after the other questions of a start, then this
+# often, but only when slide_ids.csv changed: slides are created in many places, also by plugins, AI tools and co-authors.
+SLIDE_ID_CHECK_DELAY_MS = 9000
+SLIDE_ID_CHECK_INTERVAL_MS = 60_000
 _logged = diagnostics.logged("maintenance")     # a debug line when a check at startup has run
 _log = logging.getLogger(__name__)
 
@@ -140,6 +145,66 @@ def on_access_checked(window, found) -> None:
     elif was and not found:
         window.log("The project folder can be written to again.")
         window.toast.show_message("The project folder can be written to again.")
+
+
+def schedule_slide_id_check(window) -> None:
+    if project.is_snapshot(window.project.root):
+        return
+    check = SlideIdCheck(window)
+    timer = PollTimer(window, SLIDE_ID_CHECK_INTERVAL_MS)
+    timer.timeout.connect(check.run)
+    timer.start()
+    QTimer.singleShot(SLIDE_ID_CHECK_DELAY_MS, check.run)
+
+
+class SlideIdCheck:
+    """Tells once per project and length that the slide ids run out (SlideIdNoticeSheet)."""
+
+    def __init__(self, window) -> None:
+        self.window = window
+        self.seen: object = None         # slide_ids.csv's modification time and size at the last finished check
+        self.busy = False
+
+    def run(self) -> None:
+        if self.busy or QApplication.activeModalWidget() is not None:       # another question is open: next time
+            return
+        ctx = self.window.project
+        try:
+            info = ctx.slide_ids_csv.stat()
+        except OSError:
+            return
+        stamp = (info.st_mtime_ns, info.st_size)
+        if stamp == self.seen:
+            return
+        self.busy = True
+
+        def done(notice, error) -> None:
+            self.busy = False
+            if error is not None:
+                _log.error("Slide id check failed", exc_info=error)
+            elif notice is not None:
+                if QApplication.activeModalWidget() is not None:
+                    return                        # opened meanwhile: ask at the next check
+                self.tell(notice)
+            self.seen = stamp
+
+        run_in_background(lambda: slide_ids.length_notice(ctx), done,
+                          parent=self.window if isinstance(self.window, QObject) else None, logger=_log)
+
+    def tell(self, notice: slide_ids.LengthNotice) -> None:
+        window, ctx = self.window, self.window.project
+        self.busy = True                          # the timer goes on while the sheet is open
+        try:
+            slide_ids.mark_told(ctx, notice)      # first: a project that cannot be written must not be asked again and again
+            sheet = SlideIdNoticeSheet(window, notice)
+            sheet.exec()
+            if sheet.use_longer:
+                slide_ids.set_id_length(ctx, notice.length + 1)
+                window.log(f"New slides get ids of {notice.length + 1} characters")
+        except OSError as exc:
+            window.log(f"*** Couldn't save the length of new slide ids: {exc} ***")
+        finally:
+            self.busy = False
 
 
 def schedule_compat_check(window) -> None:

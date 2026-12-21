@@ -15,7 +15,8 @@
 * Presentation: layout, laser and pen colors, links, timer and clock, projector screen:
   ui/presentation/settings_page.py.
 * Project: the .bib file and test-slides.tex (Edit opens them in Source), the project compatibility check, the
-  project's languages and the German address (ui/dialogs/settings_languages.py) and the project's deck groups
+  project's languages and the German address (ui/dialogs/settings_languages.py), the length of new slide ids
+  (ui/dialogs/slide_id_length.py) and the project's deck groups
   (ui/dialogs/settings_deck_groups.py; `SettingsSheet(app, PROJECT, focus=DECK_GROUPS)`, the
   window's `open_deck_groups()`).
 * About: the version, the version history and the check for updates.
@@ -57,6 +58,7 @@ from .settings_deck_groups import DeckGroupsSection
 from .settings_ai import PROMPTS_KEY, AiPage
 from .settings_languages import LanguagesSection
 from .settings_plugins import PluginsTab
+from .slide_id_length import SlideIdSection
 from ..presentation.settings_page import PresentationTab
 
 log = logging.getLogger(__name__)
@@ -397,8 +399,8 @@ def _command_row(app, leave, command_id: str, title: str, note: str, text: str, 
 
 
 class ProjectTab(Page):
-    """The project's .bib file and test slides, which open in Source, its compatibility check and its deck
-    groups."""
+    """The project's .bib file and test slides, which open in Source, its compatibility check, its languages,
+    the length of new slide ids and its deck groups."""
 
     def __init__(self, app, leave) -> None:
         super().__init__()
@@ -419,6 +421,8 @@ class ProjectTab(Page):
         if (state := getattr(app, "state", None)) is not None:     # the switch, the badges and the panels follow
             self.languages.changed.connect(state.refresh_languages)
         layout.addWidget(self.languages)
+        self.slide_ids = SlideIdSection(app)
+        layout.addWidget(self.slide_ids)
         self.deck_groups = DeckGroupsSection(app)
         layout.addWidget(self.deck_groups)
         layout.addStretch(1)

@@ -16,7 +16,7 @@ from ..project import ProjectContext
 
 _SLIDES = """\
 Slides, files and decks.
-- A slide is slides/<id>-<LANG>-<Slug>-current.tex: a 3-character permanent id (never changes),
+- A slide is slides/<id>-<LANG>-<Slug>-current.tex: a permanent id of 3 or more characters (never changes),
   the language (EN, DE or mult) and a hyphenated slug. The live content is the -current.tex file.
 - slides/<id>-<LANG>-<Slug>-v1-0-0.tex files are frozen older versions: read-only records. SlideMage's
   Save asks "major/minor/patch/overwrite" and freezes the outgoing content itself. Never edit them.

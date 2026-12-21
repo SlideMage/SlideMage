@@ -58,7 +58,7 @@ from .fileio import replace_with_retry, text_sha256, write_json
 LogCallback = Callable[[str], None]
 
 # "(slide id: 1nz | v1.0.0EN | ... )" then the frame number, in every footer.
-_FOOTER_RE = re.compile(r"\(slide id: ([0-9A-Za-z]{3})\b[^)]*\)\s*(\d+)")
+_FOOTER_RE = re.compile(r"\(slide id: ([0-9A-Za-z]{3,})\b[^)]*\)\s*(\d+)")
 _SPEC_PART_RE = re.compile(r"^(\d+)\s*(?:[-\u2013\u2014]\s*(\d+))?$")
 # What the second pass keeps from the first (see the module docstring).
 _PGF_MARK_RE = re.compile(r"^\\pgfsyspdfmark .*$", re.MULTILINE)

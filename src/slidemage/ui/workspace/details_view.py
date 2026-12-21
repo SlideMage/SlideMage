@@ -274,7 +274,7 @@ class DetailsPane(Surface):
         slug, ok = QInputDialog.getText(
             self, "Rename slide",
             "New slug (letters, digits, and single hyphens between words only; the slide's "
-            "3-character id and language segment, if any, stay the same):",
+            "id and language segment, if any, stay the same):",
             QLineEdit.EchoMode.Normal, current_slug)
         if not ok or not slug or slug == current_slug:
             return

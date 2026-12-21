@@ -180,11 +180,11 @@ class PluginHost(Registrar):
             return []
         csv = ctx.slide_ids_csv
         before = slide_ids.read_registry(csv)
-        occupied = slide_ids.occupied_ids(ctx, before)
+        occupied, id_length = slide_ids.occupied_ids(ctx, before), slide_ids.id_length(ctx)
         edits: Edits = {}
         ids, lines = [], []
         for id_suffix, frame in slides:
-            slide_id = slide_ids.draw_slide_id(occupied)
+            slide_id = slide_ids.draw_slide_id(occupied, id_length)
             ids.append(slide_id)
             id_slug = f"{slide_id}-{language.upper()}-{id_suffix}"
             path = ctx.slides_dir / slide_language.current_name(id_slug)

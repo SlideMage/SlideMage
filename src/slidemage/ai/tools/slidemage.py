@@ -50,7 +50,7 @@ LIST_LIMIT = 300
 LOG_TAIL = 15
 ERROR_LIMIT = 5
 _log = logging.getLogger(__name__)
-_BARE_ID = re.compile(r"^[A-Za-z0-9]{3}$")
+_BARE_ID = re.compile(r"^[A-Za-z0-9]{3,}$")      # an id, or a word no slide has: then the path is looked up
 
 
 def slide_or_file(ctx: ToolContext, arg: str | None) -> Path:

@@ -44,7 +44,7 @@ for a quick-lookup table of the deck-version commands.
 
 ### Slide IDs and versioning
 
-Every slide is a file in `slides/`, named by a permanent, opaque 3-character
+Every slide is a file in `slides/`, named by a permanent, opaque
 ID plus a human-readable slug: `slides/<id>-<slug>-current.tex` is the live
 content you actually edit. Real slides' IDs start with a letter; IDs
 starting with a digit are reserved for the SlideMage manual (`1..`) and
