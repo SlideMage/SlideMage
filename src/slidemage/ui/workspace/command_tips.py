@@ -101,7 +101,7 @@ TIPS: dict[str, str] = {
     "add_slide": "Add a slide to this deck: a new one or one the project already has.",
     "import_presentation": "Turn a PowerPoint or LibreOffice presentation into a new deck.",
     "refresh_decks": "Read the decks folder again, for decks changed outside SlideMage.",
-    "archived_decks": "Open one of the archived decks.",
+    "archived_decks": "See the archived decks with their slide versions and snapshots; open, unarchive or snapshot one.",
     "switch_deck": "Open another deck of the project.",
     # Project
     "palette": "Search commands, slides, decks and text in one box.",

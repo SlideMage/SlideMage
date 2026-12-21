@@ -332,14 +332,18 @@ class TopBar(QWidget):
 
     # -- menus -------------------------------------------------------------
 
-    def open_deck_menu(self, archived: bool = False) -> None:
-        """The deck switcher; `archived` lists the archived decks only (Deck ▸ Archived decks…)."""
-        menu = build_deck_menu(self, self._decks, self._state.deck, self._deck_groups, archived=archived)
+    def open_deck_menu(self) -> None:
+        """The deck switcher; the archived decks have a window of their own (Deck ▸ Archived decks…)."""
+        menu = build_deck_menu(self, self._decks, self._state.deck, self._deck_groups)
         menu.triggered.connect(self._on_deck_picked)
         menu.closed.connect(lambda: self._deck_button.set_active(False))
         menu.closed.connect(menu.deleteLater)
         self._deck_button.set_active(True)
         menu.popup_below(self._deck_button)
+
+    def pick_deck(self, deck: Deck) -> None:
+        """Open `deck` as a click on it in the switcher does."""
+        self._on_deck_picked(deck_key(deck))
 
     def _on_deck_picked(self, key: str) -> None:
         for deck in self._decks:

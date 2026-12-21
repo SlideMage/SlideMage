@@ -627,7 +627,9 @@ dialog's last settings and is taken before the deck moves).
 
 An archived deck keeps the last saved version of each of its slides, in every language, so later edits do not reach
 it, and the slides of the topic blocks it links are written into it (its images, theme and macros are not kept: only a snapshot does that). A version an archived deck uses cannot be
-overwritten. **Deck → Unarchive deck…** moves the deck back and asks for each slide whether the deck keeps the archived
+overwritten. **Deck → Archived decks…** lists the archived decks, each with its archive date (estimated for a deck
+archived before SlideMage recorded it), its slides and their versions, and its snapshots, and filters them by tag; from there you open or
+unarchive a deck or create a snapshot of it. **Deck → Unarchive deck…** moves the deck back and asks for each slide whether the deck keeps the archived
 version or uses the latest one, and for each block whether it is linked again.
 
 Snapshots go to `<project>/snapshots/`, named `<deck>_<YYYY-MM-DD>_<HH-MM>` (folder) or
@@ -1170,7 +1172,7 @@ what a real compile read.
 
 SlideMage's deck switcher (top left) groups decks under headings -- by default the
 workdeck on top, then "Course decks", "Research presentations", "SlideMage manual"
-and "Test decks", with the archived decks at the foot. Which groups a deck is in is
+and "Test decks"; the archived decks are in **Deck → Archived decks…**. Which groups a deck is in is
 decided by its own tags, never by its filename:
 
 ```latex
