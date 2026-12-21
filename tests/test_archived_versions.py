@@ -140,7 +140,7 @@ def test_unarchiving_restores_the_deck(ctx, bib):
     path.write_text(text, encoding="utf-8", newline="")
     old = archived(ctx)
     assert (r"\addbibresource{../../SlideMage.bib}" in old.text) is bib
-    archive.unarchive_deck(ctx, old, latest=KEPT)
+    archive.unarchive_deck(ctx, old, latest=KEPT, linked=["shared"])
     assert path.read_text(encoding="utf-8") == text and not old.path.exists()
 
 
@@ -265,7 +265,7 @@ def test_the_bibliography_call_moves_along_and_back(ctx, line, moved, eol):
     old = archived(ctx)
     expected = "\\input{SlideMage_base}\n" if line == CALL else ""
     assert (expected + (moved or line) + "\n% SlideMage: archived").replace("\n", eol).encode() in old.path.read_bytes()
-    archive.unarchive_deck(ctx, old, latest=KEPT)
+    archive.unarchive_deck(ctx, old, latest=KEPT, linked=["shared"])
     assert path.read_bytes() == raw
 
 
@@ -281,7 +281,7 @@ def test_a_deck_archived_with_the_plain_call_finds_its_bibliography(ctx):
     old.write_text(text, encoding="utf-8", newline="")
     assert CALL + "[../SlideMage.bib]" in compiled(ctx)                 # the compile's copy only
     assert old.read_text(encoding="utf-8") == text and archive.unlocked_decks([deck(ctx, "old", True)]) == []
-    archive.unarchive_deck(ctx, deck(ctx, "old", True), latest=KEPT)
+    archive.unarchive_deck(ctx, deck(ctx, "old", True), latest=KEPT, linked=["shared"])
     assert CALL + "\n" in deck(ctx, "old").text
 
 

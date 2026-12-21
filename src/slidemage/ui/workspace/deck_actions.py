@@ -15,7 +15,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QDialog, QInputDialog, QMessageBox
 
 from ... import (
-    app_settings, deck_duplicate, deck_editor, deck_new, deck_settings, deck_snapshot, open_path, slide_language, slide_templates,
+    app_settings, block_copies, deck_duplicate, deck_editor, deck_new, deck_settings, deck_snapshot, open_path, slide_language, slide_templates,
     transcript, version_list)
 from ... import archive as archive_mod
 from ...compiler import deck_pdfs, pdf_to_open
@@ -53,7 +53,7 @@ def archive_deck(window, deck: Deck) -> None:
     box.setIcon(QMessageBox.Icon.Question)
     box.setWindowTitle("Archive deck")
     box.setText(f"Move {deck.name}.tex to decks/archive/?")
-    versions = "The deck keeps the slide versions it uses today: later changes to its slides do not reach it.\n\n"
+    versions = "The deck keeps the slide versions it uses today: later changes to its slides and shared blocks do not reach it.\n\n"
     if found.edited:
         versions += (f"Not saved as a version yet: {_ids(found.edited)}. The archived deck shows the last saved version "
                      "of these slides, without the edits, unless you save versions first.\n\n")
@@ -100,10 +100,11 @@ def unarchive_deck(window, deck: Deck) -> None:
         return
     try:
         slides = archive_mod.kept_slides(window.project, deck)
-        sheet = UnarchiveDeckSheet(window, deck.name, slides, version_list.archived_on(deck.text))
+        sheet = UnarchiveDeckSheet(window, deck.name, slides, version_list.archived_on(deck.text),
+                                   block_copies.copies(window.project, deck.text))
         if not sheet.exec():
             return
-        archive_mod.unarchive_deck(window.project, deck, sheet.latest)
+        archive_mod.unarchive_deck(window.project, deck, sheet.latest, sheet.linked)
     except Exception as exc:  # noqa: BLE001 -- surface any failure to the user
         QMessageBox.critical(window, "Unarchive failed", str(exc))
         return
