@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from . import app_settings, deck_language, deck_outline, deck_settings, languages, render_evidence, render_key, render_lookup, render_store, slide_language
-from . import compile_records, deck_context, parallel_runs, batch_render, power_status, preview_requests, preview_target, slide_snapshot, slide_templates
+from . import compile_records, deck_context, parallel_runs, batch_render, power_status, preview_build, preview_requests, preview_target, slide_snapshot, slide_templates
 from .deck_editor import VIEWS, VIEW_INSTRUCTOR
 from .deck_scan import Deck
 from .dep_hash import HashCache, norm
@@ -48,6 +48,8 @@ TIMEOUTS_BEFORE_GIVING_UP = 2   # a slide that times out on its own this often i
 QUEUE_AHEAD = 12                # idle jobs handed to the scheduler at a time
 STORE_FULL = "disk limit reached"            # Settings → Background previews → Disk limit
 REPLAN_SECONDS = 120.0
+TIDY_SECONDS = 600.0            # between two looks at the work folder
+PROTECTED_SHARE = 0.95          # of the store's limit, for the recent decks: the rest keeps them from pushing each other out
 MIN_REPLAN_SECONDS = 15.0
 RENDER_OTHER_VIEWS = True
 
@@ -262,6 +264,8 @@ class BackgroundRenderer:
         self._plan: list = []
         self._plan_lock = threading.RLock()
         self._planned_at = 0.0
+        self._tidied_at: Optional[float] = None
+        self.work_bytes = 0                             # the work folder's size at the last look (_evict)
         self._scan_counts = None
         self._replan = threading.Event()
         self._open_seen: Optional[tuple] = None         # (name, mtime) of the open deck's file at the last planner step
@@ -807,24 +811,47 @@ class BackgroundRenderer:
                 batch.append(self._plan.pop(i)[1])
         return batch
 
+    def _store_limit(self) -> int:
+        """What the stored renders may use of the disk limit, which holds for them and the work folder together: all
+        that the work folder does not use, of which a quarter of the limit counts at most (see _evict)."""
+        limit = self.limit_bytes()
+        return limit - min(self.work_bytes, limit // 4)
+
     def _store_full(self) -> bool:
         """Whether one more render of the average size would take the store past its limit."""
         count = self.store.count()
         total = self.store.total_bytes()
-        return bool(count) and total + total / count > self.limit_bytes()
+        return bool(count) and total + total / count > self._store_limit()
+
+    def _recent_decks(self) -> list[str]:
+        """The open deck, then the five opened most recently."""
+        open_deck = self._open_deck()
+        names = [open_deck.name] if open_deck is not None else []
+        return list(dict.fromkeys([*names, *(u["deck"] for u in self.store.deck_usage()[:5])]))
 
     def _protected_decks(self) -> set[str]:
-        """The decks whose renders the disk limit keeps: the open deck and the five opened most recently."""
-        protected = {u["deck"] for u in self.store.deck_usage()[:5]}
-        open_deck = self._open_deck()
-        if open_deck is not None:
-            protected.add(open_deck.name)
-        return protected
+        """The recent decks whose renders fit the disk limit together. Only these are rendered with a full store: one
+        that does not fit would push out renders the plan then counts as outstanding, round and round."""
+        return self.store.fitting_decks(self._recent_decks(), int(self._store_limit() * PROTECTED_SHARE))
 
     def _evict(self) -> None:
+        """Keep the stored renders and the work folder (what LaTeX leaves between two renders of a slide) within the
+        disk limit together. The work folder gets what the renders leave free, and a quarter of the limit in any case,
+        or a full store would make every render start from nothing. Unused for preview_build.WORK_DAYS, its files go
+        anyway. It is looked at every TIDY_SECONDS: that reads every folder in it."""
+        now = self._clock()
+        tidy = self._tidied_at is None or now - self._tidied_at >= TIDY_SECONDS
+        work = self.store.work_dir
+        if tidy:
+            self._tidied_at = now
+            preview_build.prune_unused(work, work / "build", preview_build.WORK_DAYS)
+            self.work_bytes = preview_build.work_size(work, work / "build")
         names = {d.name for d in self._decks() if not d.archived}
-        self.store.enforce_limit(self.limit_bytes(), protected_decks=self._protected_decks(),
+        self.store.enforce_limit(self._store_limit(), protected_decks=self._protected_decks() | set(self._recent_decks()[:1]),
                                  is_orphan=lambda decks: bool(decks) and not set(decks) & names)
+        if tidy:
+            limit = self.limit_bytes()
+            self.work_bytes = preview_build.trim(work, work / "build", max(limit - self.store.total_bytes(), limit // 4))
 
     # -- foreground helpers ------------------------------------------------------------------
 

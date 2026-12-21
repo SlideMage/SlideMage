@@ -1737,7 +1737,9 @@ engine. It is never shown as current otherwise, and a slide that fails to render
 only after you changed something, except that failed slides get one more try on their own once everything else is
 rendered. A new alt text only makes the previews of the slides that show that picture out of date. The renders are kept on this computer, outside the project folder (your user cache folder, so a synced project
 never carries them) up to
-the disk limit in **Settings → General → Background previews** (2 GB by default); archiving a deck
+the disk limit in **Settings → General → Background previews** (2 GB by default). What LaTeX leaves between two renders of a slide
+counts toward it (it may use what the renders leave free, and a quarter of the limit in any case) and goes after 40 days
+without use. Archiving a deck
 removes the renders only it used. Set `SLIDEMAGE_NO_BACKGROUND_PREVIEWS=1` to keep SlideMage from
 starting it.
 

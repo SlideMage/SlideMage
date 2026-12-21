@@ -475,10 +475,29 @@ class RenderStore:
 
     # -- eviction ----------------------------------------------------------------
 
+    def fitting_decks(self, decks: Iterable[str], limit_bytes: int) -> set[str]:
+        """The first of `decks` (most important first) whose renders fit `limit_bytes` together."""
+        decks = list(decks)
+        with self.lock:
+            rows = self.db.execute("SELECT bytes, decks FROM renders").fetchall()
+        sizes = dict.fromkeys(decks, 0)
+        for size, owners in rows:
+            owners = json.loads(owners)
+            first = next((deck for deck in decks if deck in owners), None)      # a shared render counts once
+            if first is not None:
+                sizes[first] += size
+        fitting, total = set(), 0
+        for deck in decks:
+            total += sizes[deck]
+            if total > limit_bytes:
+                break
+            fitting.add(deck)
+        return fitting
+
     def enforce_limit(self, limit_bytes: int, *, protected_decks: Iterable[str] = (),
                       is_orphan: Callable[[list], bool] = lambda decks: False) -> int:
         """Delete orphans (`is_orphan(decks)`), then the least recently used outside `protected_decks` while over
-        `limit_bytes`; the protected ones only above twice the limit. Returns how many were deleted."""
+        `limit_bytes`, the protected ones last. Returns how many were deleted."""
         protected = set(protected_decks)
         deleted = 0
         with self.lock:
@@ -495,7 +514,7 @@ class RenderStore:
                     rank = 4
                 order.append((rank, used, name, size))
             for rank, _used, name, size in sorted(order):
-                if rank == 2 or total > limit_bytes and (rank == 3 or total > 2 * limit_bytes):
+                if rank == 2 or total > limit_bytes:
                     self._remove(name)
                     total -= size
                     deleted += 1

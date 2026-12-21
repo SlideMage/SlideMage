@@ -245,9 +245,17 @@ def test_eviction_order_and_protection(ctx, resolver, store):
     assert store.count() == 1 and store.find(keys["b"])
     store.db.execute("UPDATE renders SET bytes=1000")
     store.enforce_limit(900, protected_decks={"recent"})
-    assert store.count() == 1                                              # protected stays unless more than twice over
-    store.enforce_limit(400, protected_decks={"recent"})
-    assert store.count() == 0
+    assert store.count() == 0                                              # the limit holds for protected ones too
+
+
+def test_the_decks_that_fit_the_limit(store):
+    for key, decks in (("a", ("open",)), ("b", ("open", "second")), ("c", ("second",)), ("d", ("third",)), ("e", ("other",))):
+        store_render(store, key, dict(unit=f"unit-{key}", rendered_at=time.time()), decks=decks)
+    store.db.execute("UPDATE renders SET bytes=1000")
+    order = ["open", "second", "third"]
+    assert store.fitting_decks(order, 4000) == {"open", "second", "third"}
+    assert store.fitting_decks(order, 3999) == {"open", "second"}            # b counts once
+    assert store.fitting_decks(order, 1999) == set()                         # and none after one that does not fit
 
 
 def _put(store, key):

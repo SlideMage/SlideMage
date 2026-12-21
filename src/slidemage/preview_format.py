@@ -194,6 +194,10 @@ def _found_missing(directory: Path, project_root: Path, env: dict) -> bool:
         return False
 
 
+def folder(build_dir: Path, key: str) -> Path:
+    return build_dir / 'preview-formats' / f'{SCHEMA}-{key}'
+
+
 def ensure(preamble: str, key: str, *, project_root: Path, build_dir: Path, env: dict,
            log, lock, cancel=None) -> Path | None:
     """Return the format's directory (its `preamble.fmt` is the format), or None.
@@ -205,7 +209,7 @@ def ensure(preamble: str, key: str, *, project_root: Path, build_dir: Path, env:
     """
     if os.environ.get('SLIDEMAGE_PREVIEW_FORMAT') == '0' or not find_tool(ENGINE, env.get('PATH')):
         return None
-    directory = build_dir / 'preview-formats' / f'{SCHEMA}-{key}'
+    directory = folder(build_dir, key)
     try:
         directory.mkdir(parents=True, exist_ok=True)
         with lock(directory / 'build.lock', shared=True, cancel=cancel):

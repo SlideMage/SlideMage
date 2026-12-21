@@ -267,7 +267,8 @@ class StatusDialog(QDialog):
             return
         progress = renderer.progress
         used = (controller.store.total_bytes() if controller.store else 0) / 1024 ** 3
-        self.summary.setText(f"{controller.hover_text()}\nStored previews: {used:.2f} GB of {renderer.limit_bytes() / 1024 ** 3:.1f} GB.")
+        self.summary.setText(f"{controller.hover_text()}\nStored previews: {used:.2f} GB and "
+                             f"{renderer.work_bytes / 1024 ** 3:.2f} GB of working files, of {renderer.limit_bytes() / 1024 ** 3:.1f} GB.")
         self.dial.set_value(progress.percent, controller.dial_state())
         self.overall.setValue(int(progress.percent))
         off = renderer.decks_off()          # the setting, not the plan: a tick holds before the next plan
