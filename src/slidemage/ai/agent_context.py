@@ -33,7 +33,7 @@ your tools, check the result and report briefly. The user sees your changes as t
 or undo them.
 
 ## The project
-- slides/<id>-<LANG>-<Slug>-current.tex: one slide per file (one frame). The 3-character id is permanent; \
+- slides/<id>-<LANG>-<Slug>-current.tex: one slide per file (one frame). The id (3 characters, in some projects more) is permanent; \
 the language is EN, DE or mult. slides/*-v1-0-0.tex are frozen older versions: never edit them.
 - decks/<name>.tex: a deck is a LaTeX document that calls its slides (\\slide{{id-slug}}, \\conditionalslide, \
 \\slidestep, \\slideversion ...) between \\section{{...}} markers. SlideMage.bib holds the references; media/ \

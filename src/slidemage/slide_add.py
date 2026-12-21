@@ -124,7 +124,7 @@ def prepare_slide(ctx: ProjectContext, slug: str, language: str, body: str,
         raise ValueError(f"language must be one of {allowed}, got {language!r}")
     csv = ctx.slide_ids_csv
     before = slide_ids.read_registry(csv)
-    new_id = slide_ids.draw_slide_id(slide_ids.occupied_ids(ctx, before))
+    new_id = slide_ids.draw_slide_id(slide_ids.occupied_ids(ctx, before), slide_ids.id_length(ctx))
     id_slug = f"{new_id}-{language}-{slug}"
     created = CreatedSlide(id_slug, slide_path(ctx, id_slug))
     edits: fileio.Edits = {created.path: (None, slide_ids.build_new_slide_header(translation_of) + body)}

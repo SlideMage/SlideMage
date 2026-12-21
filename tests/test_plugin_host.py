@@ -112,8 +112,8 @@ def test_insert_refuses_an_id_that_appears_under_another_slug(host, pctx, monkey
     deck = snapshot(pctx)
     draw = host_module.slide_ids.draw_slide_id
 
-    def draw_then_publish(occupied):
-        bare = draw(occupied)
+    def draw_then_publish(occupied, length):
+        bare = draw(occupied, length)
         (pctx.slides_dir / f"{bare.upper()}-EN-Elsewhere-current.tex").write_text("newer slide", encoding="utf-8")
         return bare
 

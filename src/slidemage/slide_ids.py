@@ -9,9 +9,11 @@ minted from either side can never collide with the other.
 """
 from __future__ import annotations
 
+import functools
 import random
 import re
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
@@ -30,11 +32,22 @@ TEMPLATE_RELATIVE = Path(".scripts") / "R_Slidemaster" / "inst" / "templates" / 
 _INCLUDED_IN_DECKS_RE = re.compile(r"%% Included in decks: [^\r\n]*\r?\n%%\r?\n")
 
 # Matches .scripts/R_Slidemaster/R/slide.new.id.R's legal.lowercase/legal.numeric
-# exactly (SPslide()'s own defaults: id.n=3, use_lowercase=TRUE,
+# (SPslide()'s own defaults: id.n=3, use_lowercase=TRUE,
 # use_uppercase=FALSE, use_numeric=TRUE) -- avoids confusable characters
 # (no l/1, o/0).
 ID_ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789"
-ID_LENGTH = 3
+# Regular slides: the length of new ids is a setting of the project (id_length()); ids of several lengths live side by
+# side, and an existing id never changes (issue #108). No maximum here: `effective_length` goes on past MAX_LENGTH,
+# the longest one the setting offers, rather than run out.
+DEFAULT_LENGTH = 3
+MAX_LENGTH = 6
+LENGTH_KEY = "slide_id_length"             # project.json: the length the user chose
+WARNED_KEY = "slide_id_length_warned"      # project.json: the longest length whose 80% warning was shown
+SWITCHED_KEY = "slide_id_length_switched"  # project.json: the longest length whose forced switch was announced
+WARN_PERCENT = 80                          # of a length's ids used: SlideMage warns
+SWITCH_PERCENT = 90                        # of a length's ids used: new slides get one more character
+# Manual, demo and extension slides: always this length (extensions' build scripts and the catalog rely on it).
+RESERVED_LENGTH = 3
 # A regular slide id starts with a letter (2026-10-04, direct instruction):
 # ids starting with a digit are reserved for the SlideMage manual (1##) and
 # the demo slides (2##), so the first character alone tells them apart.
@@ -58,16 +71,23 @@ ALL_NUMERIC_RE = re.compile(r"^[0-9]+$")
 SCIENTIFIC_NOTATION_RE = re.compile(r"^[0-9]+[eE][+-]?[0-9]+$")
 FLOAT_WORDS = {"inf", "nan"}
 WINDOWS_DEVICE_NAMES = {"aux", "con", "nul", "prn"}
-# Real (or widely recognized) 3-character words/abbreviations that happen to
+# Real (or widely recognized) words/abbreviations that happen to
 # be legal ids but read badly, vulgar, or offensive on a slide's own
 # footer/in conversation (2026-09-27, direct instruction, after "pee" turned
 # up as slide id_slug; expanded 2026-09-28 by direct request to a broader
 # vulgarity/slur/slang denylist). Add to this set by hand as more turn up --
-# there's no automated word-list check, just this explicit denylist. Mirrored
-# in .scripts/R_Slidemaster/R/slide.new.id.R.
+# there's no automated word-list check, just this explicit denylist. The 3-letter
+# ones are mirrored in .scripts/R_Slidemaster/R/slide.new.id.R.
 BANNED_WORDS = {
     "pee", "sex", "wtf", "ass", "cum", "tit", "fag", "cnt", "kkk",
     "fap", "ffs", "poo", "hos", "gun", "gay", "rip",
+}
+# Longer ones, for projects with longer ids: an id must not contain them either. Only words the id alphabet can spell
+# (no l, no o).
+BANNED_PARTS = {
+    "anus", "arse", "bitch", "cunt", "damn", "dyke", "fuck", "jizz", "kike", "naked",
+    "nazi", "negr", "nigg", "nude", "penis", "piss", "puke", "pussy", "rape", "shit", "spic", "suck", "tits", "turd",
+    "twat", "vagina", "wank",
 }
 
 
@@ -83,6 +103,8 @@ def illegal_id_reason(slide_id: str) -> Optional[str]:
         return "is a reserved Windows device name"
     if slide_id.lower() in BANNED_WORDS:
         return "is a banned word"
+    if any(part in slide_id.lower() for part in BANNED_PARTS):
+        return "contains a banned word"
     return None
 
 
@@ -124,8 +146,8 @@ def extension_id_reason(slide_id: str, block: Optional[str] = None) -> Optional[
     reason = illegal_id_reason(slide_id)
     if reason:
         return reason
-    if len(slide_id) != ID_LENGTH or not all(c in ID_ALPHABET for c in slide_id[1:]):
-        return f"must be {ID_LENGTH} characters from {ID_ALPHABET!r}"
+    if len(slide_id) != RESERVED_LENGTH or not all(c in ID_ALPHABET for c in slide_id[1:]):
+        return f"must be {RESERVED_LENGTH} characters from {ID_ALPHABET!r}"
     if slide_id[:1] not in EXTENSION_FIRST_DIGITS:
         return f"an extension slide id starts with one of {EXTENSION_FIRST_DIGITS!r}"
     reason = _second_place_reason(slide_id, "an extension slide id")
@@ -196,7 +218,7 @@ def list_id_slugs(ctx: ProjectContext) -> list[str]:
 
 
 def mint_slide_id(ctx: ProjectContext, reserved: Optional[str] = None) -> str:
-    """Draw a random 3-char ID, avoiding collisions with both
+    """Draw a random ID of the project's length (`effective_length`), avoiding collisions with both
     slide_ids.csv *and* every ID actually present under slides/ (a
     superset check -- this can only avoid more collisions than the R
     side's CSV-only check, never fewer, so the two mints can never
@@ -208,28 +230,128 @@ def mint_slide_id(ctx: ProjectContext, reserved: Optional[str] = None) -> str:
 
     `reserved` (one of RESERVED_FIRST_DIGITS) mints a SlideMage manual or
     demo slide id instead: that digit, a letter, then any character."""
-    return draw_slide_id(occupied_ids(ctx, read_registry(ctx.slide_ids_csv)), reserved)
+    occupied = occupied_ids(ctx, read_registry(ctx.slide_ids_csv))
+    return draw_slide_id(occupied, id_length(ctx)) if reserved is None else draw_reserved_id(occupied, reserved)
 
 
-def draw_slide_id(occupied: set[str], reserved: str | None = None) -> str:
-    """Draw an unused ID and reserve it in the captured, case-folded set."""
-    if reserved is not None and reserved not in RESERVED_FIRST_DIGITS:
-        raise ValueError(f"reserved must be one of {RESERVED_FIRST_DIGITS!r}, got {reserved!r}")
+def draw_slide_id(occupied: set[str], length: int) -> str:
+    """Draw an unused regular ID and reserve it in the captured, case-folded set. `length` is the project's
+    `id_length`; the ID is longer when that length is nearly used up (`effective_length`), so a free one always
+    exists and the loop ends."""
+    length = effective_length(occupied, length)
     while True:
-        if reserved is None:
-            candidate = random.choice(ID_FIRST_ALPHABET) + "".join(
-                random.choice(ID_ALPHABET) for _ in range(ID_LENGTH - 1)
-            )
-            reason = regular_id_reason(candidate)
-        else:
-            candidate = reserved + random.choice(ID_FIRST_ALPHABET) + "".join(
-                random.choice(ID_ALPHABET) for _ in range(ID_LENGTH - 2)
-            )
-            reason = reserved_id_reason(candidate)
-        if candidate.casefold() in occupied or reason:
+        candidate = random.choice(ID_FIRST_ALPHABET) + "".join(random.choice(ID_ALPHABET) for _ in range(length - 1))
+        if candidate.casefold() in occupied or regular_id_reason(candidate):
             continue
         occupied.add(candidate.casefold())
         return candidate
+
+
+def draw_reserved_id(occupied: set[str], reserved: str) -> str:
+    """draw_slide_id() for a SlideMage manual or demo slide. ValueError when none of those is free."""
+    if reserved not in RESERVED_FIRST_DIGITS:
+        raise ValueError(f"reserved must be one of {RESERVED_FIRST_DIGITS!r}, got {reserved!r}")
+    free = [candidate for second in ID_FIRST_ALPHABET for third in ID_ALPHABET
+            if (candidate := reserved + second + third) not in occupied and reserved_id_reason(candidate) is None]
+    if not free:
+        raise ValueError(f"every slide id starting with {reserved} is in use")
+    chosen = random.choice(free)
+    occupied.add(chosen)
+    return chosen
+
+
+# -- the length of new ids (issue #108) --------------------------------------------------------------------------
+
+def id_length(ctx: ProjectContext) -> int:
+    """The length the project chose for new regular ids; DEFAULT_LENGTH without a (usable) choice."""
+    value = project.read_project_json(ctx.root).get(LENGTH_KEY)
+    return value if type(value) is int and DEFAULT_LENGTH <= value <= MAX_LENGTH else DEFAULT_LENGTH
+
+
+def set_id_length(ctx: ProjectContext, length: int) -> None:
+    if not DEFAULT_LENGTH <= length <= MAX_LENGTH:
+        raise ValueError(f"the length of new slide ids is {DEFAULT_LENGTH} to {MAX_LENGTH}, not {length}")
+    _store(ctx, LENGTH_KEY, length)
+
+
+def _store(ctx: ProjectContext, key: str, value: int) -> None:
+    data = project.read_project_json(ctx.root)
+    data[key] = value
+    project.write_project_json(ctx.root, data)
+
+
+@functools.cache
+def _blocked(length: int) -> frozenset[str]:
+    """The words of `length` characters that would be regular ids if they were not blocked."""
+    words = BANNED_WORDS | BANNED_PARTS | FLOAT_WORDS | WINDOWS_DEVICE_NAMES
+    return frozenset(w for w in words if len(w) == length and w[0] in ID_FIRST_ALPHABET
+                     and all(c in ID_ALPHABET for c in w))
+
+
+def possible_ids(length: int) -> int:
+    """How many regular ids of `length` there are (from 5 characters on without subtracting the few hundred that
+    only contain a banned word)."""
+    return len(ID_FIRST_ALPHABET) * len(ID_ALPHABET) ** (length - 1) - len(_blocked(length))
+
+
+def used_ids(occupied: Collection[str], length: int) -> int:
+    """How many regular ids of `length` are in `occupied` (occupied_ids(): deleted slides' ids count, since they
+    are never handed out again)."""
+    blocked, letters = _blocked(length), set(ID_ALPHABET)
+    return sum(1 for i in occupied
+               if len(i) == length and i[0].isalpha() and i not in blocked and letters.issuperset(i))
+
+
+def _reaches(occupied: Collection[str], length: int, percent: int) -> bool:
+    limit = possible_ids(length) * percent
+    return len(occupied) * 100 >= limit and used_ids(occupied, length) * 100 >= limit
+
+
+def used_up(occupied: Collection[str], length: int) -> bool:
+    """Whether so many ids of `length` are used that new slides get longer ones."""
+    return _reaches(occupied, length, SWITCH_PERCENT)
+
+
+def effective_length(occupied: Collection[str], length: int) -> int:
+    """The length a new id gets when the project chose `length`: one more for as long as SWITCH_PERCENT of the ids
+    are used. Worked out from the ids each time, not stored, so every computer that has the project agrees."""
+    while used_up(occupied, length):
+        length += 1
+    return length
+
+
+@dataclass(frozen=True)
+class LengthNotice:
+    """Something to tell the user once. `switched`: new slides now get `length` characters, because the shorter ids
+    are nearly used up. Otherwise a warning: `used` of the `possible` ids of `length` are taken."""
+    switched: bool
+    length: int
+    used: int
+    possible: int
+
+
+def length_notice(ctx: ProjectContext) -> Optional[LengthNotice]:
+    """What the user has not been told yet about this project's ids running out, or None."""
+    occupied = occupied_ids(ctx, read_registry(ctx.slide_ids_csv))
+    chosen = id_length(ctx)
+    length = effective_length(occupied, chosen)
+    data = project.read_project_json(ctx.root)
+
+    def told(key: str) -> bool:
+        value = data.get(key)
+        return type(value) is int and value >= length
+
+    if length > chosen and not told(SWITCHED_KEY):
+        switched = True
+    elif _reaches(occupied, length, WARN_PERCENT) and not told(WARNED_KEY):
+        switched = False
+    else:
+        return None
+    return LengthNotice(switched, length, used_ids(occupied, length), possible_ids(length))
+
+
+def mark_told(ctx: ProjectContext, notice: LengthNotice) -> None:
+    _store(ctx, SWITCHED_KEY if notice.switched else WARNED_KEY, notice.length)
 
 
 def append_ids(text: str | None, ids: Iterable[str]) -> str:

@@ -131,8 +131,12 @@ def plan_id_rename(ctx: ProjectContext, old_id: str, new_id: str, reserved: bool
     if reason:
         raise ValueError(f"{new_id!r} is not a legal slide id: {reason}")
     first_ok = new_id[:1] in (slide_ids.MANUAL_FIRST_DIGITS if reserved else slide_ids.ID_ALPHABET)
-    if len(new_id) != slide_ids.ID_LENGTH or not first_ok or not all(c in slide_ids.ID_ALPHABET for c in new_id[1:]):
-        raise ValueError(f"{new_id!r} must be {slide_ids.ID_LENGTH} characters from {slide_ids.ID_ALPHABET!r}")
+    # A regular id may have any of the lengths new ones can have, whatever the project's setting is now.
+    longest = slide_ids.RESERVED_LENGTH if reserved else slide_ids.MAX_LENGTH
+    wanted = str(longest) if reserved else f"{slide_ids.DEFAULT_LENGTH} to {longest}"
+    if (not slide_ids.DEFAULT_LENGTH <= len(new_id) <= longest or not first_ok
+            or not all(c in slide_ids.ID_ALPHABET for c in new_id[1:])):
+        raise ValueError(f"{new_id!r} must be {wanted} characters from {slide_ids.ID_ALPHABET!r}")
     taken = slide_ids.existing_ids_from_csv(ctx) | slide_ids.existing_ids_from_disk(ctx)
     if new_id.lower() in {i.lower() for i in taken}:
         raise FileExistsError(f"slide id {new_id!r} is already in use")
