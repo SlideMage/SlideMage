@@ -10,6 +10,7 @@ from test_archived_versions import KEPT, archived, ctx, deck      # noqa: F401 -
 
 from slidemage import app_settings, archive, deck_scan, version_list
 from slidemage.archive import KeptSlide
+from slidemage.block_copies import BlockCopy
 from slidemage.ui.dialogs.unarchive_deck import KEPT as AS_ARCHIVED, UnarchiveDeckSheet
 from slidemage.ui.workspace import deck_actions, source_file
 from slidemage.ui.workspace.source_view import SourcePane
@@ -39,6 +40,16 @@ def test_the_all_buttons_only_set_choices_and_single_slides_can_change_after(qap
     assert sheet.latest == ["aaa-EN-x"] and sheet._controls["bbb-EN-y"].current() == AS_ARCHIVED
     sheet.all_kept.click()
     assert sheet.latest == []
+
+
+def test_a_block_is_a_choice_of_its_own(qapp):
+    blocks = [BlockCopy("one", True, True), BlockCopy("two", True, False), BlockCopy("gone", False, False)]
+    sheet = UnarchiveDeckSheet(None, "talk", [KeptSlide("aaa-EN-x", "A", "1-0-0", "1-2-0")], None, blocks)
+    assert sheet.linked == [] and sheet.latest == []
+    sheet.all_latest.click()
+    assert sorted(sheet.linked) == ["one", "two"] and sheet.latest == ["aaa-EN-x"]
+    sheet._controls["block:two"].changed.emit(AS_ARCHIVED)
+    assert sheet.linked == ["one"] and sheet.latest == ["aaa-EN-x"]
 
 
 @pytest.mark.parametrize("accept", [True, False])

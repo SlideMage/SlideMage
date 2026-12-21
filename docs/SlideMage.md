@@ -916,7 +916,8 @@ What matters when touching *this code*:
   patches its own path fallbacks for the extra directory depth. The deck also
   gets the list of the saved slide versions it keeps
   ([`version_list.py`](../src/slidemage/version_list.py): LaTeX file
-  substitutions in its preamble, so its calls stay as written), and those
+  substitutions in its preamble, so its calls stay as written) and a copy of the slides of each shared block
+  ([`block_copies.py`](../src/slidemage/block_copies.py)), and those
   versions can no longer be overwritten. `unarchive_deck()` is the way back. See
   "Archiving gotchas" below -- this module's docstring has the full story,
   but the short version is that the naive fix (extend the two-branch

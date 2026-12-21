@@ -26,7 +26,7 @@ genuinely needs to support both project-root and decks/ invocation), so the
 correct relative path is knowable up front and doesn't need runtime probing.
 
 An archived deck also keeps the slide versions it has on that day: their list goes into its preamble
-(version_list.py). unarchive_deck() is the way back.
+(version_list.py), and the slides of shared blocks are written into the deck (block_copies.py). unarchive_deck() is the way back.
 """
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ from datetime import date
 from pathlib import Path
 from typing import Optional
 
-from . import deck_language, languages, slide_language, slide_protection, slide_versioning, version_list
+from . import block_copies, deck_language, languages, slide_language, slide_protection, slide_versioning, version_list
 from .deck_scan import Deck, deck_from_text
 from .fileio import Edits, read_text_exact, write_text_exact, write_texts
 from .project import ProjectContext
@@ -147,12 +147,13 @@ def slide_versions(ctx: ProjectContext, deck: Deck) -> SlideVersions:
 
 
 def _keep(ctx: ProjectContext, deck: Deck, text: str, day: date) -> tuple[str, Edits]:
-    """`text` (the deck's, its paths perhaps patched) with the list of what the deck keeps, and the files to write."""
+    """`text` (the deck's, its paths perhaps patched) with the shared blocks written out and the list of what the deck
+    keeps, and the files to write."""
     found = slide_versions(ctx, deck)
     if found.unsaved:
         raise ValueError(f"{deck.name}: save a version first of {', '.join(found.unsaved)}. "
                          "The edits have no saved version yet, so the archived deck could not keep one.")
-    return version_list.write(text, found.versions, day), found.edits
+    return version_list.write(block_copies.copy_blocks(ctx, deck, text), found.versions, day), found.edits
 
 
 def _patched(text: str, deck: Deck, changes) -> str:
@@ -228,15 +229,19 @@ def kept_slides(ctx: ProjectContext, deck: Deck) -> list[KeptSlide]:
     return slides
 
 
-def unarchive_deck(ctx: ProjectContext, deck: Deck, latest: Collection[str] = ()) -> Path:
+def unarchive_deck(ctx: ProjectContext, deck: Deck, latest: Collection[str] = (), linked: Collection[str] = ()) -> Path:
     """Move decks/archive/<name>.tex back to decks/, its paths with it. The slides in `latest` (id-slugs) come off its
-    version list and follow the latest version again; the others stay on it. A pinned call stays as it is written."""
+    version list and follow the latest version again; the others stay on it. A pinned call stays as it is written.
+    The blocks in `linked` (their file stems) are linked again, so the deck shows their slides as they are now; the
+    others stay copies in the deck."""
     if not deck.archived:
         raise ValueError(f"{deck.name} is not archived")
     raw = read_text_exact(deck.path)
     deck = deck_from_text(deck.path, raw, archived=True)
     text = _patched(raw, deck, [(back, active, what) for _a, _b, (back, active), what in _paths(deck)])
-    kept = {slug: version for slug, version in called_slides(ctx, deck).items() if version and slug not in latest}
+    text = block_copies.link_again(text, linked)
+    kept = {slug: version for slug, version in called_slides(ctx, deck_from_text(deck.path, text, archived=True)).items()
+            if version and slug not in latest}
     return _move(ctx, deck, ctx.decks_dir / deck.path.name, raw, version_list.write(text, kept), {})
 
 

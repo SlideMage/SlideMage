@@ -138,7 +138,7 @@ def test_unarchiving_restores_the_deck(ctx, bib):
     path.write_text(text, encoding="utf-8", newline="")
     old = archived(ctx)
     assert (r"\addbibresource{../../SlideMage.bib}" in old.text) is bib
-    archive.unarchive_deck(ctx, old, latest=KEPT)
+    archive.unarchive_deck(ctx, old, latest=KEPT, linked=["shared"])
     assert path.read_text(encoding="utf-8") == text and not old.path.exists()
 
 
