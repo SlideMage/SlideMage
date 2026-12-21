@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from . import app_settings, compile_log, compiler, open_path, preview_build, project
-from . import auto_bibliography, slide_templates
+from . import auto_bibliography, slide_templates, version_list
 from .compiler import build_env
 from .deck_editor import format_call
 from .deck_language import language_lines
@@ -404,7 +404,8 @@ def render_slide_to_pdf(
     """
     log = log or (lambda line: None)
     preamble = default_preamble(ctx) if preamble_text is None else preamble_text
-    slide = ctx.slides_dir / (current_name(id_slug) if version is None else frozen_name(id_slug, version))
+    loaded = version or version_list.read(preamble).get(id_slug)
+    slide = ctx.slides_dir / (current_name(id_slug) if loaded is None else frozen_name(id_slug, loaded))
     preamble = auto_bibliography.ensure(
         preamble, [context_before, context_after, *auto_bibliography.read_texts([slide])])
     wrapper_text = _wrapper_text(

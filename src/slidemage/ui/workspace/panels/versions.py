@@ -69,7 +69,7 @@ class SlideVersions(SidePanel):
         """Version -> the decks that use it (None: the current version, which the decks that follow it use)."""
         users: dict[Optional[str], list[str]] = {}
         for usage in slide_usage.find_usage(self.app.project, id_slug):
-            for version in {c.version if c.macro in slide_usage.PINNED else None for c in usage.calls}:
+            for version in {c.loaded_version for c in usage.calls}:
                 users.setdefault(version, []).append(usage.deck.name)
         return users
 
@@ -112,7 +112,7 @@ class SlideVersions(SidePanel):
     # -- the open deck's pin -----------------------------------------------------------
 
     def _pinnable(self) -> list[deck_editor.SlideCall]:
-        return [c for _, c in self.deck_calls() if c.macro in slide_usage.PINNED or c.macro in slide_usage.PINNABLE]
+        return [c for _, c in self.deck_calls() if c.macro in slide_usage.PINNED or c.macro in slide_usage.PINNABLE or c.kept_version]
 
     def _add_pin(self, layout, id_slug: str, frozen: list[str]) -> None:
         row = Row(layout)
@@ -121,12 +121,16 @@ class SlideVersions(SidePanel):
         if not self.deck_calls():
             row.add_text(self.not_called_text(), q.DETAILS_LABEL)
             return
+        if any(c.kept_version for c in calls) and deck.archived:
+            row.add_text(f"{deck.name} is archived and keeps {slide_versioning.version_label(calls[0].loaded_version)}.",
+                         q.DETAILS_LABEL)
+            return
         if not calls:
             row.add_text(f"{deck.name} always uses the current version of this slide "
                          "(its calls have no pinned form).", q.DETAILS_LABEL)
             return
-        pins = {c.version for c in calls if c.macro in slide_usage.PINNED}
-        following = any(c.macro in slide_usage.PINNABLE for c in calls)
+        pins = {c.loaded_version for c in calls if c.loaded_version is not None}
+        following = any(c.loaded_version is None for c in calls)
         shown = CURRENT if not pins else slide_versioning.version_label(next(iter(pins))) if len(pins) == 1 and not following else "mixed"
         line = QHBoxLayout()
         line.addWidget(text(f"{deck.name} uses", q.DETAILS_VALUE), 1)

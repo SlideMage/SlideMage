@@ -37,6 +37,7 @@ from ... import (
     slide_versioning,
 )
 from ...deck_scan import is_generated_wrapper
+from ... import slide_usage
 from ...slide_language import bare_id
 from ...slide_protection import manual_reason
 from .. import layout_settings
@@ -70,10 +71,10 @@ NEW_SLIDE = "new_slide"
 OVERWRITE = "overwrite"      # Update version: the changes go into the version they were made to, keeping its number
 
 
-def prompt_version_level(parent, base: slide_versioning.Version) -> Optional[str]:
+def prompt_version_level(parent, base: slide_versioning.Version, no_overwrite: str = "") -> Optional[str]:
     """Update Version's "how significant is the change since `base`?" prompt.
     Returns "major", "minor", "patch", OVERWRITE (the changes replace `base`, which keeps its number), NEW_SLIDE
-    (the changes become a slide of their own, slide_branch.py), or None if the user canceled."""
+    (the changes become a slide of their own, slide_branch.py), or None if the user canceled. `no_overwrite`: why `base` cannot be replaced."""
     old = f"v{slide_versioning.format_dot(base)}"
     box = QMessageBox(parent)
     box.setWindowTitle("Update version")
@@ -84,6 +85,10 @@ def prompt_version_level(parent, base: slide_versioning.Version) -> Optional[str
         target = slide_versioning.format_dot(slide_versioning.bump(base, level))
         level_buttons[level] = box.addButton(f"{level.capitalize()} (→ {target})", QMessageBox.ButtonRole.AcceptRole)
     level_buttons[OVERWRITE] = box.addButton(f"Overwrite {old}", QMessageBox.ButtonRole.AcceptRole)
+    if no_overwrite:
+        box.setInformativeText(f"Overwrite is not possible: {no_overwrite}")
+        level_buttons[OVERWRITE].setEnabled(False)
+        level_buttons[OVERWRITE].setToolTip(no_overwrite)
     level_buttons[NEW_SLIDE] = box.addButton("New slide…", QMessageBox.ButtonRole.AcceptRole)
     box.addButton(QMessageBox.StandardButton.Cancel)
     box.setDefaultButton(level_buttons["minor"])
@@ -500,8 +505,17 @@ class SourceFile(Surface):
 
     # -- helpers the toolbar calls ------------------------------------------------------
 
+    @property
+    def kept_reason(self) -> str:
+        """Why this frozen version cannot be edited: an archived deck uses it ("" when none does)."""
+        match = slide_language.FROZEN_RE.search(self.path.name)
+        if match is None:
+            return ""
+        users = slide_usage.archived_versions_shown(getattr(self.app, "decks", ())).get(self.path.name, [])
+        return slide_usage.archived_reason(tuple(map(int, match.group(1).split("-"))), users)
+
     def unlock(self) -> None:
-        if self.manual_reason:
+        if self.manual_reason or self.kept_reason:
             return
         self.editor.set_read_only(False)
         self._update_status()

@@ -27,11 +27,12 @@ Choices are keyed by file path; Keep pins the block file once.
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-from . import deck_editor, deck_language, languages, slide_language, slide_versioning
+from . import deck_editor, deck_language, languages, slide_language, slide_versioning, version_list
 from .deck_scan import Deck, deck_from_text, read_deck, scan_decks
 from .fileio import Edits
 from .project import ProjectContext
@@ -54,19 +55,26 @@ class DeckUsage:
         return sorted({c.version for c in self.calls if c.macro in PINNED})
 
     @property
+    def kept_versions(self) -> list[str]:
+        """The versions the deck's list (version_list.py) gives the calls that name none."""
+        return sorted({c.kept_version for c in self.calls if c.kept_version is not None})
+
+    @property
     def following(self) -> bool:
         """At least one call follows -current and can be pinned."""
-        return any(c.macro in PINNABLE for c in self.calls)
+        return any(c.macro in PINNABLE and c.kept_version is None for c in self.calls)
 
     @property
     def only_unpinnable(self) -> bool:
         """Every call is of a kind that always follows -current."""
-        return all(c.macro not in PINNED and c.macro not in PINNABLE for c in self.calls)
+        return all(c.macro not in PINNED and c.macro not in PINNABLE and c.kept_version is None for c in self.calls)
 
     def state_text(self) -> str:
         parts = []
         if self.pinned_versions:
             parts.append("pinned to " + ", ".join(slide_versioning.version_label(v) for v in self.pinned_versions))
+        if self.kept_versions:
+            parts.append("keeps " + ", ".join(slide_versioning.version_label(v) for v in self.kept_versions))
         if self.following:
             parts.append("follows the current version")
         if self.only_unpinnable:
@@ -78,7 +86,9 @@ class DeckUsage:
 def call_text(call: deck_editor.SlideCall) -> str:
     r"""How a deck calls the slide: "\slide, follows the current version", "\slideversion,
     frozen v1.0.0", "\slidestep, steps 2"."""
-    if call.macro in PINNED:
+    if call.kept_version is not None:
+        how = "keeps " + slide_versioning.version_label(call.kept_version)
+    elif call.macro in PINNED:
         how = "frozen " + slide_versioning.version_label(call.version)
     elif call.macro in PINNABLE:
         how = "follows the current version"
@@ -177,9 +187,10 @@ def revision_outcomes(proposal: slide_versioning.Proposal, current: Path, *,
     """One outcome per captured call to `current`, in deck order, including repeated includes."""
     slug = current.name.removesuffix(slide_language.CURRENT_SUFFIX)
     rewritten = {}
+    kept = {}           # deck -> its version list after the edits
     outcomes = []
     for deck, original in proposal.occurrences:
-        if original.id_slug != slug or (pin is not None and original.version != pin):
+        if original.id_slug != slug or (pin is not None and original.loaded_version != pin):
             continue
         call = original
         source = call.source
@@ -191,12 +202,15 @@ def revision_outcomes(proposal: slide_versioning.Proposal, current: Path, *,
                 # Revision edits preserve call order, but changing one call can shift later offsets.
                 rewritten[source] = {old.call_start: new for old, new in zip(old_calls, new_calls)}
             call = rewritten[source][original.source_start]
+        if deck not in kept:
+            kept[deck] = version_list.read(proposal.edits[deck][1]) if deck in proposal.edits else original.kept
+        call = replace(call, kept=kept[deck])       # a block's call has the list of the deck that uses the block
         if call.id_slug != slug:
             outcome = f"switches to new slide {call.id_slug}"
-        elif call.version is not None:
-            path = current.with_name(slide_language.frozen_name(slug, call.version))
+        elif (loaded := call.loaded_version) is not None:
+            path = current.with_name(slide_language.frozen_name(slug, loaded))
             before, after = proposal.edits.get(path, (None, None))
-            version = slide_versioning.version_label(call.version)
+            version = slide_versioning.version_label(loaded)
             outcome = (f"keeps {version}: content replaced" if before != after
                        else f"keeps {version} (unchanged)")
         elif proposal.created is not None:
@@ -244,10 +258,42 @@ def find_translations(ctx: ProjectContext, id_slug: str, text: str, decks: Optio
     return out
 
 
+def archived_versions(decks) -> dict[str, list[str]]:
+    """{frozen file name: the archived decks that use it}, from their version lists and their pinned calls. Such a
+    version no longer changes: no Overwrite, no Unlock editing (user, 2026-12-21)."""
+    users: dict[str, list[str]] = {}
+    for deck in decks:
+        if not deck.archived:
+            continue
+        names = {slide_language.frozen_name(slug, version) for slug, version in version_list.read(deck.text).items()}
+        names |= {c.source_filename for c in deck_language.active_calls(deck) if c.version is not None}
+        for name in sorted(names):
+            users.setdefault(name, []).append(deck.name)
+    return users
+
+
+@lru_cache(maxsize=4)
+def _archived_versions(decks: tuple) -> dict[str, list[str]]:
+    return archived_versions([deck_from_text(path, text, archived=True) for path, text in decks])
+
+
+def archived_versions_shown(decks) -> dict[str, list[str]]:
+    """archived_versions() of the decks as loaded, remembered: the editor asks after each key."""
+    return _archived_versions(tuple((d.path, d.text) for d in decks if d.archived))
+
+
+def archived_reason(version: slide_versioning.Version, decks: list[str]) -> str:
+    """Why `version` cannot be changed; "" when no archived deck uses it."""
+    if not decks:
+        return ""
+    return (f"v{slide_versioning.format_dot(version)} is used by the archived deck{'s' if len(decks) > 1 else ''} "
+            f"{', '.join(decks)}, which keep{'' if len(decks) > 1 else 's'} it as it is.")
+
+
 def needs_dialog(usages: list[DeckUsage], translations: list[Translation]) -> bool:
     """More than one deck, a pinned call anywhere, or a translation."""
     decks = {d.path for u in usages for d in (u.decks if u.block else [u.deck])}
-    return len(decks) > 1 or any(u.pinned_versions for u in usages) or bool(translations)
+    return len(decks) > 1 or any(u.pinned_versions or u.kept_versions for u in usages) or bool(translations)
 
 
 def set_pin(deck_path: Path, expected_text: str, calls: list[deck_editor.SlideCall],
@@ -259,7 +305,15 @@ def set_pin(deck_path: Path, expected_text: str, calls: list[deck_editor.SlideCa
     through the deck editor's stale-checked rewrite; returns the new deck text."""
     deck = deck_from_text(deck_path, expected_text)
     physical = deck_language.source_calls(deck, calls)
-    return deck_editor.apply(deck_path, expected_text, lambda raw: deck_editor.pinned_text(raw, physical, version))
+    return deck_editor.apply(deck_path, expected_text, lambda raw: versions_text(raw, physical, version))
+
+
+def versions_text(text: str, calls: list[deck_editor.SlideCall], version: Optional[str]) -> str:
+    """`text` with `calls` on `version` (None: the current one): a call the deck's list gives its version changes
+    there, any other in its macro."""
+    kept = {c.id_slug: version for c in calls if c.kept_version is not None}
+    text = deck_editor.pinned_text(text, [c for c in calls if c.kept_version is None], version)
+    return version_list.change(text, kept) if kept else text
 
 
 def choice_edits(usages, choices: dict[Path, str], frozen_version: str | None) -> Edits:
@@ -272,8 +326,9 @@ def choice_edits(usages, choices: dict[Path, str], frozen_version: str | None) -
             version, wanted = frozen_version, PINNABLE
         else:
             continue
-        calls = [c for c in usage.calls if c.macro in wanted]
+        calls = [c for c in usage.calls if (c.macro in wanted and c.kept_version is None)
+                 or (choice == "current" and c.kept_version is not None)]
         if calls:
             raw = usage.deck.text
-            edits[usage.deck.path] = (raw, deck_editor.pinned_text(raw, calls, version))
+            edits[usage.deck.path] = (raw, versions_text(raw, calls, version))
     return edits

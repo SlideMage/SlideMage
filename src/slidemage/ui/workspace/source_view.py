@@ -38,7 +38,7 @@ from PySide6.QtWidgets import (
 from ...ai import routes
 from . import color_picker
 from .version_bar import VersionState
-from ... import languages, latex_edit, slide_versioning, theme_colors
+from ... import languages, latex_edit, slide_usage, slide_versioning, theme_colors
 from ...latex_edit import (ASKS, INSERT_BLOCK_COMMANDS, INSERT_EXTERNAL_COMMANDS, INSERT_LIST_COMMANDS,
                            INSERT_PLACEMENT_COMMANDS, INSERT_VISIBILITY_COMMANDS, Insert, multilingual_for)
 from ...selection import NO_SELECTION, Selection, SelectionError, capture
@@ -60,6 +60,8 @@ REINDENT_META = {"slide": "one tab per \\begin level", "deck": "per \\begin, \\i
                  "bib": "one tab per field"}
 
 
+UNLOCK_TIP = ("Allow editing this frozen snapshot directly. Normally a past version is never "
+              "changed: edit the current slide instead.")
 VERSION_TIP = ("Make the slide as it is now a version: it is frozen, and decks can keep using it. "
                "Asks how significant the change is. (Edits are saved as you type.)")
 
@@ -246,9 +248,7 @@ class SourcePane(Surface):
         row.addWidget(label)
         row.addStretch(1)
         self._unlock_button = Button("Unlock editing", "ghost", compact=True)
-        self._unlock_button.setToolTip(
-            "Allow editing this frozen snapshot directly. Normally a past version is never "
-            "changed: edit the current slide instead.")
+        self._unlock_button.setToolTip(UNLOCK_TIP)
         self._unlock_button.clicked.connect(self._unlock)
         row.addWidget(self._unlock_button)
         restore = Button("Make this the current version", "secondary", compact=True)
@@ -544,7 +544,8 @@ class SourcePane(Surface):
         self._spell_button.set_faint(not spell_check.spell_check_on())
         self._spell_button.setToolTip(self._spell_tip(file))
         self._version_button.setVisible(has and file.is_current_slide and self._version_here)
-        hint = (self.version_hint(file.path, file.id_slug, file.editor.text(), dirty=file.dirty)
+        hint = (self.version_hint(file.path, file.id_slug, file.editor.text(), dirty=file.dirty,
+                                  decks=getattr(self.app, "decks", ()))
                 if has and file.is_current_slide else None)
         enabled = bool(hint and hint.changes and not read_only)
         self._version_button.setEnabled(enabled)
@@ -563,11 +564,13 @@ class SourcePane(Surface):
         self._frozen_bar.setVisible(frozen)
         self._manual_bar.setVisible(bool(manual))
         self._manual_label.setText(manual or "")
-        self._unlock_button.setEnabled(read_only)
+        kept = file.kept_reason if has and read_only else ""
+        self._unlock_button.setEnabled(read_only and not kept)
+        self._unlock_button.setToolTip(kept or UNLOCK_TIP)
         self._jump_bar.setVisible(has and file.is_bib)
 
     @staticmethod
-    def version_hint(path: Path, slug: str, text: str, *, dirty: bool) -> VersionState:
+    def version_hint(path: Path, slug: str, text: str, *, dirty: bool, decks=()) -> VersionState:
         base = slide_versioning.parse_version(text) or slide_versioning.DEFAULT_BASELINE
         why = ""
         if not dirty:
@@ -577,7 +580,8 @@ class SourcePane(Surface):
                     why = f"No changes since v{slide_versioning.format_dot(base)}."
             except (OSError, ValueError) as exc:
                 why = str(exc)
-        return VersionState(slug, slide_versioning.format_dot(base), not why, why)
+        users = slide_usage.archived_versions_shown(decks).get(slide_versioning.frozen_path(path, slug, base).name, [])
+        return VersionState(slug, slide_versioning.format_dot(base), not why, why, slide_usage.archived_reason(base, users))
 
     def show_find(self, replace: bool = False) -> None:
         """The find bar of the file shown, with the replace field when `replace` (Edit → Find / Replace in source)."""

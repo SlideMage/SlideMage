@@ -377,9 +377,8 @@ def test_update_version_can_overwrite_the_edited_version(ctx, dialog_center, bra
     center = dialog_center
     current, frozen = branchable / CURRENT, branchable / FROZEN
     current.write_text(MARKED, encoding="utf-8")
-    ctx.archive_dir.mkdir()
     pin = r"\slideversion{abc-EN-Demo}{1-2-0}"
-    for path, call in [(ctx.archive_dir / "pinned.tex", f"{pin}\n{pin}"),
+    for path, call in [(ctx.decks_dir / "pinned.tex", f"{pin}\n{pin}"),
                        (ctx.decks_dir / "older.tex", r"\slideversion{abc-EN-Demo}{1-1-0}")]:
         path.write_text(f"\\documentclass{{beamer}}\n\\begin{{document}}\n{call}\n\\end{{document}}\n", encoding="utf-8")
     center.open_file(current)

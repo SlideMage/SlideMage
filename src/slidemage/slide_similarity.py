@@ -105,7 +105,7 @@ def archive_unused_copy(ctx: ProjectContext, kept: str, other: str) -> None:
 def _unpinned_calls(deck: deck_scan.Deck, slide_id: str) -> list[deck_editor.SlideCall]:
     mask = deck_language.masked(deck.text)
     return [c for c in deck_editor.parse_slide_calls(deck)
-            if c.id == slide_id and c.version is None and mask[c.call_start] == "\\"]
+            if c.id == slide_id and c.loaded_version is None and mask[c.call_start] == "\\"]
 
 
 def _refuse_lost_links(ctx: ProjectContext, kept: str, other: str) -> None:

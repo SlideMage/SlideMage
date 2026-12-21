@@ -384,9 +384,11 @@ class HousekeepingSheet(ModalSheet):
             done, failed = [], []
             for deck in chosen:
                 try:
+                    edited = archive_mod.slide_versions(ctx, deck).edited
                     archive_mod.archive_deck(ctx, deck)
                     done.append(deck)
-                    report(f"Archived {deck.name}.tex -> decks/archive/{deck.name}.tex")
+                    report(f"Archived {deck.name}.tex -> decks/archive/{deck.name}.tex"
+                           + (f", without the unsaved edits of {', '.join(edited)}" if edited else ""))
                 except Exception as exc:  # noqa: BLE001 -- one deck that cannot move must not stop the others
                     failed.append((deck.name, str(exc)))
                     report(f"*** archiving {deck.name} failed: {exc} ***")

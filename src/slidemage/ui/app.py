@@ -91,6 +91,7 @@ def main(project_context: ProjectContext) -> None:
     maintenance.schedule_plugin_offer(window)
     maintenance.schedule_course_hint(window)
     maintenance.schedule_access_check(window)
+    maintenance.schedule_version_lock_offer(window)
     maintenance.schedule_compat_check(window)
     maintenance.schedule_bundled_copies_check(window)
     maintenance.schedule_tex_needs_check(window)

@@ -146,7 +146,7 @@ def remove_final_flag(text: str) -> Optional[str]:
 def flag_acts(call: SlideCall, view: str) -> bool:
     r"""Whether \SMFinalStateForStudents decides what `call` typesets in the student version `view`: the call loads the
     slide's current file, typesets it in `view`, and has no \slidestep steps of its own (those win over the flag)."""
-    return call.version is None and call.included_in(view) and call.macro != "slidestep"
+    return call.loaded_version is None and call.included_in(view) and call.macro != "slidestep"
 
 
 def final_flag_is_dead(ctx, id_slug: str) -> bool:

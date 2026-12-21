@@ -543,7 +543,7 @@ def _retarget_calls(ctx, old_id, new_id_slug, deck_editor, deck_language, deck_s
             continue
         mask = deck_language.masked(deck.text)
         calls = [c for c in deck_editor.parse_slide_calls(deck)
-                 if c.id == old_id and c.version is None and mask[c.call_start] == "\\" and c.editable]
+                 if c.id == old_id and c.loaded_version is None and mask[c.call_start] == "\\" and c.editable]
         if not calls:
             continue
         text = deck.text

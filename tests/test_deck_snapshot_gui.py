@@ -12,6 +12,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel, QMessageBox, QPushButton, QWidget
 
 from conftest import EXAMPLE_PROJECT
+from slidemage.archive import SlideVersions
 from slidemage import app_settings, compile_progress, deck_snapshot
 from slidemage.project import ProjectContext
 from slidemage.deck_snapshot import ExistingSnapshot, SnapshotOptions, SnapshotResult
@@ -127,8 +128,10 @@ def test_sheet_select_all_and_busy(qapp, settings):
 
 # ---------------------------------------------------------------- archive question
 
-def archive_window(monkeypatch, settings):
+def archive_window(monkeypatch, settings, edited=(), unsaved=()):
     calls: list = []
+    monkeypatch.setattr(deck_actions.archive_mod, "slide_versions",
+                        lambda _ctx, _deck: SlideVersions({}, tuple(edited), tuple(unsaved), {}))
     win = QWidget()   # a parent for the message boxes
     win.project = EXAMPLE_PROJECT
     monkeypatch.setattr(deck_actions, "do_archive_deck", lambda _window, d: calls.append(("archive", d.name)))
@@ -161,6 +164,26 @@ def test_archive_with_or_without_a_snapshot(qapp, monkeypatch, settings, button,
         monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
         after(failed)
     assert calls[-1] == ("archive", "t-A")
+
+
+@pytest.mark.parametrize("edited, unsaved, archivable", [
+    (["aaa-EN-x"], [], True), ([], ["aaa-EN-x"], False), (["bbb-EN-y"], ["aaa-EN-x"], False)])
+def test_archive_offers_to_save_versions_first(qapp, monkeypatch, settings, edited, unsaved, archivable):
+    win, calls = archive_window(monkeypatch, settings, edited, unsaved)
+    found = [SlideVersions({}, tuple(edited), tuple(unsaved), {}), SlideVersions({}, (), (), {})]
+    monkeypatch.setattr(deck_actions.archive_mod, "slide_versions", lambda _ctx, _deck: found.pop(0))
+    win.center = SimpleNamespace(revise=lambda action, paths, **_k: calls.append((action, [p.name for p in paths])) or True)
+    boxes = []
+
+    def answer(box):
+        buttons = {b.text(): b for b in box.buttons()}
+        boxes.append((box.informativeText(), buttons["Archive only"].isEnabled(), "Save versions first…" in buttons))
+        buttons["Save versions first…" if len(boxes) == 1 else "Archive only"].click()
+
+    monkeypatch.setattr(QMessageBox, "exec", answer)
+    deck_actions.archive_deck(win, deck("t-A"))
+    assert calls == [("batch", [f"{slug}-current.tex" for slug in [*edited, *unsaved]]), ("archive", "t-A")]
+    assert "aaa" in boxes[0][0] and boxes[0][1:] == (archivable, True) and boxes[1][1:] == (True, False)
 
 
 # ---------------------------------------------------------------- the run

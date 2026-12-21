@@ -38,6 +38,7 @@ class VersionState:
     base: str
     changes: bool
     why_not: str = ""
+    no_overwrite: str = ""      # why `base` must stay as it is (an archived deck uses it); the other buttons work
 
 
 def bumped(base: str, level: str) -> tuple[str, int]:
@@ -163,11 +164,12 @@ class VersionBar(Surface):
         self._revert.setToolTip(state.why_not if not state.changes else
                                 f"Revert to v{state.base}: discard the changes since then (Ctrl+Z brings them back)")
         self._overwrite.setToolTip(state.why_not if not state.changes else
+                                   f"{state.no_overwrite} Save a patch instead." if state.no_overwrite else
                                    f"Overwrite v{state.base} with the changes: it keeps its number")
         self._new.setToolTip(state.why_not if not state.changes else
                              "Save the changes as a new slide of their own; this slide goes back to its saved version")
         for widget in (self._revert, self._overwrite, *self._levels.values(), self._new):
-            widget.setEnabled(state.changes)
+            widget.setEnabled(state.changes and not (widget is self._overwrite and state.no_overwrite))
         if self._saved is not None:
             _, action, version = self._saved
             button = self._overwrite if action == "overwrite" else self._levels[action]

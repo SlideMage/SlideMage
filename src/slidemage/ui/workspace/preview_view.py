@@ -113,8 +113,10 @@ def chips_for(target: PreviewTarget, row: Optional[SlideRow], view: str, languag
                           "A past version of the slide, shown on its own."))
     else:
         call = row.call
-        if target.version:
-            chips.append(("push_pin", f"Deck stays on {slide_versioning.version_label(target.version)}", "info",
+        if target.loaded_version:
+            chips.append(("push_pin", f"Deck stays on {slide_versioning.version_label(target.loaded_version)}", "info",
+                          "The deck keeps this version since it was archived; changes to the current slide don't show here."
+                          if target.kept_version else
                           "The deck pins this version; changes to the current slide don't show here."))
         if not call.editable:
             chips.append(("lock", "Read-only in the deck", "muted", call.readonly_reason or ""))
@@ -684,7 +686,7 @@ class PreviewPane(Surface):
     def _show_versions(self) -> None:
         """Shown for the current file of the slide on show, not for a frozen version or another slide."""
         state, target = self._version_state, self._target
-        shown = state is not None and target is not None and not target.version and state.id_slug == target.id_slug
+        shown = state is not None and target is not None and not target.loaded_version and state.id_slug == target.id_slug
         self._versions.set_state(state if shown else None)
 
     @property

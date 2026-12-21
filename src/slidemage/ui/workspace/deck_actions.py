@@ -15,8 +15,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QDialog, QInputDialog, QMessageBox
 
 from ... import (
-    deck_duplicate, deck_editor, deck_new, deck_settings, deck_snapshot, open_path, slide_templates,
-    transcript)
+    app_settings, block_copies, deck_duplicate, deck_editor, deck_new, deck_settings, deck_snapshot, open_path, slide_language, slide_templates,
+    transcript, version_list)
 from ... import archive as archive_mod
 from ...compiler import deck_pdfs, pdf_to_open
 from ...deck_groups import DEFAULT_GROUPS, DeckGroup, group_tags, switcher_order
@@ -26,7 +26,10 @@ from ...fileio import read_text_exact
 from ..dialogs.deck_group import DeckGroupSheet
 from ..dialogs.deck_settings import COMMAND, EDIT_GROUPS, GENERAL, TAGS, DeckSettingsSheet
 from ..dialogs.snapshot import SnapshotSheet
+from ..dialogs.unarchive_deck import UnarchiveDeckSheet
 from . import compile_actions
+
+LOCK_OFFERED_KEY = "archived_versions_lock_offered"
 
 
 def archive_deck(window, deck: Deck) -> None:
@@ -36,30 +39,120 @@ def archive_deck(window, deck: Deck) -> None:
     in ⋮ → Create deck snapshot…, runs on the compile slot, and
     must come before archive.archive_deck() rewrites the deck's path
     lines -- the deck is archived only when it has finished (or, if it
-    failed, after a second yes)."""
+    failed, after a second yes).
+
+    The archived deck keeps the last saved version of every slide, so slides with edits that are not a version yet
+    are named, with "Save versions first…" to make them one."""
     options = deck_snapshot.saved_options(window.project)
+    try:
+        found = archive_mod.slide_versions(window.project, deck)
+    except (OSError, ValueError) as exc:
+        QMessageBox.critical(window, "Archive failed", str(exc))
+        return
     box = QMessageBox(window)
     box.setIcon(QMessageBox.Icon.Question)
     box.setWindowTitle("Archive deck")
     box.setText(f"Move {deck.name}.tex to decks/archive/?")
-    box.setInformativeText(
-        "Create a snapshot first? It keeps a window-contained copy of the deck "
-        "as it compiles today in snapshots/ "
-        f"({deck_snapshot.describe_options(options)} -- change in "
-        "Decks → Create deck snapshot…).")
+    versions = "The deck keeps the slide versions it uses today: later changes to its slides and shared blocks do not reach it.\n\n"
+    if found.edited:
+        versions += (f"Not saved as a version yet: {_ids(found.edited)}. The archived deck shows the last saved version "
+                     "of these slides, without the edits, unless you save versions first.\n\n")
+    if found.unsaved:
+        box.setInformativeText(f"First save a version of {_ids(found.unsaved)}: the edits have no saved version, so the "
+                               "archived deck could not keep one.")
+    else:
+        box.setInformativeText(
+            versions + "Create a snapshot first? It keeps a window-contained copy of the deck "
+            "as it compiles today in snapshots/ "
+            f"({deck_snapshot.describe_options(options)} -- change in "
+            "Decks → Create deck snapshot…).")
     snapshot_button = box.addButton("Snapshot, then archive",
                                     QMessageBox.ButtonRole.AcceptRole)
     archive_only_button = box.addButton("Archive only", QMessageBox.ButtonRole.AcceptRole)
+    save_button = (box.addButton("Save versions first…", QMessageBox.ButtonRole.AcceptRole)
+                   if found.edited or found.unsaved else None)
+    for button in (snapshot_button, archive_only_button):
+        button.setEnabled(not found.unsaved)
     box.addButton(QMessageBox.StandardButton.Cancel)
-    box.setDefaultButton(snapshot_button)
+    box.setDefaultButton(save_button if found.unsaved else snapshot_button)
     box.exec()
     clicked = box.clickedButton()
-    if clicked is archive_only_button:
+    if save_button is not None and clicked is save_button:
+        slides = [window.project.slides_dir / slide_language.current_name(slug) for slug in (*found.edited, *found.unsaved)]
+        if window.center.revise("batch", slides, title="Save versions", label=f"in {deck.name}"):
+            archive_deck(window, deck)
+    elif clicked is archive_only_button:
         do_archive_deck(window, deck)
     elif clicked is snapshot_button:
         compile_actions.start_snapshots(window, 
             [deck], options,
             after=lambda results: archive_after_snapshot(window, deck, results))
+
+
+def _ids(slugs) -> str:
+    ids = [slide_language.bare_id(slug) for slug in slugs]
+    return ", ".join(ids[:12]) + (", …" if len(ids) > 12 else "")
+
+
+def unarchive_deck(window, deck: Deck) -> None:
+    """The way back: a list asks per slide whether the deck keeps the archived version (UnarchiveDeckSheet)."""
+    if not window.center.require_clean([deck.path]):
+        return
+    try:
+        slides = archive_mod.kept_slides(window.project, deck)
+        sheet = UnarchiveDeckSheet(window, deck.name, slides, version_list.archived_on(deck.text),
+                                   block_copies.copies(window.project, deck.text))
+        if not sheet.exec():
+            return
+        archive_mod.unarchive_deck(window.project, deck, sheet.latest, sheet.linked)
+    except Exception as exc:  # noqa: BLE001 -- surface any failure to the user
+        QMessageBox.critical(window, "Unarchive failed", str(exc))
+        return
+    window.log(f"Unarchived {deck.name}.tex -> decks/{deck.name}.tex")
+    window.reload_decks()
+
+
+def lock_archived_decks(window, *, offer: bool = False) -> None:
+    """Decks archived before SlideMage kept versions still change with their slides: lock them at today's versions.
+    `offer`: asked at startup, once per project (the command in the Deck menu stays while there are such decks)."""
+    decks = archive_mod.unlocked_decks(window.decks)
+    if not decks or (offer and app_settings.get(window.project, LOCK_OFFERED_KEY)):
+        return
+    names = "\n".join(deck.name for deck in decks)
+    try:
+        unsaved = list(dict.fromkeys(slug for deck in decks for slug in archive_mod.slide_versions(window.project, deck).unsaved))
+    except (OSError, ValueError) as exc:
+        window.log(f"*** the archived decks' slide versions could not be read: {exc} ***")
+        return
+    box = QMessageBox(QMessageBox.Icon.Question, "Archived decks",
+                      f"Keep today's slide versions in {len(decks)} archived deck{'s' if len(decks) != 1 else ''}?\n\n{names}",
+                      parent=window)
+    box.setInformativeText("They were archived before SlideMage recorded slide versions, so they still change when you "
+                           "edit their slides. Edits that are not saved as a version are left out."
+                           + (f"\n\nFirst save a version of {_ids(unsaved)}: their edits have no saved version to keep."
+                              if unsaved else ""))
+    yes = box.addButton("Save versions first…" if unsaved else "Keep versions", QMessageBox.ButtonRole.AcceptRole)
+    box.addButton("Not now", QMessageBox.ButtonRole.RejectRole)
+    box.setDefaultButton(yes)
+    box.exec()
+    if offer:
+        app_settings.set(window.project, LOCK_OFFERED_KEY, True)
+    if box.clickedButton() is not yes or not window.center.require_clean([deck.path for deck in decks]):
+        return
+    if unsaved:
+        paths = [window.project.slides_dir / slide_language.current_name(slug) for slug in unsaved]
+        if not window.center.revise("batch", paths, title="Save versions", label="in archived decks"):
+            return
+    failed = []
+    for deck in decks:
+        try:
+            archive_mod.lock_deck(window.project, deck)
+            window.log(f"{deck.name} keeps today's slide versions")
+        except (OSError, ValueError) as exc:
+            failed.append(f"{deck.name}: {exc}")
+    window.reload_decks()
+    if failed:
+        QMessageBox.warning(window, "Archived decks", "\n\n".join(failed))
 
 
 def archive_after_snapshot(window, deck: Deck, results: list) -> None:

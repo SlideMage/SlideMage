@@ -41,7 +41,7 @@ def deck_slides(ctx: ProjectContext, deck: plugin_api.Deck, view: str, language:
         call = slot.slot.call
         path = ctx.slides_dir / call.source_filename
         own = slide_language.own_language(call.id_slug, codes)
-        version = call.version
+        version = call.loaded_version
         if version is None:
             try:
                 parsed = slide_versioning.parse_version(read_text_exact(path))
@@ -56,7 +56,7 @@ def deck_slides(ctx: ProjectContext, deck: plugin_api.Deck, view: str, language:
             path=path,
             language=own.lower() if own else None,
             version=version,
-            pinned=call.version is not None,
+            pinned=call.loaded_version is not None,
             title=title,
             position=slot.position,
             hidden=slot.hidden,
