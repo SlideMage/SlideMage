@@ -792,7 +792,9 @@ def wrapper_text(ctx: project.ProjectContext, job: CompileJob, *, resolver=None)
     preamble = view_preamble
     # A deck that cites but loads no bibliography (File > New deck... writes none): this compile adds it.
     cited = auto_bibliography.ensure(preamble, deck_texts(ctx, job.deck, language))
-    bibliography_added = cited != preamble
+    if job.deck.archived:       # one archived before its call was moved along: only this compile's copy changes
+        cited = auto_bibliography.found_from(cited, job.deck.path.parent)
+    bibliography_changed = cited != preamble
     preamble = cited
     language_lines = deck_language.language_lines(ctx, language if job.language else None, deck=language)
     if language_lines and preamble:
@@ -821,7 +823,7 @@ def wrapper_text(ctx: project.ProjectContext, job: CompileJob, *, resolver=None)
         lines.append(appendix_toc.generate_appendix_tex(
             ctx, resolved_deck, template, job.version or "instructor", resolver=resolver, language=language))
         lines.append("\\end{document}")
-    elif language_lines or themed or bibliography_added or resolved != job.deck.text:
+    elif language_lines or themed or bibliography_changed or resolved != job.deck.text:
         lines.append(preamble)
         lines.append(resolved[job.deck.preamble_end:])
     else:

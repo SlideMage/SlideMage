@@ -25,6 +25,9 @@ a different depth" case for an archived file, unlike decks/ itself, which
 genuinely needs to support both project-root and decks/ invocation), so the
 correct relative path is knowable up front and doesn't need runtime probing.
 
+A \\SMUseBibliography call gets "../" before its file for the same reason (auto_bibliography.one_level_down): it looks
+in the deck's folder and one above, and the project's .bib is two above.
+
 An archived deck also keeps the slide versions it has on that day: their list goes into its preamble
 (version_list.py), and the slides of shared blocks are written into the deck (block_copies.py). unarchive_deck() is the way back.
 """
@@ -37,7 +40,7 @@ from datetime import date
 from pathlib import Path
 from typing import Optional
 
-from . import block_copies, deck_language, languages, slide_language, slide_protection, slide_versioning, version_list
+from . import auto_bibliography, block_copies, deck_language, languages, slide_language, slide_protection, slide_versioning, version_list
 from .deck_scan import Deck, deck_from_text
 from .fileio import Edits, read_text_exact, write_text_exact, write_texts
 from .project import ProjectContext
@@ -196,6 +199,7 @@ def archive_deck(ctx: ProjectContext, deck: Deck, today: Optional[date] = None) 
     raw = read_text_exact(deck.path)
     deck = deck_from_text(deck.path, raw)
     text = _patched(raw, deck, [(active, archived, what) for active, archived, _back, what in _paths(deck)])
+    text = auto_bibliography.one_level_down(text)
     text, edits = _keep(ctx, deck, text, today or date.today())
     return _move(ctx, deck, ctx.archive_dir / deck.path.name, raw, text, edits)
 
@@ -239,7 +243,7 @@ def unarchive_deck(ctx: ProjectContext, deck: Deck, latest: Collection[str] = ()
     raw = read_text_exact(deck.path)
     deck = deck_from_text(deck.path, raw, archived=True)
     text = _patched(raw, deck, [(back, active, what) for _a, _b, (back, active), what in _paths(deck)])
-    text = block_copies.link_again(text, linked)
+    text = auto_bibliography.one_level_up(block_copies.link_again(text, linked))
     kept = {slug: version for slug, version in called_slides(ctx, deck_from_text(deck.path, text, archived=True)).items()
             if version and slug not in latest}
     return _move(ctx, deck, ctx.decks_dir / deck.path.name, raw, version_list.write(text, kept), {})
@@ -252,7 +256,9 @@ def unlocked_decks(decks: Iterable[Deck]) -> list[Deck]:
 
 
 def lock_deck(ctx: ProjectContext, deck: Deck) -> None:
-    """Give a deck archived earlier the list of today's versions. Its list has no archive date: nobody noted it."""
+    """Give a deck archived earlier the list of today's versions. Its list has no archive date: nobody noted it.
+    Its \\SMUseBibliography call, which archiving did not move then, is put right as well."""
     raw = read_text_exact(deck.path)
-    text, edits = _keep(ctx, deck_from_text(deck.path, raw, archived=True), raw, None)
+    text, edits = _keep(ctx, deck_from_text(deck.path, raw, archived=True),
+                        auto_bibliography.found_from(raw, deck.path.parent), None)
     write_texts({**edits, deck.path: (raw, text)})

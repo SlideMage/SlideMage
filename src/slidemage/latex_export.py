@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
 
-from . import citations, themes, unused_content
+from . import auto_bibliography, citations, themes, unused_content
 from .deck_scan import Deck
 from .fileio import replace_with_retry
 from .progress import Progress
@@ -63,7 +63,6 @@ THEME_RE = re.compile(r"\\use(?P<kind>color|font|inner|outer)?theme\s*(?:\[[^\]]
 FONT_DIR_RE = re.compile(r"\bPath\s*=\s*(?:\./)?([\w][\w./-]*)")
 # The path lines a deck in decks/ starts with: the root is the parent folder there, the folder itself here.
 PATH_LINE_RE = re.compile(r"^(\s*(?:\\def\\input@path|\\graphicspath)\s*\{\{)(?:\.\./)+(\}\})", re.MULTILINE)
-DEFAULT_BIBLIOGRAPHY_RE = re.compile(r"\\SMUseBibliography(?!\s*\[)")
 # A template picks its layout profile with \newcommand{\SMLayoutProfile}{name} before \input{SlideMage_setup}, which
 # inputs SlideMage_layout_<name>.tex: a file name built from a macro, so the token scan above cannot see it. Setup's own
 # \providecommand is the default and is not matched.
@@ -163,8 +162,9 @@ class _Collector:
             self._texts.append(text)
             if source.parent in (self.ctx.decks_dir, self.ctx.blocks_dir) or source == self.deck.path:
                 self._scan_slides(text)
-            if DEFAULT_BIBLIOGRAPHY_RE.search(text):
-                self.reference("SlideMage.bib", ("",), own, True)
+            for name in auto_bibliography.called_files(text):
+                if "\\" not in name:            # a name built from a macro cannot be followed
+                    self.reference(re.sub(r"^(?:\.\./)+", "", name), ("",), own, True)
         for match in NAMED_FILE_RE.finditer(text):
             command = match.group("command")
             suffixes = IMPLIED_SUFFIXES if command in {"input", "include", "slideblock", "usepackage", "RequirePackage",
@@ -223,7 +223,10 @@ def _copy(source: Path, dest: Path, root_paths: bool) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     if root_paths:
         data = source.read_bytes().decode("utf-8")
-        dest.write_bytes(PATH_LINE_RE.sub(r"\1./\2", data).encode("utf-8"))
+        data = PATH_LINE_RE.sub(r"\1./\2", data)
+        while (raised := auto_bibliography.one_level_up(data)) != data:     # the .bib file is beside the deck here
+            data = raised
+        dest.write_bytes(data.encode("utf-8"))
     else:
         shutil.copy2(source, dest)
 

@@ -66,3 +66,12 @@ def test_commented_and_missing_blocks_are_left_alone(ctx):      # noqa: F811
     text = DECK.replace("\\slideblock{shared}", "% \\slideblock{shared}\n\\slideblock{nowhere}")
     (ctx.decks_dir / "talk.tex").write_text(text, encoding="utf-8", newline="")
     assert "% \\slideblock{shared}\n\\slideblock{nowhere}\n" in archived(ctx).text
+
+
+def test_blocks_and_the_bibliography_call_come_back_together(ctx):      # noqa: F811
+    text = DECK.replace("\\begin{document}", "\\SMUseBibliography\n\\begin{document}")
+    (ctx.decks_dir / "talk.tex").write_text(text, encoding="utf-8", newline="")
+    old = archived(ctx)
+    assert "\\SMUseBibliography[../SlideMage.bib]" in old.text and "\\slideblock" not in old.text
+    archive.unarchive_deck(ctx, old, latest=KEPT, linked=["shared"])
+    assert deck(ctx).text == text
