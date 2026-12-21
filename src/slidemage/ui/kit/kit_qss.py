@@ -706,6 +706,10 @@ def build_kit_qss(t: Tokens, icons: Mapping[str, str]) -> str:
             border-color: {t.text_3};
         }}
         {toggle_chips}
+        /* A filter chip ("info" tone): on, it is blue, so which ones are on shows at a glance in both themes. */
+        QPushButton#{TOGGLE_CHIP}[tone="info"]:checked:enabled {{
+            background-color: {t.info_bg}; color: {t.info_fg}; border-color: {t.info};
+        }}
         QPushButton#{TOGGLE_CHIP}:disabled {{
             color: {t.text_4};
             border-color: {t.line};

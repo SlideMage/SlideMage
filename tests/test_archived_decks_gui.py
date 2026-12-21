@@ -110,6 +110,18 @@ def visible(sheet):
     return [path.stem for path, row in sheet.rows.items() if not row.isHidden()]
 
 
+def test_the_tag_chips_are_blue_when_on(qapp, ctx):      # noqa: F811
+    from slidemage.ui.kit import kit_qss
+    from slidemage.ui.kit.tokens import DARK, LIGHT
+    decks = tagged(ctx, one="course", two="")
+    sheet = ArchivedDecksSheet(None, ctx, decks, decks[0].path)
+    assert {chip.property("tone") for chip in sheet.chips.values()} == {"info"}
+    for t in (LIGHT, DARK):
+        qss = kit_qss.build_kit_qss(t, {name: "" for name in kit_qss.KIT_ICONS})
+        rule = qss.split(f'QPushButton#{kit_qss.TOGGLE_CHIP}[tone="info"]:checked:enabled', 1)[1].split("}", 1)[0]
+        assert t.info_bg in rule and t.info_fg in rule and t.info in rule
+
+
 def test_the_tags_filter_the_list_and_all_are_on_at_first(qapp, ctx):      # noqa: F811
     decks = tagged(ctx, one="course,retired", two="course", three="retired", four="")
     sheet = ArchivedDecksSheet(None, ctx, decks, decks[1].path)
