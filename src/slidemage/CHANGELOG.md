@@ -5941,3 +5941,110 @@ NEW: See which slides still need a new version, insert lettered lists, and read 
 - Switching background previews off no longer keeps the processor busy or makes the window sluggish.
 - The manual names the menus and buttons as they are now.
 - The manual's pages on maintenance tasks, languages, compiling, presenting, the AI assistant, updates and problem reports name today's menus and buttons, such as "Project → Maintenance tasks…" and "Compile deck PDF".
+
+v1.3.9 (2026-12-21, release of 7 changes): Autosave history, a Versions window and an Archived decks window.
+
+New (direct request: archived decks should keep the slide versions they had when they were archived): Archiving a deck writes a list of slide versions into its preamble (new `version_list.py`): one
+`\declare@file@substitution` line per slide the deck calls, in every language of the project and through blocks, with
+the actual version number, and the day it was archived. The calls stay as written, the framework is unchanged, and the
+deck also compiles outside SlideMage. `archive.archive_deck` keeps saved versions only (a slide without a file of its
+version gets one) and works everything out before the first write: a deck whose path lines SlideMage does not know is
+now refused instead of moved half-done. `SlideCall.kept_version`/`loaded_version` carry the list to previews,
+thumbnails, compiles, usage, exports and the unused-content scan; renaming and deleting a slide update the list.
+
+The slides of a shared block (`\slideblock`, `\input{blocks/...}`) are written into the archived deck between two
+comment lines (new `block_copies.py`), so a later change of the block no longer reaches it.
+
+`archive.unarchive_deck` is the way back, with `ui/dialogs/unarchive_deck.py`: a choice per slide, "As archived"
+preselected. `slide_usage.archived_versions` protects what archived decks use: `overwrite_edits` refuses, the Overwrite
+buttons are off and say why, "Unlock editing" too, and the save dialog leaves such decks out. `archive.lock_deck` gives
+decks archived earlier their list. Tests: `test_archived_versions.py`, `test_archived_blocks.py`, `test_archived_versions_gui.py`,
+`test_deck_snapshot_gui.py`.
+
+New (direct request: a window to work with archived decks): Deck > Archived decks… opens `ArchivedDecksSheet` (new `ui/dialogs/archived_decks.py`) instead of a menu of names
+(`menus.build_deck_menu` and `topbar.open_deck_menu` lose their `archived` argument). Its facts come from the new
+`archived_decks.py`: the archive date from the deck's version list, else estimated from the commit that added the file to
+`decks/archive/` (one `git log` for all decks) or from the file date, the slides with the version each call loads, and
+`deck_snapshot.find_snapshots`. A chip per tag of the decks (`archived_decks.tags_in_use`) filters the list; all are on at first. Git, snapshots and slide titles are read off the GUI thread.
+`deck_actions.show_archived_decks` runs what was chosen through the existing unarchive and snapshot functions and shows
+the window again after an unarchived deck or a canceled sheet. Tests: `test_archived_decks.py`,
+`test_archived_decks_gui.py`.
+
+New (direct request: autosave should keep a history of a slide's earlier texts, step 3 of the slide versions revamp): New `slide_history.py`. The backup a save writes to `slides/.backups/<file>/` now carries the computer's name after the
+time, so that two computers sharing a folder never write the same one. While someone types in a slide, the Source view
+adds one at most once a minute (`SourceFile._state_due`), and not the same text twice in a row; decks and .bib files keep
+one per editing session. Saving a version leaves an empty `.version` mark there (`center.revise`), and
+`slide_history.prune`, run in the background at startup, deletes the states a version saved at least 40 days ago covers
+(`autosave_history_days`, 0: never). States of edits without a version stay, and so do backups made before this and the
+history of slides whose file is gone. A renamed slide takes its history along (`slide_edit.apply`). Tests:
+`test_slide_history.py`, `test_source_view_gui.py`, `test_slide_versions_gui.py`, `test_settings_gui.py`.
+
+New (direct request: a window to look at a slide's versions and autosaved states, step 4 of the slide versions revamp): New `ui/workspace/versions_dialog.py`: the "Versions" button right of "Save as new" (`version_bar.VersionBar.list_requested`)
+and the command `slide:versions` open a window that is not modal, with the slide as it is now, its saved versions and its
+autosaved states (`slide_history.states`). The chosen text is rendered through the Preview's own `RenderService` in the
+view and language of the top bar. "Compare with now" opens `CompareRendered`, whose sides can now be named. Going back to
+a saved version is `center.revise("restore")`; going back to a state is the new `center.go_back_to`, one undo step in the
+Source view that keeps the deck and translation headers and first puts the present text into the history. Tests:
+`test_versions_dialog_gui.py`, `test_version_bar_gui.py`.
+
+Fixed (found in a real compile: an archived deck with \SMUseBibliography printed its citations as keys): \SMUseBibliography looks for its .bib file in the deck's folder and one above, but from `decks/archive/` the project's
+file is two above, so latexmk skipped biber unless the project's `.latexmkrc` leads biber to the root (BIBINPUTS). `archive.archive_deck` now writes `\SMUseBibliography[../SlideMage.bib]`
+(and `../` before a file the deck names itself), `archive.unarchive_deck` restores the call byte for byte; comments and
+definitions of the command are left alone (`auto_bibliography.one_level_down`, `one_level_up`). For decks archived
+earlier, and for the line a compile adds to a deck that has none, `compiler.wrapper_text` and
+`partial_compile.wrapper_text` correct the compile's own copy when the file is found only one level higher
+(`auto_bibliography.found_from`); `archive.lock_deck` writes the same correction into the deck. `latex_export` finds and
+copies the file of a call with an argument and points the exported deck at it. The framework is unchanged. Tests:
+`test_archived_versions.py` (with real compiles under `SLIDEMAGE_TEX_TESTS`), `test_latex_export.py`.
+
+Fixed (direct request: the work folder of the background previews kept growing although it had an age limit): The background workspace (`render-store/work`) was pruned only between two renders: `active_build` reserves the whole
+build folder, so `cleanup_guard` refused every entry while any slide rendered, and the pass still counted as done for ten
+minutes. `preview_build.prune_unused` now asks per entry: a build reserves its own cache, wrapper and precompiled
+preamble (`_reserve`), everything else may go. The planner also tidies the folder itself, so it no longer takes a render.
+The age limit is 40 days instead of 2 (`WORK_DAYS`), and the disk limit is a hard one for the stored renders and
+the folder together (direct request): new `preview_build.trim` keeps the folder within what the renders leave, and a
+quarter of the limit in any case, deleting the longest unused first, and the renders give way for that quarter. The
+renders of the open deck and the five opened last were kept up to twice the limit; now they only go last, and with a
+full store the planner renders only those of them that fit together (`RenderStore.fitting_decks`), so it does not go
+round in circles. The
+project's own `.build/` keeps its 14 days. Tests: `test_preview_build.py`, `test_background_work_folder.py`.
+
+Fixed (issue #108: long-term projects run out of slide ids): `slide_ids.py`: the length of new regular ids belongs to the project (`slide_id_length` in project.json, 3 by default, 3 to
+6 in Settings → Project). Existing ids never change; ids of several lengths live side by side. `effective_length` adds
+one character once 90% of a length's ids are used, worked out from the ids each time, so every computer agrees and an
+import that crosses the limit goes on with longer ids. `draw_slide_id` therefore always ends; it looped forever when no
+id was free. It now takes the project's length; manual and demo ids have `draw_reserved_id`, which says so when none is
+free, and stay at 3 characters, as extensions' ids do. Longer ids must not contain a word of `BANNED_PARTS`.
+`ui/dialogs/slide_id_length.py` holds the setting and the one-time sheets (warning at 80%, notice of the switch);
+`maintenance.SlideIdCheck` looks when slide_ids.csv changed. The footer, compile progress, id rename and AI tool patterns
+read longer ids; older SlideMage versions do not, so the setting and both sheets say that everyone needs this version.
+Tests: `test_slide_id_length.py`, `test_slide_id_length_gui.py`, `test_partial_compile.py`.
+
+NEW: Autosave history, a Versions window and an Archived decks window.
+- Archived decks keep the slide versions they had when you archived them.
+- Archiving a deck fixes its slides at their last saved version. Later changes to those slides no longer reach the deck. If a slide has edits that are not saved as a version, SlideMage says so and offers to save versions first.
+- The slides of a shared topic block are written into the archived deck, so adding, removing or moving slides in the block no longer changes it.
+- New in the Deck menu: Unarchive deck. A list asks for each slide whether the deck keeps the archived version or uses the latest one, and for each block whether it is linked again.
+- A version that an archived deck uses can no longer be overwritten or unlocked for editing. Save a patch instead.
+- For decks you archived earlier, SlideMage offers once to keep today's slide versions. You find it later in the Deck menu as well.
+- Deck > Archived decks… is now a window that shows what each archived deck holds.
+- For each archived deck you see when it was archived, its slides with their versions, and its snapshots. For decks archived earlier, the date is an estimate and marked as one.
+- Buttons above the list show or hide the decks of a tag, such as your course decks.
+- You can open or unarchive a deck there, or create a snapshot of it.
+- SlideMage keeps a history of a slide's earlier texts while you edit.
+- While you edit a slide, SlideMage keeps its earlier texts, one a minute at most.
+- They are deleted 40 days after you save the edits as a version. You can change the number of days in Settings, General, or keep them for good. States of edits that are not a version yet always stay.
+- A Versions window shows a slide's saved versions and autosaved states.
+- The Versions button above the Preview lists the slide's saved versions and its autosaved states, and shows each as it looks.
+- You can compare one with the slide as it is now, and go back to it. The present text is kept first, and Ctrl+Z works after going back to an autosaved state.
+- Archived decks find their bibliography in every project.
+- In some projects, citations in an archived deck were printed as their keys. They are formatted references now. This also works for decks you archived earlier: just compile them again.
+- Export LaTeX now includes the bibliography of an archived deck.
+- The background previews no longer fill the disk with old working files.
+- The files LaTeX leaves behind for each background preview are now cleaned up reliably, also while other slides render. They go after 40 days without use, so slides you work on once a month still render quickly.
+- The disk limit under Settings → General → Background previews now holds for previews and working files together, also for the decks you used last. A quarter of it is available to the working files.
+- Projects with very many slides no longer run out of slide ids.
+- New slides can get longer ids: Settings → Project → Length of new slide ids, 3 characters by default. Existing slides keep their ids.
+- SlideMage warns once when 80% of the ids of the current length are used, and gives new slides one more character by itself at 90%.
+- Everyone who opens a project with longer ids needs this version of SlideMage or a newer one.
+- Adding a slide no longer hangs when every id is used.
