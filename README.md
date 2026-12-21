@@ -629,7 +629,8 @@ An archived deck keeps the last saved version of each of its slides, in every la
 it, and the slides of the topic blocks it links are written into it (its images, theme and macros are not kept: only a snapshot does that). A version an archived deck uses cannot be
 overwritten. **Deck → Archived decks…** lists the archived decks, each with its archive date (estimated for a deck
 archived before SlideMage recorded it), its slides and their versions, and its snapshots, and filters them by tag; from there you open or
-unarchive a deck or create a snapshot of it. **Deck → Unarchive deck…** moves the deck back and asks for each slide whether the deck keeps the archived
+unarchive a deck or create a snapshot of it. While decks archived by an older SlideMage still change with their slides, **Keep slide versions…** there
+(also **Deck → Keep slide versions in archived decks…**) keeps the current saved versions in all of them. **Deck → Unarchive deck…** moves the deck back and asks for each slide whether the deck keeps the archived
 version or uses the latest one, and for each block whether it is linked again.
 
 Snapshots go to `<project>/snapshots/`, named `<deck>_<YYYY-MM-DD>_<HH-MM>` (folder) or

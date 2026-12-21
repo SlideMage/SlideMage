@@ -12,7 +12,7 @@ from typing import Optional
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QHBoxLayout, QListWidget, QScrollArea, QVBoxLayout
 
-from ... import archived_decks, deck_snapshot, open_path, slide_language
+from ... import archive, archived_decks, deck_snapshot, open_path, slide_language
 from ...deck_groups import DEFAULT_GROUPS, DeckGroup
 from ...deck_scan import Deck
 from ...project import ProjectContext
@@ -23,6 +23,7 @@ from ..kit.tokens import SPACE
 from ..kit.widgets import Button, ModalSheet, RowButton, Surface, ToggleChip, caption, text_label
 
 OPEN, UNARCHIVE, SNAPSHOT = "open", "unarchive", "snapshot"
+KEEP = "keep"           # keep the slide versions of every deck that has no list yet: about no single deck
 SNAPSHOTS_SHOWN = 5
 
 
@@ -52,6 +53,7 @@ class ArchivedDecksSheet(ModalSheet):
         page.setContentsMargins(0, 0, 0, 0)
         page.setSpacing(SPACE.xl)
         page.addWidget(self._build_filter(archived_decks.tags_in_use(decks, groups), tags_off))
+        page.addWidget(self._build_keep_row(len(archive.unlocked_decks(decks))))
         columns = QHBoxLayout()
         page.addLayout(columns, 1)
         columns.setSpacing(2 * SPACE.xl)
@@ -77,6 +79,21 @@ class ArchivedDecksSheet(ModalSheet):
         self.finished.connect(self._stop)
         self.deck = next((deck for deck in decks if deck.path == selected), None)
         self._apply_filter()
+
+    def _build_keep_row(self, count: int) -> Surface:
+        """The way to keep the versions of decks archived before SlideMage recorded them, while there are any."""
+        self.keep_row = Surface()
+        layout = QHBoxLayout(self.keep_row)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(SPACE.md)
+        self.keep_note = caption(f"{_count(count, 'deck')} still {'changes' if count == 1 else 'change'} when you edit "
+                                 f"{'its' if count == 1 else 'their'} slides.")
+        self.keep_button = Button("Keep slide versions…", compact=True)
+        self.keep_button.clicked.connect(self._choose_keep)
+        layout.addWidget(self.keep_note, 1)
+        layout.addWidget(self.keep_button)
+        self.keep_row.setVisible(count > 0)
+        return self.keep_row
 
     # -- the filter ----------------------------------------------------------------
 
@@ -260,6 +277,10 @@ class ArchivedDecksSheet(ModalSheet):
     def _stop(self) -> None:
         for handle in (self._facts, *self._loading.values()):
             handle.stop()
+
+    def _choose_keep(self) -> None:
+        self.action = KEEP
+        self.accept()
 
     def _choose(self, action: str) -> None:
         if self.deck is not None:

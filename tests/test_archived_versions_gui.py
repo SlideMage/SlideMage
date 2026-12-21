@@ -73,11 +73,12 @@ def test_the_lock_is_offered_once_and_stays_a_command(window, ctx, monkeypatch):
     old = archived(ctx)
     old.path.write_text(version_list.write(old.text, {}), encoding="utf-8")      # as archived before the list existed
     window.reload_decks()
-    asked = []
+    asked, told = [], []
 
     def answer(label):
         def run(box):
             asked.append(box.text())
+            told.append("Deck > Keep slide versions in archived decks…" in box.informativeText())
             next(b for b in box.buttons() if b.text() == label).click()
         return run
 
@@ -89,6 +90,22 @@ def test_the_lock_is_offered_once_and_stays_a_command(window, ctx, monkeypatch):
     deck_actions.lock_archived_decks(window)
     assert len(asked) == 2 and version_list.read(deck(ctx, archived=True).text) == KEPT
     assert archive.unlocked_decks(window.decks) == []
+    assert told == [True, False]                                    # where to find it: only when asked at startup
+
+
+def test_canceling_the_save_of_versions_first_is_no_answer(window, ctx, monkeypatch):      # noqa: F811
+    old = archived(ctx)
+    old.path.write_text(version_list.write(old.text, {}), encoding="utf-8")
+    window.reload_decks()
+    monkeypatch.setattr(archive, "slide_versions", lambda *_a: SimpleNamespace(unsaved=("aaa-EN-Plain",)))
+    window.center.revise = lambda *_a, **_k: False
+    asked = []
+    monkeypatch.setattr(QMessageBox, "exec", lambda box: (asked.append(1), next(
+        b for b in box.buttons() if b.text() == "Save versions first…").click()))
+    deck_actions.lock_archived_decks(window, offer=True)
+    deck_actions.lock_archived_decks(window, offer=True)
+    assert len(asked) == 2 and not app_settings.get(ctx, deck_actions.LOCK_OFFERED_KEY)
+    assert not version_list.has_list(deck(ctx, archived=True).text)
 
 
 def test_overwrite_is_off_for_a_version_an_archived_deck_uses(window, ctx, monkeypatch):      # noqa: F811

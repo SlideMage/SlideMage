@@ -115,7 +115,8 @@ def unarchive_deck(window, deck: Deck) -> None:
 
 def lock_archived_decks(window, *, offer: bool = False) -> None:
     """Decks archived before SlideMage kept versions still change with their slides: lock them at today's versions.
-    `offer`: asked at startup, once per project (the command in the Deck menu stays while there are such decks)."""
+    `offer`: asked at startup until the user locks them or says "Not now"; saving versions first and canceling that is no
+    answer. The command in the Deck menu and the button in the Archived decks window stay while there are such decks."""
     decks = archive_mod.unlocked_decks(window.decks)
     if not decks or (offer and app_settings.get(window.project, LOCK_OFFERED_KEY)):
         return
@@ -131,12 +132,14 @@ def lock_archived_decks(window, *, offer: bool = False) -> None:
     box.setInformativeText("They were archived before SlideMage recorded slide versions, so they still change when you "
                            "edit their slides. Edits that are not saved as a version are left out."
                            + (f"\n\nFirst save a version of {_ids(unsaved)}: their edits have no saved version to keep."
-                              if unsaved else ""))
+                              if unsaved else "")
+                           + ("\n\nAfter “Not now” SlideMage does not ask again. You find this under Deck > Keep slide "
+                              "versions in archived decks…" if offer else ""))
     yes = box.addButton("Save versions first…" if unsaved else "Keep versions", QMessageBox.ButtonRole.AcceptRole)
     box.addButton("Not now", QMessageBox.ButtonRole.RejectRole)
     box.setDefaultButton(yes)
     box.exec()
-    if offer:
+    if offer and box.clickedButton() is not yes:
         app_settings.set(window.project, LOCK_OFFERED_KEY, True)
     if box.clickedButton() is not yes or not window.center.require_clean([deck.path for deck in decks]):
         return
@@ -184,8 +187,8 @@ def do_archive_deck(window, deck: Deck) -> None:
 
 
 def show_archived_decks(window) -> None:
-    """Deck ▸ Archived decks…: the window, then what was chosen in it. It comes back after an unarchived deck and
-    after a sheet that was canceled, while there are archived decks; not after a deck was opened or a snapshot began."""
+    """Deck ▸ Archived decks…: the window, then what was chosen in it. It comes back after an unarchived deck, after
+    keeping slide versions and after a sheet that was canceled, while there are archived decks; not after a deck was opened or a snapshot began."""
     current = window.state.deck
     selected, tags_off = current.path if current is not None else None, set()
     while archived := [deck for deck in window.decks if deck.archived]:
@@ -193,6 +196,10 @@ def show_archived_decks(window) -> None:
         chosen = sheet.exec() == QDialog.DialogCode.Accepted
         action, deck, tags_off = sheet.action, sheet.deck, sheet.tags_off
         sheet.deleteLater()
+        if chosen and action == archived_sheet.KEEP:
+            selected = deck.path if deck is not None else selected
+            lock_archived_decks(window)
+            continue
         if not chosen or deck is None:
             return
         selected = deck.path

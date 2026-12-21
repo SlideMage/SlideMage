@@ -6,13 +6,13 @@ import time
 from types import SimpleNamespace
 
 import pytest
-from PySide6.QtWidgets import QApplication, QDialog, QWidget
+from PySide6.QtWidgets import QApplication, QDialog, QMessageBox, QWidget
 from test_archived_decks import old_deck
 from test_archived_versions import archived, ctx, deck      # noqa: F401 -- ctx is the fixture
 
-from slidemage import archived_decks, deck_scan
+from slidemage import archive, archived_decks, deck_scan
 from slidemage.deck_groups import DEFAULT_GROUPS
-from slidemage.ui.dialogs.archived_decks import OPEN, SNAPSHOT, UNARCHIVE, ArchivedDecksSheet
+from slidemage.ui.dialogs.archived_decks import KEEP, OPEN, SNAPSHOT, UNARCHIVE, ArchivedDecksSheet
 from slidemage.ui.dialogs.snapshot import SnapshotSheet
 from slidemage.ui.dialogs.unarchive_deck import UnarchiveDeckSheet
 from slidemage.ui.workspace import compile_actions, deck_actions
@@ -184,3 +184,29 @@ def test_closing_changes_nothing(window, monkeypatch):
     choose(monkeypatch, None)
     deck_actions.show_archived_decks(window)
     assert not window.opened and sum(d.archived for d in window.decks) == 2
+
+
+def test_the_window_offers_to_keep_versions_while_a_deck_has_none(window, ctx, monkeypatch):      # noqa: F811
+    decks = [d for d in window.decks if d.archived]
+    assert [d.name for d in archive.unlocked_decks(decks)] == ["earlier"]
+    sheet = read(ArchivedDecksSheet(window, ctx, decks))
+    assert not sheet.keep_row.isHidden() and sheet.keep_note.text() == "1 deck still changes when you edit its slides."
+    for chip in sheet.chips.values():
+        chip.setChecked(False)
+    sheet.keep_button.click()                                       # it is about no chosen deck
+    assert sheet.action == KEEP and sheet.result() == QDialog.DialogCode.Accepted
+
+    hidden = []
+
+    def run(sheet):
+        hidden.append(sheet.keep_row.isHidden())
+        if len(hidden) == 1:
+            sheet.keep_button.click()
+        else:
+            sheet.reject()
+        return sheet.result()
+
+    monkeypatch.setattr(ArchivedDecksSheet, "exec", run)
+    monkeypatch.setattr(QMessageBox, "exec", lambda box: next(b for b in box.buttons() if b.text() == "Keep versions").click())
+    deck_actions.show_archived_decks(window)
+    assert hidden == [False, True] and archive.unlocked_decks(window.decks) == []
