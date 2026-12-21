@@ -28,6 +28,7 @@ from PySide6.QtCore import QByteArray, QEvent, QSize, QTimer, Qt, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
+    QDialog,
     QHBoxLayout,
     QLabel,
     QMainWindow,
@@ -49,6 +50,7 @@ from ...ai import ai_profile, resolver, routes
 from ...deck_groups import DEFAULT_GROUPS, DeckGroup, load as load_deck_groups
 from ...deck_scan import Deck, scan_decks
 from .. import layout_settings, plugin_ui, polling
+from ..dialogs import edit_themes
 from ..dialogs.add_slide import AddSlideSheet
 from ..dialogs.import_presentation import ImportPresentationSheet
 from ..dialogs.open_project import OpenProjectSheet
@@ -1016,6 +1018,23 @@ class WorkspaceWindow(QMainWindow):
         self.log(f"Made the theme {key} from the {start} template: {path.name}")
         self.open_theme_editor(path)
         self.reload_decks()     # the project's template list has a file more
+
+    def _on_edit_themes(self) -> None:
+        """Project → "Edit themes…": the window, then what was chosen in it, by the functions Settings → Extensions
+        uses."""
+        sheet = edit_themes.EditThemesSheet(self, self.project.root)
+        chosen = sheet.exec() == QDialog.DialogCode.Accepted
+        choice = sheet.choice
+        sheet.deleteLater()
+        if not chosen or choice is None:
+            return
+        action, value = choice
+        if action == edit_themes.EDIT:
+            self.open_theme_editor(value)
+        elif action == edit_themes.COPY:
+            self.copy_theme_to_project(value)
+        else:
+            self.new_theme(*value)
 
     def _theme_written(self, path: Path) -> None:
         """A file was written in the Source view: if it is a template of the project folder, its decks render again

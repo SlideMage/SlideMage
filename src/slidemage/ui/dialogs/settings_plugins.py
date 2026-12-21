@@ -39,7 +39,6 @@ for the user, and anything else a worker raises is shown the same way.
 from __future__ import annotations
 
 import logging
-import re
 import shutil
 import tempfile
 from collections.abc import Callable, Iterator
@@ -50,7 +49,7 @@ from typing import NamedTuple, Optional
 
 from PySide6.QtCore import QEvent, QPoint, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout,
+from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout,
                                QInputDialog, QLabel, QLineEdit, QMessageBox, QPlainTextEdit,
                                QApplication, QScrollArea, QVBoxLayout, QWidget)
 
@@ -63,6 +62,7 @@ from ...plugins.loader import LoadedPlugin
 from ...plugins.manifest import Manifest, parse_version
 from ...tex_needs import Needs, describe
 from .. import background, tex_needs_ui
+from . import edit_themes
 from ..kit import kit_qss as q
 from ..kit.flow import title_line
 from ..kit.tokens import SPACE
@@ -1119,47 +1119,8 @@ class PluginsTab(Page):
             action()
 
     def ask_new_theme(self) -> Optional[tuple[str, str, str]]:
-        """(key, name, start) from a small dialog that checks the key as it is typed; None when canceled."""
-        dialog = QDialog(self)
-        dialog.setWindowTitle("New theme")
-        form = QFormLayout(dialog)
-        name = QLineEdit()
-        name.setMaxLength(40)
-        name.setPlaceholderText("My University")
-        key = QLineEdit()
-        key.setMaxLength(32)
-        key.setPlaceholderText("my-university")
-        start = QComboBox()
-        for value, label in themes.SHIPPED_STARTS:
-            start.addItem(label, value)
-        problem = caption("", "error")
-        form.addRow("Name", name)
-        form.addRow("Key (file name)", key)
-        form.addRow("Start from", start)
-        form.addRow(problem)
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        buttons.accepted.connect(dialog.accept)
-        buttons.rejected.connect(dialog.reject)
-        form.addRow(buttons)
-        typed = {"key": False}
-
-        def name_changed(text: str) -> None:
-            if not typed["key"]:
-                key.setText(re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:32])
-
-        def check() -> None:
-            why = themes.check_new_key(key.text().strip(), self.app.project.root) if key.text().strip() else ""
-            problem.setText(why)
-            buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(bool(key.text().strip()) and not why)
-
-        name.textEdited.connect(name_changed)
-        key.textEdited.connect(lambda _t: typed.__setitem__("key", True))
-        key.textChanged.connect(lambda _t: check())
-        check()
-        self._new_theme_dialog = dialog         # for tests
-        if dialog.exec() != QDialog.DialogCode.Accepted:
-            return None
-        return key.text().strip(), name.text().strip(), start.currentData()
+        """(key, name, start) from the "New theme" dialog; None when canceled."""
+        return edit_themes.ask_new_theme(self, self.app.project.root)
 
     def copy_theme_to_project(self, key: str) -> None:
         """Copy the installed theme into the project folder and open the copy in a tab (the sheet closes first)."""

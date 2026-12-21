@@ -422,6 +422,8 @@ def build_registry(mac: bool = sys.platform == "darwin") -> CommandRegistry:
     add("library", "Library", PROJECT, _window("_toggle_library"), icon="collections_bookmark", meta="similar slides")
     add("edit_bib", "Edit .bib", PROJECT, _window("_on_edit_bib"))
     add("edit_test_slides", "Edit test-slides.tex", PROJECT, _window("_on_edit_test_slides"))
+    add("edit_themes", "Edit themes…", PROJECT, _window("_on_edit_themes"), keywords="theme editor template",
+        meta="copy a downloaded theme, edit your own, or make a new one")
     add("open_project", "Open project…", PROJECT, _window("_on_open_project"))
     add("settings", "Settings…", PROJECT, _window("_on_open_settings"))
     add("housekeeping", "Maintenance tasks…", PROJECT, maintenance.on_housekeeping, icon="build",
