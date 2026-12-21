@@ -208,3 +208,33 @@ def test_a_batch_can_overwrite_the_version_each_slide_is_based_on(ctx, tmp_path)
     write_texts(sv.batch_edits(cap, [current], "overwrite"))
     assert frozen.read_bytes() == current.read_bytes() and "1-0-0+" not in current.read_text(encoding="utf-8")
     assert not (slides / "abc-EN-Demo-v1-0-1.tex").exists()
+
+
+@pytest.mark.parametrize("present, frozen, back_to, archived, expected", [
+    ("1-2-3", ["1-2-1"], "1-2-1", "1-2-3", "1-2-4"),                      # patch
+    ("1-2-3", ["1-1-0"], "1-1-0", "1-2-3", "1-3-0"),                      # minor
+    ("2-0-1", ["1-4-0"], "1-4-0", "2-0-1", "3-0-0"),                      # major
+    ("1-2-3+", ["1-2-1"], "1-2-1", "1-2-4", "1-2-5"),                     # edits are kept as 1.2.4 first
+    ("1-2-3", ["1-0-9", "1-2-0"], "1-0-9", "1-2-3", "1-3-0"),             # missing intermediate files
+    # present below the highest that exists: the highest is compared and raised
+    ("1-1-0", ["1-0-0", "1-2-5"], "1-0-0", "1-1-0", "1-3-0"),
+    ("1-1-0", ["1-0-0", "2-0-0"], "1-0-0", "1-1-0", "3-0-0"),
+    # chosen above the present one: compared with the highest, never lower than it
+    ("1-1-0", ["1-3-4"], "1-3-4", "1-1-0", "1-3-5"),
+])
+def test_restore_level_follows_what_is_reverted(ctx, tmp_path, present, frozen, back_to, archived, expected):
+    slides = _slide(tmp_path, HEADER + f"\\setSlideVersion{{{present}}}\nnew text\n",
+                    {version: HEADER + f"text {version}\n" for version in frozen})
+    current = slides / "abc-EN-Demo-current.tex"
+    selected = slides / f"abc-EN-Demo-v{back_to}.tex"
+    archive = slides / f"abc-EN-Demo-v{archived}.tex"
+    _, version = restore(ctx, current, selected)
+    assert version == tuple(map(int, expected.split("-")))
+    assert archive.exists()
+
+
+def test_restore_level_of_a_chosen_file_without_a_version_is_minor():
+    assert sv.restore_level((1, 2, 3), None) == "minor"
+    assert sv.restore_level((1, 2, 3), (1, 2, 1)) == "patch"
+    assert sv.restore_level((1, 2, 3), (1, 0, 9)) == "minor"
+    assert sv.restore_level((2, 0, 0), (1, 9, 9)) == "major"

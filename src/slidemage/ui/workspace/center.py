@@ -842,7 +842,8 @@ class CenterColumn(QFrame):
                 self.app, "Make this the current version",
                 f"Replace the content of {current.name} with this version?\n\n"
                 "What is current now is archived first as a version of its own, "
-                "and the restored content gets a new, higher version number."
+                "and the restored content gets a new, higher version number: a patch, a minor or a major one, "
+                "by how far back it goes."
                 + (f"\n\n{summary}" if summary else ""))
             if reply != QMessageBox.StandardButton.Yes:
                 return None

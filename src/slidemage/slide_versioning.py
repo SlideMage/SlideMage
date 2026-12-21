@@ -595,6 +595,17 @@ def overwrite_edits(cap: Proposal, current: Path) -> Edits:
     return version_edits(current, raw, frozen, before, base)
 
 
+def restore_level(present: Version, chosen: Version | None) -> BumpLevel:
+    """How far back a restore goes: "major" when the major number differs, else "minor" when the minor
+    number differs, else "patch". Missing intermediate versions do not matter. A chosen file without a
+    version in its name counts as a minor step, as every restore did before."""
+    if chosen is None:
+        return "minor"
+    if chosen[0] != present[0]:
+        return "major"
+    return "minor" if chosen[1] != present[1] else "patch"
+
+
 def restore(cap: Proposal, current: Path, selected: Path) -> Edits:
     raw = cap.inputs[current]
     marker = parse_marker(raw)
@@ -603,8 +614,14 @@ def restore(cap: Proposal, current: Path, selected: Path) -> Edits:
     highest = max([base, *known])
     archive_version = bump(highest, "patch") if marker and marker[1] else base
     archive = frozen_path(current, current.name.removesuffix("-current.tex"), archive_version)
+    # The present version is the highest that exists (the "+" content just archived counts): a slide whose
+    # number is below it, or a chosen version above it, is compared with the highest, and the new number is
+    # raised from it, so it is always free.
+    present = max(highest, archive_version)
+    found = FROZEN_RE.search(selected.name)
+    chosen = tuple(map(int, found.group(1).split("-"))) if found else None
     return restore_edits(current, raw, selected, cap.inputs[selected], archive, cap.inputs.get(archive),
-                         archive_version, bump(max(highest, archive_version), "minor"))
+                         archive_version, bump(present, restore_level(present, chosen)))
 
 
 def revert_edits(cap: Proposal, current: Path) -> Edits:

@@ -84,6 +84,35 @@ def test_making_a_version_current_archives_the_current_one_and_reopens_it(center
     assert center.source.current.path == versioned_slide / CURRENT
 
 
+@pytest.mark.parametrize("back_to, new", [("1-1-0", "1-3-0"), ("1-0-0", "1-3-0")])
+def test_going_back_gets_the_minor_when_the_minor_number_differs(center, versioned_slide, monkeypatch, back_to, new):
+    monkeypatch.setattr(QMessageBox, "question", lambda *a: QMessageBox.StandardButton.Yes)
+    center.revise("restore", [versioned_slide / f"{SLUG}-v{back_to}.tex"])
+    assert f"\\setSlideVersion{{{new}}}" in (versioned_slide / CURRENT).read_text(encoding="utf-8")
+
+
+def test_going_back_within_the_minor_gets_a_patch(center, versioned_slide, monkeypatch):
+    monkeypatch.setattr(QMessageBox, "question", lambda *a: QMessageBox.StandardButton.Yes)
+    (versioned_slide / CURRENT).write_text("\\setSlideVersion{1-1-3}\n" + BODY, encoding="utf-8")
+    center.revise("restore", [versioned_slide / f"{SLUG}-v1-1-0.tex"])
+    assert "\\setSlideVersion{1-1-4}" in (versioned_slide / CURRENT).read_text(encoding="utf-8")
+
+
+def test_going_back_across_a_major_gets_a_major(center, versioned_slide, monkeypatch):
+    monkeypatch.setattr(QMessageBox, "question", lambda *a: QMessageBox.StandardButton.Yes)
+    (versioned_slide / CURRENT).write_text("\\setSlideVersion{2-0-1}\n" + BODY, encoding="utf-8")
+    center.revise("restore", [versioned_slide / SELECTED])
+    assert "\\setSlideVersion{3-0-0}" in (versioned_slide / CURRENT).read_text(encoding="utf-8")
+
+
+def test_going_back_with_unsaved_edits_keeps_them_first_and_follows_the_level(center, versioned_slide, monkeypatch):
+    monkeypatch.setattr(QMessageBox, "question", lambda *a: QMessageBox.StandardButton.Yes)
+    (versioned_slide / CURRENT).write_text("\\setSlideVersion{1-1-3+}\n" + BODY, encoding="utf-8")
+    center.revise("restore", [versioned_slide / f"{SLUG}-v1-1-0.tex"])
+    assert "\\setSlideVersion{1-1-5}" in (versioned_slide / CURRENT).read_text(encoding="utf-8")
+    assert (versioned_slide / f"{SLUG}-v1-1-4.tex").exists()
+
+
 def test_restore_requires_the_author_to_save_edits_first(center, versioned_slide, monkeypatch):
     current = versioned_slide / CURRENT
     center.open_file(current)

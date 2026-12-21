@@ -90,7 +90,8 @@ class SlideVersions(SidePanel):
         if not slide_language.is_current_file(path):
             make_current = Button("Make current", "secondary", compact=True)
             make_current.setToolTip("Make this the current version: what is current now is archived first, and "
-                                    "the restored content gets a new, higher version number.")
+                                    "the restored content gets a new, higher version number (patch, minor or major, by how far "
+                                    "back it goes).")
             make_current.clicked.connect(lambda: self.actions.restore_version(path))
             head.addWidget(make_current)
         row.body.addLayout(head)
