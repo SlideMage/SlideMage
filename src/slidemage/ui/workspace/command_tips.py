@@ -111,6 +111,7 @@ TIPS: dict[str, str] = {
     "library": "Browse the project's slides and find similar ones.",
     "edit_bib": "Open the project's bibliography, SlideMage.bib, in the Source view.",
     "edit_test_slides": "Open test-slides.tex, the deck for trying out slides.",
+    "edit_themes": "Edit a theme of this project, copy a downloaded one to edit it, or make a new theme.",
     "open_project": "Open another SlideMage project.",
     "settings": "SlideMage's settings: general, AI, presentation, project, plugins.",
     "housekeeping": "Tidy the project: the pdf folder, temporary files, unused slides and media, previews.",

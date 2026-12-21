@@ -448,6 +448,11 @@ first and the plugins below:
   (*Install now*, *Not now*, *Skip this version*, under the update setting), or installed
   without asking when its row's **Update automatically** is on (asked when you add it); its
   row has **Check for update** and says why the last check failed.
+- **Editing themes**: **Project → Edit themes…** (also in the command palette, Ctrl+K)
+  opens a window with the themes of the project folder (**Edit**), the downloaded ones
+  (**Copy and edit**; **Edit copy** once the project has its copy, which its decks then use
+  instead of the downloaded theme) and **New theme…**. The same actions are under
+  Extensions → Themes (**Edit**, **Copy to my project and edit**, **New theme…**).
 - **Citation formats**: the citation format packages installed on this computer (the
   way references look, packaged on its own: `SlideMage_citation_<key>.tex` with a
   `citation.toml`, `docs/CITATION_PACKAGE.md`), with the same buttons as the themes:

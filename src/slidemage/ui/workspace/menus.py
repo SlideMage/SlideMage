@@ -164,7 +164,7 @@ MENU_BAR = (
     ("&View", (("View as", ("view:*",)), ("Language", ("language:*",)), ("Center", ("mode:*",)),
                ("SlideMage layout", ("column:left", "column:right", Submenu("Side panel", ("panel:*",)))),
                ("Tabs", ("tab:*",)))),
-    ("&Project", (("", ("images", "library", "log")), ("", ("edit_bib", "edit_test_slides")),
+    ("&Project", (("", ("images", "library", "log")), ("", ("edit_bib", "edit_test_slides", "edit_themes")),
                   ("", ("housekeeping",)))),
     ("&Deck", (("Open", (Item("open_pdf", "Latest PDF"), "deck_source")),
                ("Switch decks", (DECKS, "archived_decks", "lock_archived_decks")),
