@@ -23,6 +23,7 @@ from ...deck_groups import DEFAULT_GROUPS, DeckGroup, group_tags, switcher_order
 from ...deck_scan import TAG_MANUAL, Deck
 from ...deck_settings import DeckSettings
 from ...fileio import read_text_exact
+from ..dialogs import archived_decks as archived_sheet
 from ..dialogs.deck_group import DeckGroupSheet
 from ..dialogs.deck_settings import COMMAND, EDIT_GROUPS, GENERAL, TAGS, DeckSettingsSheet
 from ..dialogs.snapshot import SnapshotSheet
@@ -182,15 +183,39 @@ def do_archive_deck(window, deck: Deck) -> None:
     window.reload_decks(closing=frozenset({deck.name}))      # the archived deck is closed, not followed
 
 
-def on_create_deck_snapshot(window) -> None:
+def show_archived_decks(window) -> None:
+    """Deck ▸ Archived decks…: the window, then what was chosen in it. It comes back after an unarchived deck and
+    after a sheet that was canceled, while there are archived decks; not after a deck was opened or a snapshot began."""
+    current = window.state.deck
+    selected, tags_off = current.path if current is not None else None, set()
+    while archived := [deck for deck in window.decks if deck.archived]:
+        sheet = archived_sheet.ArchivedDecksSheet(window, window.project, archived, selected, window.deck_groups, tags_off)
+        chosen = sheet.exec() == QDialog.DialogCode.Accepted
+        action, deck, tags_off = sheet.action, sheet.deck, sheet.tags_off
+        sheet.deleteLater()
+        if not chosen or deck is None:
+            return
+        selected = deck.path
+        if action == archived_sheet.OPEN:
+            window.topbar.pick_deck(deck)
+            return
+        if action == archived_sheet.UNARCHIVE:
+            unarchive_deck(window, deck)
+        elif on_create_deck_snapshot(window, archived, deck):
+            return
+
+
+def on_create_deck_snapshot(window, decks: Optional[list[Deck]] = None, deck: Optional[Deck] = None) -> bool:
     """⋮ -> "Create deck snapshot…": the dialog, then one snapshot
-    per checked deck, one after the other, on the compile slot."""
-    decks = window.decks
-    preselected = {window.state.deck.name} if window.state.deck is not None else set()
+    per checked deck, one after the other, on the compile slot. `decks`: those it lists (all), `deck`: the one it
+    ticks (the open one). Whether a snapshot was started."""
+    decks = window.decks if decks is None else decks
+    deck = deck or window.state.deck
+    preselected = {deck.name} if deck is not None else set()
     sheet = SnapshotSheet(window, window.project, decks, preselected, busy=window.compiling)
     if sheet.exec() != QDialog.DialogCode.Accepted:
-        return
-    compile_actions.start_snapshots(window, sheet.selected_decks(), sheet.options())
+        return False
+    return compile_actions.start_snapshots(window, sheet.selected_decks(), sheet.options())
 
 
 def tags_with_groups(deck_tags: Sequence[str], chosen: Iterable[str],

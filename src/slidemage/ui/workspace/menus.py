@@ -61,17 +61,10 @@ def deck_key(deck: Deck) -> str:
 
 
 def build_deck_menu(parent: QWidget, decks: list[Deck], current: Optional[Deck],
-                    groups: Sequence[DeckGroup] = DEFAULT_GROUPS, archived: bool = False) -> PopoverMenu:
-    """The active decks by group (`groups`, the project's list); with `archived`, only the archived decks instead
-    (Deck ▸ Archived decks…): the regular switcher does not list them."""
+                    groups: Sequence[DeckGroup] = DEFAULT_GROUPS) -> PopoverMenu:
+    """The active decks by group (`groups`, the project's list). The archived ones are in Deck ▸ Archived decks…"""
     menu = PopoverMenu(parent, min_width=300)
     menu.current_key = deck_key(current) if current is not None else ""
-    if archived:
-        gone = [d for d in decks if d.archived]
-        menu.add_header(f"Archived decks ({len(gone)})")
-        for deck in gone:
-            _add_deck(menu, deck, current)
-        return menu
     for heading, group in deck_sections((d for d in decks if not d.archived), groups):
         if not group:
             continue

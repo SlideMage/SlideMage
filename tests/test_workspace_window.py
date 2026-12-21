@@ -82,7 +82,7 @@ def items(menu):
 
 # -- the deck switcher ---------------------------------------------------------
 
-def test_deck_switcher_groups_the_active_decks_and_lists_the_archived_ones_only_on_request(qapp):
+def test_deck_switcher_groups_the_active_decks_and_leaves_the_archived_ones_out(qapp):
     menu = build_deck_menu(None, [OLD, TEST, MANUAL, COURSE, WORK], COURSE)
     assert entries(menu) == [
         ("", "Pinned", True), (deck_key(WORK), "#workdeck", True),   # the work deck stands alone, under "Pinned"
@@ -91,8 +91,6 @@ def test_deck_switcher_groups_the_active_decks_and_lists_the_archived_ones_only_
         ("", "Test decks", True), (deck_key(TEST), "test-all", True),
     ]
     assert menu._entries[3][4] == "check"                          # the open deck is ticked
-    archived = build_deck_menu(None, [OLD, TEST, MANUAL, COURSE, WORK], COURSE, archived=True)
-    assert entries(archived) == [("", "Archived decks (1)", True), (deck_key(OLD), "old-course", True)]
     menu = build_deck_menu(None, [WORK], WORK)
     assert [text for _key, text, _on in entries(menu)] == ["Pinned", "#workdeck"]
 
