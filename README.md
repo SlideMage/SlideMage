@@ -625,6 +625,11 @@ to **include the LaTeX package files** and **the SlideMage app**. Archiving a de
 first: **Snapshot, then archive** / **Archive only** / Cancel (the snapshot uses the
 dialog's last settings and is taken before the deck moves).
 
+An archived deck keeps the last saved version of each of its slides, in every language, so later edits do not reach
+it (its images, theme and macros are not kept: only a snapshot does that). A version an archived deck uses cannot be
+overwritten. **Deck → Unarchive deck…** moves the deck back and asks for each slide whether the deck keeps the archived
+version or uses the latest one.
+
 Snapshots go to `<project>/snapshots/`, named `<deck>_<YYYY-MM-DD>_<HH-MM>` (folder) or
 `….zip`; a deck can have any number of them. When the selected decks already have
 snapshots, SlideMage asks once per run whether to delete them: they go to the Recycle

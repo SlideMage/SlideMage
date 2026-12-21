@@ -693,7 +693,7 @@ class CenterColumn(QFrame):
 
     def _disk_version_state(self, target):
         """Version buttons for the selected preview, including a buffer held off screen."""
-        if target is None or target.version or target.hidden:
+        if target is None or target.loaded_version or target.hidden:
             return None
         path = target.source_path
         if not path.is_file():
@@ -701,7 +701,8 @@ class CenterColumn(QFrame):
         file = self.source.file_for(path)
         try:
             text = file.editor.text() if file else slide_source.read_slide_source(path)[0]
-            return SourcePane.version_hint(path, target.id_slug, text, dirty=bool(file and file.dirty))
+            return SourcePane.version_hint(path, target.id_slug, text, dirty=bool(file and file.dirty),
+                                           decks=getattr(self.app, "decks", ()))
         except (OSError, ValueError):
             return None
 
@@ -788,7 +789,8 @@ class CenterColumn(QFrame):
         open_after = None
         if action == "update":
             new, _ = cap.update(current, "patch")
-            action = prompt_version_level(self.app, base) if new != base else "patch"
+            kept = cap.archived_reason(current)
+            action = (prompt_version_level(self.app, base, *([kept] if kept else [])) if new != base else "patch")
             if action is None:
                 return None
         if action == "restore":
@@ -816,7 +818,8 @@ class CenterColumn(QFrame):
             proposal = self._confirm_branch(cap, current, slug, base)
             return (action, proposal, proposal.created.path) if proposal else None
         elif action in ("batch", "compile"):
-            level = self._batch_level(paths, title, label)
+            kept = [bare_id(p.name) for p in paths if cap.archived_reason(p)]
+            level = self._batch_level(paths, title, label, *([kept] if kept else []))
             if level is None:
                 return None
             proposal = cap.with_edits(slide_versioning.batch_edits(cap, paths, level))
@@ -926,7 +929,7 @@ class CenterColumn(QFrame):
         if paths:
             self.revise("batch", paths, jobs=self._deck_jobs(), title="Update versions", label="selected")
 
-    def _batch_level(self, paths, title, label):
+    def _batch_level(self, paths, title, label, kept=()):
         shown = ", ".join(bare_id(p.name) for p in paths[:12]) + (", …" if len(paths) > 12 else "")
         box = QMessageBox(self)
         box.setWindowTitle(title)
@@ -935,6 +938,10 @@ class CenterColumn(QFrame):
                     "or Overwrite replaces the version each slide is based on.")
         levels = {level: box.addButton(level.capitalize(), QMessageBox.ButtonRole.AcceptRole)
                   for level in ("major", "minor", "patch", "overwrite")}
+        if kept:
+            levels["overwrite"].setEnabled(False)
+            box.setInformativeText("Overwrite is not possible: archived decks use the version that "
+                                   f"{', '.join(kept)} {'is' if len(kept) == 1 else 'are'} based on.")
         box.addButton(QMessageBox.StandardButton.Cancel)
         box.setDefaultButton(levels["patch"])
         box.exec()
@@ -1663,7 +1670,7 @@ class CenterColumn(QFrame):
     def _context_for(self, path: Optional[Path], row: Optional[deck_outline.SlideRow]):
         id_slug, version = self._file_slide(path)
         state, deck = self.state, self._shown_deck()
-        if row is not None and (path is None or (id_slug == row.call.id_slug and version == row.call.version)):
+        if row is not None and (path is None or (id_slug == row.call.id_slug and version == row.call.loaded_version)):
             return for_call(state.project, deck, row.call, row.position, language=state.language, frame_number=row.frame_number,
                             occurrence_key=row.key, hidden=row.hidden, outline=state.outline), row, row.title, None
         if path is None:

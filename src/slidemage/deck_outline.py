@@ -133,7 +133,7 @@ def _row(ctx: ProjectContext, slot: deck_language.SlideSlot, key: tuple, positio
         folded_calls=slot.folded,
         related_ids=slot.related_ids,
         unreviewed=f"slides/{call.source_filename}" in unreviewed_paths,
-        not_updated=edited and call.version is None
+        not_updated=edited and call.loaded_version is None
         and slide_protection.manual_reason(ctx, ctx.slides_dir / call.source_filename) is None,
     )
 

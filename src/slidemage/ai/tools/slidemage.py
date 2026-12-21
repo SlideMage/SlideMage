@@ -183,7 +183,7 @@ def list_slides(ctx: ToolContext, args: dict) -> str:
             call = row.call
             flags = [text for flag, text in ((row.lint_error, "lint error"), (row.hidden, f"hidden in {context.view}"),
                                              (row.missing_translation, f"no {context.language} version")) if flag]
-            how = f"\\{call.macro}" + (f" pinned to v{call.version}" if call.version else "") + (
+            how = f"\\{call.macro}" + (f" pinned to v{call.loaded_version}" if call.loaded_version else "") + (
                 f" [{','.join(call.conditions)}]" if call.conditions else "") + (f" steps {call.steps}" if call.steps else "")
             lines.append(f"  {row.position}. {call.id} | {row.title} | slides/{call.source_filename} | {how}"
                          + (f" | {', '.join(flags)}" if flags else ""))

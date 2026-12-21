@@ -54,6 +54,7 @@ class PreviewTarget:
     # The call's 1-based position among the deck's slide calls (deck_context.skeleton): frame_number may be the
     # real frame number instead, which differs once a call before it typesets several frames or none.
     position: Optional[int] = None
+    kept_version: Optional[str] = None      # from the deck's list of slide versions (SlideCall.kept_version)
 
     def __post_init__(self):
         if self.conditions is not None:
@@ -64,9 +65,15 @@ class PreviewTarget:
         return slide_language.bare_id(self.id_slug)
 
     @property
+    def loaded_version(self) -> Optional[str]:
+        """The frozen version it shows: the one the call pins, else the one the deck's list keeps."""
+        return self.version or self.kept_version
+
+    @property
     def source_path(self) -> Path:
         """The slide file this call loads."""
-        name = slide_language.frozen_name(self.id_slug, self.version) if self.version else slide_language.current_name(self.id_slug)
+        version = self.loaded_version
+        name = slide_language.frozen_name(self.id_slug, version) if version else slide_language.current_name(self.id_slug)
         return self.context.slides_dir / name
 
     @property
@@ -113,7 +120,7 @@ def for_call(ctx: project.ProjectContext, deck: Deck, call: SlideCall, position:
     target = PreviewTarget(ctx, call.macro, call.id_slug, call.version, call.conditions, call.steps,
                            position if frame_number is None else frame_number, deck.preamble_text,
                            occurrence_key=occurrence_key, hidden=hidden, presenter_frame_number=presenter_frame,
-                           position=position, deck=deck)
+                           position=position, deck=deck, kept_version=call.kept_version)
     found = deck_context.reasons_for_file(target.source_path)
     if not found:
         return target

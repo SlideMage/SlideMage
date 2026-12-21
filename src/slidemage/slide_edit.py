@@ -184,7 +184,7 @@ def plan_delete(ctx: ProjectContext, id_slug: str, remove_deck_references: bool 
         for deck_path in deck_language.call_files(ctx):
             text = read_text_exact(deck_path)
             new_text, count = deck_editor.remove_call_references(text, id_slug)
-            if count:
+            if new_text != text:
                 plan.texts[deck_path] = (text, new_text)
                 plan.references += count
     bare_id = id_slug.split("-", 1)[0]
@@ -204,7 +204,7 @@ def _plan_call_rewrites(plan: SlideEdit) -> None:
     for deck_path in deck_language.call_files(plan.ctx):
         text = read_text_exact(deck_path)
         new_text, count = deck_editor.rewrite_call_references(text, plan.mapping)
-        if count:
+        if new_text != text:
             plan.texts[deck_path] = (text, new_text)
             plan.references += count
 

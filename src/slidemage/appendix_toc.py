@@ -192,7 +192,8 @@ def generate_appendix_tex(ctx: project.ProjectContext, deck: Deck, template: str
                 if call.source_filename in thumbnails:
                     continue
                 target = preview_target.PreviewTarget(ctx, call.macro, call.id_slug, call.version, call.conditions,
-                                                      call.steps, None, deck.preamble_text)
+                                                      call.steps, None, deck.preamble_text,
+                                                      kept_version=call.kept_version)
                 unit = replace(render_key.unit_for(target, "instructor", language), template=template)
                 record = render_lookup.instructor_reference(dict(resolver=resolver, unit=unit), strict=True)
                 data = resolver.store.page(record, record["pages"]) if record is not None else None

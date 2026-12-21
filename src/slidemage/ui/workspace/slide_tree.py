@@ -55,7 +55,7 @@ class BlockRow:
 def variant_label(call: SlideCall) -> str:
     """The chip on a row: how the deck calls the slide ("" for a plain, live \\slide)."""
     views = "·".join(v[0].upper() for v in call.conditions or ())
-    return {
+    label = {
         "slide": "",
         "slidefinal": "final",
         "omitslide": "omit",
@@ -64,6 +64,7 @@ def variant_label(call: SlideCall) -> str:
         "slideversion": f"v{call.version}",
         "omitslideversion": f"omit v{call.version}",
     }[call.macro]
+    return " · ".join(filter(None, (label, call.kept_version and f"v{call.kept_version}")))
 
 
 def meta_text(row: SlideRow, language: str) -> str:

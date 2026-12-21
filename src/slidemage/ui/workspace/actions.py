@@ -20,7 +20,7 @@ from __future__ import annotations
 import sys
 from dataclasses import replace
 
-from ... import ai_review, languages
+from ... import ai_review, archive, languages
 from ...deck_scan import TAG_MANUAL
 from ...transcript import STUDENT_VERSIONS
 from ..commands import Command, CommandRegistry
@@ -390,6 +390,8 @@ def build_registry(mac: bool = sys.platform == "darwin") -> CommandRegistry:
     add("export_latex", "Export LaTeX…", DECK, lambda w: compile_actions.export_latex(w, w.state.deck),
         meta="self-contained · with media folder", enabled=_active_deck)
     add("archive_deck", "Archive deck…", DECK, lambda w: deck_actions.archive_deck(w, w.state.deck), tone="danger", enabled=_active_deck)
+    add("unarchive_deck", "Unarchive deck…", DECK, lambda w: deck_actions.unarchive_deck(w, w.state.deck),
+        visible=lambda w: w.state.deck is not None and w.state.deck.archived)
     add("create_snapshot", "Create deck snapshot…", DECK, deck_actions.on_create_deck_snapshot)
     add("rerender_deck_previews", "Rerender all previews for this deck", DECK, compile_actions.rerender_deck_previews,
         enabled=_has_deck)
@@ -404,6 +406,9 @@ def build_registry(mac: bool = sys.platform == "darwin") -> CommandRegistry:
     add("refresh_decks", "Refresh decks", DECK, _window("_on_refresh_decks_clicked"))
     add("archived_decks", "Archived decks…", DECK, lambda w: w.topbar.open_deck_menu(archived=True),
         visible=lambda w: any(deck.archived for deck in w.decks))
+    add("lock_archived_decks", "Keep slide versions in archived decks…", DECK, deck_actions.lock_archived_decks,
+        meta="decks archived before SlideMage kept them",
+        visible=lambda w: bool(archive.unlocked_decks(w.decks)))
     add("switch_deck", "Switch deck…", DECK, lambda w: w.topbar.open_deck_menu(), icon="swap_horiz")
 
     # Project --------------------------------------------------------------------------

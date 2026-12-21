@@ -1028,6 +1028,17 @@ def show_course_hint(window) -> None:
         timeout_ms=15000)
 
 
+def schedule_version_lock_offer(window) -> None:
+    """Once per project: lock the decks archived before SlideMage kept slide versions."""
+    QTimer.singleShot(COURSE_HINT_DELAY_MS, partial(offer_version_lock, window))
+
+
+@_logged
+def offer_version_lock(window) -> None:
+    from .deck_actions import lock_archived_decks
+    lock_archived_decks(window, offer=True)
+
+
 def schedule_plugin_update_check(window) -> None:
     """Plugin updates are looked for with the app's own update check and follow its mode; off checks nothing."""
     if updater.get_update_mode() != updater.UPDATE_MODE_OFF:

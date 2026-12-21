@@ -63,10 +63,10 @@ import shutil
 from pathlib import Path
 from typing import Callable, Iterable
 
-from . import ai_review, alt_archive, alt_images, deck_language, languages, library_data, sm_rename
+from . import ai_review, alt_archive, alt_images, deck_language, languages, library_data, sm_rename, version_list
 from .progress import Progress
 from .project import ProjectContext
-from .slide_language import CURRENT_SUFFIX, bare_id, current_name, current_path_for_bare_id
+from .slide_language import CURRENT_SUFFIX, bare_id, current_name, current_path_for_bare_id, frozen_name
 from .tex_source import COMMENT_RE
 
 
@@ -113,6 +113,9 @@ def slide_filenames_in(ctx: ProjectContext, text: str) -> set[str]:
     calls = deck_language.calls_in(text, [], comments=True)
     # Keep explicit pins even when a translation call is folded into another slot.
     used.update(call.source_filename for call in calls)
+    # What an archived deck keeps (version_list), translations included, and the slides themselves.
+    for slug, version in version_list.read(text).items():
+        used.update((frozen_name(slug, version), current_name(slug)))
     for language in languages.project_languages(ctx).codes:
         for slot in deck_language.slots(ctx, calls, language):
             used.add(slot.call.source_filename)

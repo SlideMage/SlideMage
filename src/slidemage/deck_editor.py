@@ -23,11 +23,12 @@ the engine to try the next alternative at the same position.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
+from . import version_list
 from .project import ProjectContext
 from .fileio import Edits, StaleFileError as StaleFileError, read_text_exact, write_texts
 from .deck_scan import DOCUMENT_BEGIN_LINE_RE, DOCUMENT_END_RE, Chapter, Deck, parse_chapters, SECTION_RE, find_decktags
@@ -120,6 +121,7 @@ class SlideCall:
     source: Optional[Path] = None   # the file physically holding the call, for a call a block put in the deck
     block: Optional[str] = None     # the topic block's name, when that file is one
     index: Optional[int] = None     # the call's number within its block's occurrence
+    kept: Mapping[str, str] = field(default_factory=dict, compare=False, repr=False)   # its deck's version_list
 
     @property
     def identity(self) -> tuple[int, int | None]:
@@ -130,11 +132,20 @@ class SlideCall:
         return f"{self.id}-{self.slug}"
 
     @property
+    def kept_version(self) -> Optional[str]:
+        """The version the deck's list (version_list.py) gives this call, which names none itself."""
+        return self.kept.get(self.id_slug) if self.version is None else None
+
+    @property
+    def loaded_version(self) -> Optional[str]:
+        """The frozen version this call loads, pinned or from the deck's list; None: the current file."""
+        return self.version if self.version is not None else self.kept_version
+
+    @property
     def source_filename(self) -> str:
         """The exact slides/ file this call loads."""
-        if self.version is not None:
-            return frozen_name(self.id_slug, self.version)
-        return current_name(self.id_slug)
+        version = self.loaded_version
+        return current_name(self.id_slug) if version is None else frozen_name(self.id_slug, version)
 
     def included_in(self, version: Optional[str]) -> bool:
         """Whether the deck version `version` (one of DEFAULT_CONDITIONS) typesets
@@ -197,6 +208,7 @@ def _editability(text: str, line_start: int, call_start: int, call_end: int, lin
 def parse_slide_calls(deck: Deck, *, match_text: str | None = None) -> list[SlideCall]:
     """Every \\slide{}-family call in this deck's file, in file order."""
     calls: list[SlideCall] = []
+    kept = version_list.read(deck.text)
     for m in SLIDE_CALL_RE.finditer(deck.text if match_text is None else match_text):
         if m.group("sv_idslug") is not None:
             macro, idslug, version, conditions = "slideversion", m.group("sv_idslug"), m.group("sv_version"), None
@@ -251,6 +263,7 @@ def parse_slide_calls(deck: Deck, *, match_text: str | None = None) -> list[Slid
             review_note=wrapper[2] if wrapper else "",
             outer_start=wrapper[0] if wrapper else None,
             outer_end=wrapper[1] if wrapper else None,
+            kept=kept,
         ))
     return calls
 
@@ -288,7 +301,7 @@ def rewrite_call_references(text: str, mapping: dict[str, str]) -> tuple[str, in
             edits.append((start, end, new))
     for start, end, new in reversed(edits):
         text = text[:start] + new + text[end:]
-    return text, len(edits)
+    return version_list.rename(text, mapping), len(edits)
 
 
 def remove_call_references(text: str, id_slug: str) -> tuple[str, int]:
@@ -308,7 +321,7 @@ def remove_call_references(text: str, id_slug: str) -> tuple[str, int]:
             edits.append((call.call_start, call.call_end))
     for start, end in reversed(edits):
         text = text[:start] + text[end:]
-    return text, len(edits)
+    return version_list.change(text, {id_slug: None}) if id_slug in version_list.read(text) else text, len(edits)
 
 
 def is_commented_out(deck_text: str, call: SlideCall) -> bool:

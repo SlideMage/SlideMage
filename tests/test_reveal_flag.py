@@ -93,9 +93,9 @@ def test_taking_the_flag_out_does_not_make_the_slide_look_changed_but_putting_it
     frozen_text = (project.slides_dir / f"{ID}-v1-0-0.tex").read_text(encoding="utf-8")
     reveal_steps.drop_dead_final_flag(project, ID)
     text = current.read_text(encoding="utf-8")
-    assert not slide_versioning._changed_since(frozen_text, text)
-    assert slide_versioning._changed_since(frozen_text, text + "% more\n")
-    assert slide_versioning._changed_since(text, frozen_text)               # adding the flag is a real change
+    assert not slide_versioning.changed_since(frozen_text, text)
+    assert slide_versioning.changed_since(frozen_text, text + "% more\n")
+    assert slide_versioning.changed_since(text, frozen_text)               # adding the flag is a real change
     # plan_update agrees: nothing to make a version of
     with pytest.raises(ValueError, match="has not changed"):
         slide_versioning.update_hint(current, ID, text, "patch")

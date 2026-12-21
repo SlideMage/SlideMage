@@ -1046,7 +1046,8 @@ class BackgroundRenderer:
         deck = next((deck for deck in self._decks() if deck.name == unit.deck), None)
         target = preview_target.PreviewTarget(
             self.ctx, unit.macro, unit.id_slug, unit.version, unit.conditions, None,
-            unit.frame_number, unit.preamble_text, deck=deck, needs_context=(unit.context,) if unit.context else ())
+            unit.frame_number, unit.preamble_text, deck=deck, needs_context=(unit.context,) if unit.context else (),
+            kept_version=slide_language.call_for_slide_path(unit.source_path)[2] if unit.version is None else None)
         return preview_requests.PreviewRequest(target, revision, unit.view, unit.language,
                                               preview_requests.RenderOptions(saved=True, all_steps=True), error)
 
