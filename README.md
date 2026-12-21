@@ -1585,7 +1585,9 @@ nothing to choose. A translation is named, with its decks, as a reminder to
 update it too (it can be opened right after the update). A frozen version opened
 from *Previous versions* has *Make this the current version*: the current
 content is archived as a version first, and the old content comes back under a
-new, higher version number.
+new, higher version number that follows how far back it goes: a patch when only the patch
+number differs (1.2.3 back to 1.2.1 gives 1.2.4), a minor when the minor number differs (1.2.3 back to
+1.1.0 gives 1.3.0), a major when the major number differs (2.0.1 back to 1.4.0 gives 3.0.0).
 
 The tracked version, when there is one, shows in the compiled footer next to
 the slide id -- `(slide id: xyz | v1.2.0 | instructor deck)` (the version's word can be changed in Deck settings) -- for both a

@@ -870,7 +870,8 @@ What matters when touching *this code*:
   never clobbered), and the written text gets the "+". `update_version()` / `plan_update()`
   turn a major / minor / patch choice into the new number (never one that is frozen already),
   write it without "+" and freeze it; `restore_version()` freezes a "+" slide's content as the
-  next patch before restoring. `ui/workspace/source_file.py`'s `prompt_version_level()` is the
+  next patch before restoring; the restore itself is raised from the highest existing version by
+  `restore_level()`: major if the chosen version's major number differs, else minor if its minor differs, else patch. `ui/workspace/source_file.py`'s `prompt_version_level()` is the
   only place that shows a prompt (the Slide versions panel's *Freeze as vX.Y.Z* calls
   `freeze_current()` directly). `SourceFile.write_now()` is the autosave (1.5 s debounce, also on
   file switch, compile and close), paused while the buffer is read-only, in conflict with a
