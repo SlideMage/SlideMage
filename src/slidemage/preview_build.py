@@ -8,7 +8,7 @@ preamble/slide pair has a separate job and an interprocess lock.
 """
 from __future__ import annotations
 
-from contextlib import contextmanager, suppress
+from contextlib import ExitStack, contextmanager, suppress
 import dataclasses
 from collections import deque
 import hashlib
@@ -79,21 +79,27 @@ _ACTIVE = {}
 def active_build(cache: Path, wrapper: Path, cancel=None, *, root: Optional[Path] = None):
     """Reserve paths before mutation; maintenance cannot race a preview process. `root` is the project (or
     background workspace) whose maintenance lock is taken; by default the folder above the wrapper's decks/."""
-    paths = (cache.resolve(), wrapper.resolve())
-    # This lock stays outside removable .build entries. POSIX readers may
-    # compile concurrently; Windows uses its exclusive byte-lock primitive.
+    # This lock stays outside removable .build entries.
     with build_lock(maintenance_lock(root if root is not None else wrapper.parent.parent), shared=True, cancel=cancel):
+        with _reserve(cache, wrapper):
+            yield
+
+
+@contextmanager
+def _reserve(*paths: Path):
+    """Keep these paths from the cleanups of this process."""
+    paths = [path.resolve() for path in paths]
+    with _ACTIVE_LOCK:
+        for path in paths:
+            _ACTIVE[path] = _ACTIVE.get(path, 0) + 1
+    try:
+        yield
+    finally:
         with _ACTIVE_LOCK:
             for path in paths:
-                _ACTIVE[path] = _ACTIVE.get(path, 0) + 1
-        try:
-            yield
-        finally:
-            with _ACTIVE_LOCK:
-                for path in paths:
-                    _ACTIVE[path] -= 1
-                    if not _ACTIVE[path]:
-                        del _ACTIVE[path]
+                _ACTIVE[path] -= 1
+                if not _ACTIVE[path]:
+                    del _ACTIVE[path]
 
 
 def is_active(path: Path) -> bool:
@@ -127,6 +133,7 @@ WRAPPER_PREFIX = '_slidemage_preview-'
 # A background workspace keeps them in its own decks/, outside the project.
 WRAPPER_FOLDER = 'preview-wrappers'
 UNUSED_DAYS = 14
+WORK_DAYS = 40          # of a background workspace: longer than a month, for work that comes round monthly (user, 2026-12-21)
 
 
 def wrapper_dir(ctx: ProjectContext) -> Path:
@@ -195,6 +202,61 @@ def maybe_prune_unused(project_root: Path, build_dir: Path, days=UNUSED_DAYS, *,
     return True
 
 
+@contextmanager
+def _entry_guard(paths, project_root: Path):
+    """Whether one entry (a cache with its wrapper, or a format) may be deleted, held for the time of the deletion.
+
+    A build of this process reserves its own cache and format (compile_cached), so other entries may go while it runs:
+    refusing them all meant that a pass during any render deleted nothing. Without a build of this process the
+    maintenance lock says whether another one is building here; with one it cannot, so then the entry's own lock,
+    which a build holds, does."""
+    paths = [path.resolve() for path in paths]
+    with _ACTIVE_LOCK:
+        if any(active.is_relative_to(path) for path in paths for active in _ACTIVE):
+            yield False
+        elif not _ACTIVE:
+            with build_lock(maintenance_lock(project_root), blocking=False) as acquired:
+                yield acquired
+        else:
+            free = True
+            for lock in (path / 'build.lock' for path in paths):
+                # On Windows an empty one was never locked, and locking would write to it: it would count as just used.
+                if lock.is_file() and (os.name != 'nt' or lock.stat().st_size):
+                    with build_lock(lock, blocking=False) as acquired:
+                        free = free and acquired
+            yield free
+
+
+def _entries(project_root: Path, build_dir: Path) -> list[tuple[Path, ...]]:
+    """The deletable units: (wrapper, its cache) and (format,)."""
+    wrappers = [*(project_root / 'decks').glob(WRAPPER_PREFIX + '*.tex'),
+                *(build_dir / WRAPPER_FOLDER).glob(WRAPPER_PREFIX + '*.tex')]
+    return [*((wrapper, build_dir / 'preview-cache' / wrapper.stem[len(WRAPPER_PREFIX):]) for wrapper in wrappers),
+            *((directory,) for directory in (build_dir / 'preview-formats').glob('*') if directory.is_dir())]
+
+
+def _last_used(entry: tuple[Path, ...]) -> Optional[float]:
+    """When a build last used the entry; None when it is gone."""
+    lock = entry[-1] / 'build.lock'
+    try:
+        # A missing cache alone does not make another root's wrapper old.
+        return (lock if lock.exists() else entry[0]).stat().st_mtime
+    except FileNotFoundError:
+        return None
+
+
+def _delete(entry: tuple[Path, ...], project_root: Path, before: float) -> bool:
+    """Delete the entry unless it is in use or was used after `before`."""
+    with _entry_guard(entry, project_root) as permitted:
+        used = _last_used(entry) if permitted else None
+        if used is None or used > before:
+            return False
+        if len(entry) == 2:
+            entry[0].unlink(missing_ok=True)
+        shutil.rmtree(entry[-1], ignore_errors=True)
+        return True
+
+
 @measure('prune')
 def prune_unused(project_root: Path, build_dir: Path, days=UNUSED_DAYS):
     """Delete preview wrappers, build caches and formats unused for days, skipping running builds.
@@ -202,38 +264,39 @@ def prune_unused(project_root: Path, build_dir: Path, days=UNUSED_DAYS):
     A cached job keeps its wrapper so latexmk's dependency check keeps working, one per slide and preamble.
     Wrappers are in build_dir/WRAPPER_FOLDER, in a background workspace's decks/, and, from before v8.58.0,
     in a project's decks/."""
-    cache_root = build_dir / 'preview-cache'
     limit = time.time() - days * 86400
-    wrappers = [*(project_root / 'decks').glob(WRAPPER_PREFIX + '*.tex'),
-                *(build_dir / WRAPPER_FOLDER).glob(WRAPPER_PREFIX + '*.tex')]
-    for wrapper in wrappers:
-        cache = cache_root / wrapper.stem[len(WRAPPER_PREFIX):]
-        lock = cache / 'build.lock'
-        with cleanup_guard((cache, wrapper), project_root) as permitted:
-            if not permitted:
-                continue
-            try:
-                # A missing cache alone does not make another root's wrapper old.
-                if lock.exists():
-                    if lock.stat().st_mtime > limit:
-                        continue
-                elif wrapper.stat().st_mtime > limit:
-                    continue
-                wrapper.unlink(missing_ok=True)
-            except FileNotFoundError:
-                continue
-            shutil.rmtree(cache, ignore_errors=True)
-    for directory in (build_dir / 'preview-formats').glob('*'):
-        with cleanup_guard((directory,), project_root) as permitted:
-            if not permitted or not directory.is_dir():
-                continue
-            lock = directory / 'build.lock'
-            try:
-                if (lock if lock.exists() else directory).stat().st_mtime > limit:
-                    continue
-            except FileNotFoundError:
-                continue
-            shutil.rmtree(directory, ignore_errors=True)
+    for entry in _entries(project_root, build_dir):
+        used = _last_used(entry)
+        if used is not None and used <= limit:
+            _delete(entry, project_root, limit)
+
+
+def trim(project_root: Path, build_dir: Path, limit_bytes: int) -> int:
+    """Delete the least recently used caches and formats until the rest fits `limit_bytes`, skipping running builds.
+    Returns the size that is left."""
+    found = []
+    for entry in _entries(project_root, build_dir):
+        used = _last_used(entry)
+        if used is not None:
+            found.append((used, _folder_size(entry[-1]), entry))
+    total = sum(size for _used, size, _entry in found)
+    for used, size, entry in sorted(found, key=lambda item: item[0]):
+        if total <= limit_bytes:
+            break
+        if _delete(entry, project_root, used):
+            total -= size
+    return total
+
+
+def _folder_size(folder: Path) -> int:
+    total = 0
+    try:
+        with os.scandir(folder) as listing:
+            for item in listing:
+                total += _folder_size(Path(item.path)) if item.is_dir(follow_symlinks=False) else item.stat().st_size
+    except OSError:
+        pass            # deleted meanwhile
+    return total
 
 
 # latexmk settings of SlideMage's own, for preview builds only (passed with -r after the project's rc files; deck
@@ -360,14 +423,16 @@ def compile_cached(wrapper_text, id_slug, log, *, ctx: ProjectContext, env, canc
         # the precompiled format live in `workspace`; TeX still runs in the project's decks/ folder.
         ctx = dataclasses.replace(ctx, build_dir=workspace / 'build')
     root = workspace if workspace is not None else ctx.root
-    maybe_prune_unused(root, ctx.build_dir, 2 if workspace is not None else UNUSED_DAYS)
+    maybe_prune_unused(root, ctx.build_dir, WORK_DAYS if workspace is not None else UNUSED_DAYS)
     folder = workspace / 'decks' if workspace is not None else wrapper_dir(ctx)
-    with active_build(ctx.build_dir, folder, cancel, root=root):
+    with active_build(ctx.build_dir, folder, cancel, root=root), ExitStack() as reserved:
         preamble, marker, body = wrapper_text.partition(r'\begin{document}')
         format_dir = None
         if marker:
+            format_key = configuration_key(wrapper_text, '', ctx.root, env)
+            reserved.enter_context(_reserve(preview_format.folder(ctx.build_dir, format_key)))
             format_dir = preview_format.ensure(
-                preamble, configuration_key(wrapper_text, '', ctx.root, env),
+                preamble, format_key,
                 project_root=ctx.root, build_dir=ctx.build_dir, env=env, log=log, lock=build_lock, cancel=cancel)
         if format_dir is not None:
             try:
@@ -406,13 +471,14 @@ def _compile_cached(wrapper_text, id_slug, log, *, ctx: ProjectContext, env, key
     jobname = 'preview-' + key
     folder = workspace / 'decks' if workspace is not None else wrapper_dir(ctx)
     wrapper = folder / ('_slidemage_' + jobname + '.tex')
-    cache.mkdir(parents=True, exist_ok=True)
-    (cache / 'build.lock').touch()
-    wrapper.parent.mkdir(parents=True, exist_ok=True)
-    with build_lock(cache / 'build.lock', cancel=cancel):
-        return _compile_reserved(wrapper_text, id_slug, log, ctx=ctx, env=env,
-                                 cache=cache, wrapper=wrapper, jobname=jobname,
-                                 format_dir=format_dir, cancel=cancel, force=force)
+    with _reserve(cache, wrapper):
+        cache.mkdir(parents=True, exist_ok=True)
+        (cache / 'build.lock').touch()
+        wrapper.parent.mkdir(parents=True, exist_ok=True)
+        with build_lock(cache / 'build.lock', cancel=cancel):
+            return _compile_reserved(wrapper_text, id_slug, log, ctx=ctx, env=env,
+                                     cache=cache, wrapper=wrapper, jobname=jobname,
+                                     format_dir=format_dir, cancel=cancel, force=force)
 
 
 def _compile_reserved(wrapper_text, id_slug, log, *, ctx: ProjectContext, env, cache, wrapper, jobname, format_dir=None, cancel=None, force=False):

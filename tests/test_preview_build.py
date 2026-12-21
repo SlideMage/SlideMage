@@ -108,12 +108,71 @@ def test_unused_preview_wrappers_and_formats_are_pruned(tmp_path):
     assert {p.name for p in formats.iterdir()} == {'fresh', 'three-days'}
     preview_build.prune_unused(tmp_path, build, 2)
     assert not retained.exists()
-    with preview_build.active_build(build, decks, root=tmp_path):
+    with preview_build.active_build(build, decks, root=tmp_path), preview_build._reserve(
+            caches / 'decks-fresh', decks / '_slidemage_preview-decks-fresh.tex', formats / 'fresh'):
         preview_build.prune_unused(tmp_path, build, 0)
-        assert (caches / 'decks-fresh').exists() and (formats / 'fresh').exists()
+        # Only what the running build uses stays.
+        assert [p.name for p in caches.iterdir()] == ['decks-fresh'] and [p.name for p in formats.iterdir()] == ['fresh']
+        assert (decks / '_slidemage_preview-decks-fresh.tex').exists() and not list(wrappers.iterdir())
     preview_build.prune_unused(tmp_path, build, 0)
     assert list(caches.iterdir()) == list(formats.iterdir()) == list(wrappers.iterdir()) == []
     assert list(decks.iterdir()) == [real_deck]
+
+
+def work_folder(tmp_path, ages, size=1000):
+    """A background workspace with one cache per age in days."""
+    for name, days in ages.items():
+        cache = tmp_path / 'build' / 'preview-cache' / name
+        cache.mkdir(parents=True)
+        (cache / 'p.pdf').write_bytes(b'x' * size)
+        (cache / 'build.lock').write_bytes(b'\0')
+        wrapper = tmp_path / 'decks' / f'{preview_build.WRAPPER_PREFIX}{name}.tex'
+        wrapper.parent.mkdir(exist_ok=True)
+        wrapper.touch()
+        used = time.time() - days * 86400
+        os.utime(cache / 'build.lock', (used, used))
+    return tmp_path / 'build'
+
+
+def left(build):
+    return {p.name for p in (build / 'preview-cache').iterdir()}
+
+
+def test_a_work_folder_is_pruned_after_40_days_also_while_another_slide_renders(tmp_path):
+    build = work_folder(tmp_path, {'month': 32, 'old': 41, 'rendering': 50, 'locked': 60})
+    cache = build / 'preview-cache'
+    with preview_build.active_build(build, tmp_path / 'decks', root=tmp_path), preview_build._reserve(cache / 'rendering'), \
+            preview_build.build_lock(cache / 'locked' / 'build.lock'):
+        preview_build.prune_unused(tmp_path, build, preview_build.WORK_DAYS)
+        assert left(build) == {'month', 'rendering', 'locked'}
+    preview_build.prune_unused(tmp_path, build, preview_build.WORK_DAYS)
+    assert left(build) == {'month'} and len(list((tmp_path / 'decks').iterdir())) == 1
+
+
+def test_trim_deletes_the_longest_unused_first(tmp_path):
+    build = work_folder(tmp_path, {'a': 1, 'b': 2, 'c': 3, 'd': 4})
+    assert preview_build.trim(tmp_path, build, 10_000) == 4004 and len(left(build)) == 4
+    with preview_build._reserve(build / 'preview-cache' / 'd'):
+        assert preview_build.trim(tmp_path, build, 2100) == 2002
+    assert left(build) == {'a', 'd'}
+
+
+def test_a_build_reserves_its_format_and_its_cache(tmp_path, monkeypatch):
+    seen = {}
+
+    def ensure(_preamble, key, *, build_dir, **_kwargs):
+        folder = preview_build.preview_format.folder(build_dir, key)
+        seen['format'] = folder.resolve() in preview_build._ACTIVE
+
+    def reserved(*_args, cache, wrapper, **_kwargs):
+        seen['cache'] = {cache.resolve(), wrapper.resolve()} <= preview_build._ACTIVE.keys()
+        return 'pdf'
+
+    monkeypatch.setattr(preview_build.preview_format, 'ensure', ensure)
+    monkeypatch.setattr(preview_build, '_compile_reserved', reserved)
+    assert preview_build.compile_cached(r'\begin{document}Text', 'abc', lambda _: None, ctx=ProjectContext.at(tmp_path),
+                                        env={}, workspace=tmp_path / 'work') == 'pdf'
+    assert seen == {'format': True, 'cache': True} and not preview_build._ACTIVE
 
 
 def test_rerun_limit_accepts_only_a_new_clean_pdf(tmp_path, monkeypatch):
