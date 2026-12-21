@@ -1,8 +1,6 @@
 kind: fixed
 reason: direct request: going back to an earlier slide version always made a new minor version, whatever was reverted
 
-TODO(user): the kind above is only a placeholder that passes the check; decide fixed / new / breaking, then delete this line.
-
 `slide_versioning.restore` raised the highest existing version by a minor in every case. It now compares the highest
 existing version (the "+" content just archived counts) with the chosen one through `restore_level()`: a different major
 number gives a major bump, else a different minor number a minor bump, else a patch bump. Missing intermediate files do not
