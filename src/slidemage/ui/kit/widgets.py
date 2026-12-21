@@ -804,7 +804,8 @@ class Chip(ClickFrame):
 
 class ToggleChip(QPushButton):
     """A pill that switches on and off, e.g. one of the views a slide "Appears in". `tone` is a view
-    ("instructor", "during", "after"): on, the chip takes that view's colors. It is a checkable
+    ("instructor", "during", "after"): on, the chip takes that view's colors; "info" makes it blue
+    when on (a filter). It is a checkable
     button: `isChecked`, `setChecked` and `toggled` as usual."""
 
     def __init__(self, text: str, tone: str = "", parent: QWidget | None = None) -> None:

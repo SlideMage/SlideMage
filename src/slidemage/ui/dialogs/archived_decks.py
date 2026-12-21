@@ -107,7 +107,7 @@ class ArchivedDecksSheet(ModalSheet):
         flow = FlowLayout(box)
         self.chips: dict[str, ToggleChip] = {}
         for tag, name, count in tags:
-            chip = ToggleChip(f"{name} ({count})")
+            chip = ToggleChip(f"{name} ({count})", "info")
             chip.setChecked(tag not in off or len(tags) < 2)
             chip.toggled.connect(self._apply_filter)
             self.chips[tag] = chip
