@@ -36,7 +36,7 @@ from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QCheckBox, QFrame, QHBoxLayout, QMessageBox, QSplitter, QSplitterHandle, QVBoxLayout, QWidget)
 
-from ... import app_settings, fileio, deck_editor, deck_language, deck_outline, languages, open_path, preview_build, slide_branch, slide_language, slide_source, slide_usage, slide_versioning
+from ... import app_settings, fileio, deck_editor, deck_language, deck_outline, languages, open_path, preview_build, slide_branch, slide_history, slide_language, slide_source, slide_usage, slide_versioning
 from ... import slide_protection
 from ...ai.tools.slidemage import slide_target
 from ...preview_target import PreviewTarget, for_call, for_path
@@ -773,6 +773,9 @@ class CenterColumn(QFrame):
                 # PartialWriteError includes the kept paths, in publication order.
                 QMessageBox.warning(self.app, title, str(exc))
                 return False
+            slide_history.version_saved(project, [
+                p for p in proposal.backups if p in proposal.edits
+                and not (slide_versioning.parse_marker(proposal.edits[p][1]) or (None, False))[1]])     # no "+" left
             for path, (_, after) in proposal.edits.items():
                 if file := self.source.file_for(path):
                     file.adopt_text(after)

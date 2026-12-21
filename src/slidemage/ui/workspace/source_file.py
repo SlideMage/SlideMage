@@ -18,6 +18,7 @@ conflict bar asks.
 from __future__ import annotations
 
 import sys
+import time
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -31,6 +32,7 @@ from ... import app_settings, latex_help, timing
 from ... import (
     latex_edit,
     latex_lint,
+    slide_history,
     slide_language,
     slide_source,
     slide_templates,
@@ -187,8 +189,11 @@ class SourceFile(Surface):
         self._lint_timer.timeout.connect(self.run_lint)
         self.editor.text_changed.connect(self._lint_timer.start)
         self.run_lint()
-        # Saved a moment after the last keystroke; backed up once per editing session.
+        # Saved a moment after the last keystroke; backed up when an editing session begins, a slide also every minute
+        # after that (_state_due).
         self._backed_up = False
+        self._state_at: Optional[float] = None      # when, and with which text, the last backup was made
+        self._state_text: Optional[str] = None
         self._autosave_timer = QTimer(self)
         self._autosave_timer.setSingleShot(True)
         self._autosave_timer.setInterval(AUTOSAVE_DELAY_MS)
@@ -451,6 +456,12 @@ class SourceFile(Surface):
         if not running:
             self._schedule_autosave()   # what the fix applied meanwhile
 
+    def _state_due(self, text: str) -> bool:
+        """Whether the slide's history (slide_history.py) gets `text`, which this save replaces: at most one state a
+        minute, and not the same text twice in a row. Only slides: what has no versions would keep its states forever."""
+        return (self._state_at is None or time.monotonic() - self._state_at >= slide_history.INTERVAL_S) \
+            and text != self._state_text and slide_versioning.is_current_slide(self.path)
+
     def write_now(self, explicit: bool = False, *, force: bool = False) -> bool:
         """Write the buffer's edits to the file now: the autosave, a flush before another file is
         shown or a run starts, and Ctrl+S (`explicit`, which also emits `saved`, so the Preview
@@ -472,7 +483,8 @@ class SourceFile(Surface):
             # A slide's current file gets the "+", after its version is frozen if it is not yet.
             with timing.span("source.save_slide", file=self.path.name):
                 new_text, backup_path, frozen = slide_versioning.save_slide(
-                    self.app.project, self.path, raw_text, self.eol, previous_text, backup=not self._backed_up)
+                    self.app.project, self.path, raw_text, self.eol, previous_text,
+                    backup=not self._backed_up or self._state_due(previous_text))
         except slide_source.StaleFileError as exc:
             if self.disk_changed() == SAME:
                 self._set_conflict(str(exc))
@@ -482,7 +494,9 @@ class SourceFile(Surface):
             if explicit or isinstance(exc, PartialWriteError):
                 QMessageBox.critical(self.app, "Save failed", f"Could not save {self.path.name}: {exc}")
             return False
-        self._backed_up = True
+        first, self._backed_up = not self._backed_up, True
+        if backup_path is not None:
+            self._state_at, self._state_text = time.monotonic(), previous_text
         if frozen is not None:
             self.app.log(f"Froze {frozen.name}: the version {self.path.name} had before this change")
         self.text = new_text
@@ -492,7 +506,7 @@ class SourceFile(Surface):
             self.editor.patch_text(new_text)
         self.editor.mark_saved()
         self._preview_timer.stop()
-        if backup_path is not None:
+        if backup_path is not None and first:
             self.app.log(f"Saving {self.path.name} as you type (backup: {backup_path.relative_to(self.app.project.root)})")
         if self.on_saved is not None:
             with timing.span("source.on_saved", file=self.path.name):

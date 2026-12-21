@@ -42,7 +42,7 @@ import shiboken6
 from PySide6.QtCore import QThread, QTimer
 from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QLabel, QLineEdit, QMessageBox, QSpinBox, QWidget
 
-from ... import app_settings, diagnostics, preview_build, slide_preview, slide_templates, slide_versioning, updater, version
+from ... import app_settings, diagnostics, preview_build, slide_history, slide_preview, slide_templates, slide_versioning, updater, version
 from ...ai import ai_profile, routes
 from ...plugins import session
 from ...latex_edit import DEFAULT_TAB_WIDTH_CHARS, TAB_WIDTH_SETTING_KEY
@@ -159,6 +159,18 @@ class GeneralTab(Page):
             "When you switch to another slide after editing one in the Source view, and it shows a \"+\" "
             "(changed since its last version), SlideMage asks whether to make the changes a version now. "
             "Off by default: your edits are saved either way."))
+
+        self.history_days = QSpinBox()
+        self.history_days.setRange(slide_history.KEEP_ALWAYS, 3650)
+        self.history_days.setSuffix(" days")
+        self.history_days.setSpecialValueText("Never")
+        self.history_days.setValue(slide_history.days_setting(app.project))
+        self.history_days.valueChanged.connect(
+            lambda days: app_settings.set(app.project, slide_history.DAYS_SETTING_KEY, int(days)))
+        layout.addWidget(Field("Delete autosaved states after", self.history_days))
+        layout.addWidget(caption(
+            "While you edit a slide, SlideMage keeps its earlier texts, one a minute at most. They are deleted this "
+            "long after you saved the edits as a version. States of edits that are not a version yet always stay."))
 
         self.render_changes_check = QCheckBox("Compile decks with the changes not yet made a version")
         self.render_changes_check.setChecked(

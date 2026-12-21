@@ -34,7 +34,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
 
 from ... import alt_images, app_settings, bundled_copies, compat, extension_sync, housekeeping, open_path, project
 from ... import busy, instances, manual_renders, project_access
-from ... import slide_ids, slide_preview, slide_rename, timing, updater
+from ... import slide_history, slide_ids, slide_preview, slide_rename, timing, updater
 from ... import citation_sources, diagnostics, theme_sources, view_themes
 from ... import version as version_mod
 from ...progress import Progress
@@ -478,6 +478,7 @@ def _next_manual_render(window) -> None:
 def sweep_old_renders(window) -> None:
     _fire(slide_preview.sweep_renders, "Sweeping old renders", window.project)
     _fire(housekeeping.prune_render_stores, "Pruning render stores", window.project)
+    _fire(slide_history.prune, "Cleaning up the autosave history", window.project)
 
 
 def bundled_parts(window) -> list:
