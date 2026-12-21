@@ -45,7 +45,7 @@ The window is one workspace for the deck that is open (the last one used, else t
 deck switcher offers the rest). From top to bottom and left to right:
 
 - **Top bar** (`ui/workspace/topbar.py`, menus in `menus.py`): the **deck switcher**
-  (active decks under their group headings, archived decks at the foot), *View as*
+  (active decks under their group headings; the archived ones are in Deck > Archived decks…, `ui/dialogs/archived_decks.py`), *View as*
   **Instructor / During course / After course** and the project's languages (the version and language
   the Preview shows and the slide list judges "hidden" and "no FR version" by; since v0.13.29 the language
   follows the open deck's `\decklanguage`, and another one is a look until the next deck switch), the save state,

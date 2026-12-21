@@ -404,7 +404,7 @@ def build_registry(mac: bool = sys.platform == "darwin") -> CommandRegistry:
     add("add_slide", "Add slide…", DECK, lambda w: w.slide_list.add_slide(), enabled=_has_deck)
     add("import_presentation", "Import PPTX/ODP…", DECK, _window("_on_import_presentation"))
     add("refresh_decks", "Refresh decks", DECK, _window("_on_refresh_decks_clicked"))
-    add("archived_decks", "Archived decks…", DECK, lambda w: w.topbar.open_deck_menu(archived=True),
+    add("archived_decks", "Archived decks…", DECK, deck_actions.show_archived_decks,
         visible=lambda w: any(deck.archived for deck in w.decks))
     add("lock_archived_decks", "Keep slide versions in archived decks…", DECK, deck_actions.lock_archived_decks,
         meta="decks archived before SlideMage kept them",
