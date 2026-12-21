@@ -26,7 +26,7 @@ from PIL import Image
 from . import deck_language, deck_settings, languages, project
 from .deck_editor import SlideCall
 from .deck_scan import Deck
-from .fileio import atomic_write
+from .fileio import atomic_write, mark_used
 
 GRID_ROWS = 4
 GRID_COLS = 5
@@ -205,6 +205,8 @@ def generate_appendix_tex(ctx: project.ProjectContext, deck: Deck, template: str
                         with Image.open(BytesIO(data)) as image:
                             image.resize((304, 171), Image.Resampling.LANCZOS).save(output, format="PNG")
                         atomic_write(png, output.getvalue())
+                    else:
+                        mark_used(png)      # kept while in use (housekeeping.THUMBNAIL_DAYS)
                     thumbnails[call.source_filename] = png
 
     # Clear the last slide's footer so compile import cannot attribute appendix pages to it.

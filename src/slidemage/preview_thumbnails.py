@@ -8,6 +8,7 @@ import time
 from dataclasses import replace
 
 from . import deck_context, deck_editor, deck_language, preview_target, render_evidence, render_lookup, timing
+from .fileio import mark_used
 from .preview_requests import PreviewRequest, SourceRevision
 
 
@@ -37,6 +38,8 @@ def step_thumbnail(ctx, store, record, steps):
         part = path.with_name(path.name + '.part')
         part.write_bytes(render_evidence.webp(data, render_evidence.THUMBNAIL_MAX))
         os.replace(part, path)
+    else:
+        mark_used(path)          # kept while in use (housekeeping.THUMBNAIL_DAYS)
     return path, page, pages
 
 

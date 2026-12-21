@@ -478,6 +478,8 @@ def _next_manual_render(window) -> None:
 def sweep_old_renders(window) -> None:
     _fire(slide_preview.sweep_renders, "Sweeping old renders", window.project)
     _fire(housekeeping.prune_render_stores, "Pruning render stores", window.project)
+    _fire(housekeeping.prune_build, "Pruning old build folders", window.project)
+    _fire(housekeeping.prune_backups, "Pruning old update backups", window.project)
     _fire(slide_history.prune, "Cleaning up the autosave history", window.project)
 
 
