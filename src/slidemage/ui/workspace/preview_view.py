@@ -437,6 +437,7 @@ class PreviewPane(Surface):
     version_overwrite_requested = Signal(str)
     version_level_requested = Signal(str, str)   # id_slug, level
     version_new_slide_requested = Signal(str)
+    version_list_requested = Signal(str)
     page_shown = Signal()                # shown_page() changed: another page, render, step, or none
     _finished = Signal(object)    # a _Job, from the worker thread
     _batch_progressed = Signal(object)
@@ -557,6 +558,7 @@ class PreviewPane(Surface):
         self._versions.overwrite_requested.connect(self.version_overwrite_requested)
         self._versions.level_requested.connect(self.version_level_requested)
         self._versions.new_slide_requested.connect(self.version_new_slide_requested)
+        self._versions.list_requested.connect(self.version_list_requested)
         top.addWidget(self._versions)
         layout.addLayout(top)
         self._page = PageView(lambda: self.app.theme.tokens)

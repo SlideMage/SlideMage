@@ -52,6 +52,7 @@ from .details_view import DetailsPane
 from .preview_view import PreviewPane
 from .source_file import NEW_SLIDE, OVERWRITE, RELOADED, autosave_on, prompt_version_level
 from .source_view import SourcePane
+from . import versions_dialog
 from ...deck_editor import VIEW_INSTRUCTOR, VIEWS
 from .state import MODES, DeckWork, WorkspaceState
 
@@ -248,6 +249,7 @@ class CenterColumn(QFrame):
         self.preview.version_level_requested.connect(lambda slug, level: self.revise(level, [self._current_path(slug)]))
         self.preview.version_overwrite_requested.connect(lambda slug: self.revise(OVERWRITE, [self._current_path(slug)]))
         self.preview.version_revert_requested.connect(lambda slug: self.revise("revert", [self._current_path(slug)]))
+        self.preview.version_list_requested.connect(lambda slug: self.open_versions(self._current_path(slug)))
         self.source.file_requested.connect(self._show_file)
         self.preview.partner_requested.connect(self._open_partner)
         self.tab_strip.activate_requested.connect(self.tabs.activate)
@@ -782,6 +784,42 @@ class CenterColumn(QFrame):
             self._revision_done(kind, proposal, targets, open_after)
             return True
         return False
+
+    def open_versions(self, path: Path) -> None:
+        """The Versions window of the slide whose file (the current one or a version) is `path`; the one that is open
+        for it comes to the front."""
+        if match := slide_language.FROZEN_RE.search(path.name):
+            path = path.with_name(slide_language.current_name(path.name[:match.start()]))
+        for dialog in self.app.findChildren(versions_dialog.VersionsDialog):
+            if dialog.path == path and not dialog.closed:
+                dialog.raise_()
+                dialog.activateWindow()
+                return
+        if path.is_file():
+            versions_dialog.open_versions(self.app, path)
+
+    def go_back_to(self, path: Path, text: str) -> bool:
+        """Give the slide's current file the body of an earlier `text`, as one undo step of the Source view. Its deck
+        and translation headers stay, and what it had goes into the history. Whether it was done."""
+        if reason := slide_protection.manual_reason(self.state.project, path):
+            QMessageBox.information(self.app, "Versions", reason)
+            return False
+        try:
+            file = self.source.buffer_for_edit(path)
+            if file.editor.is_read_only() or not file.write_now(force=True):
+                raise ValueError(f"{path.name} has edits that cannot be saved now.")
+            after = slide_source.editor_text(slide_versioning.reverted_text(file.raw_text, text))[0]
+            if slide_versioning.strip_marker(after) == slide_versioning.strip_marker(file.text):
+                QMessageBox.information(self.app, "Versions", "The slide has exactly this text now.")
+                return False
+            file.keep_present()
+            file.editor.replace_all_text(after)
+            if not file.write_now(explicit=True):
+                raise ValueError(f"{path.name} could not be saved. Undo in the Source view brings the text back.")
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self.app, "Versions", str(exc))
+            return False
+        return True
 
     def _confirm_revision(self, action, cap, paths, title, label):
         current = paths[0]

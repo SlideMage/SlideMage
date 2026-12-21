@@ -462,6 +462,10 @@ class SourceFile(Surface):
         return (self._state_at is None or time.monotonic() - self._state_at >= slide_history.INTERVAL_S) \
             and text != self._state_text and slide_versioning.is_current_slide(self.path)
 
+    def keep_present(self) -> None:
+        """Have the next save keep the text it replaces, whenever the last one was kept."""
+        self._backed_up = False
+
     def write_now(self, explicit: bool = False, *, force: bool = False) -> bool:
         """Write the buffer's edits to the file now: the autosave, a flush before another file is
         shown or a run starts, and Ctrl+S (`explicit`, which also emits `saved`, so the Preview

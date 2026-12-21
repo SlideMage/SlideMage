@@ -1694,7 +1694,9 @@ changes not yet made a version** (off by default) includes them instead.
 
 While you type, a slide's earlier texts are kept in `slides/.backups/<file>/`, one a minute at most, named by time and
 computer (not in git). They are deleted 40 days after the edits were saved as a version (**Settings → General → Delete
-autosaved states after**); states of edits that are not a version yet stay.
+autosaved states after**); states of edits that are not a version yet stay. **Versions**, right of **Save as new** above
+the Preview (also **Slide → Versions…**), lists the slide's saved versions and autosaved states, shows the chosen one
+rendered, compares it with the slide as it is now, and goes back to it; the present text is kept first.
 
 When the changes are worth a version, press **Update version**: it asks how
 significant the change since the last version is -- **Major**, **Minor** or

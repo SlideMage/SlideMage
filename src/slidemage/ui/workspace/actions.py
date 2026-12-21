@@ -354,6 +354,8 @@ def build_registry(mac: bool = sys.platform == "darwin") -> CommandRegistry:
         visible=lambda w: bool(_slide_targets(w)), enabled=_editable_slides)
     add("slide:delete", "Delete slide…", SLIDE, _run_slide("delete"), tone="danger", visible=_one_slide,
         keywords="remove file permanently")
+    add("slide:versions", "Versions…", SLIDE, lambda w: w.center.open_versions(_review_paths(w)[0]),
+        visible=_one_slide, keywords="history autosaved states restore go back")
     add("slide:update_versions", "Update versions…", SLIDE,
         lambda w: w.center.update_selected_versions(), visible=lambda w: len(_slide_targets(w)) > 1)
     add("slide:clear", "Clear selection", SLIDE, _run_slide("clear"), meta="Esc", hint="Esc",
