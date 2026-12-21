@@ -445,6 +445,7 @@ def run(plan: PartialPlan, log: LogCallback, cancel: Optional[CancelToken] = Non
     build.mkdir(parents=True)
     compiler.set_build_dir_active(build, True)
     wrapper = job.deck.path.parent / f"_slidemage_{jobname}-pages_{invocation}.tex"
+    keep = False         # a failed compile keeps its folder for its log (housekeeping.prune_build removes it later)
     try:
         with compiler.wrapper_file(wrapper, wrapper_text(plan)):
             _restore_full_aux(plan, build, None)
@@ -462,10 +463,13 @@ def run(plan: PartialPlan, log: LogCallback, cancel: Optional[CancelToken] = Non
                     raise PartialError("latexmk not found on PATH") from exc
                 if result.stopped:
                     raise PartialError("stopped by user")
+        keep = True              # from here on the caller removes it, or it is a failure's log
         if not result.ok:
             raise PartialError(f"{jobname} (pages) did not compile -- see {result.log_path}")
         return PartialOutput(result.pdf, build, page_infos(result.pdf))
     finally:
+        if not keep:             # stopped, latexmk missing or another error: there is no log to read
+            shutil.rmtree(build, ignore_errors=True)
         compiler.set_build_dir_active(build, False)
 
 

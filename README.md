@@ -345,7 +345,7 @@ SlideMage carries newer versions, it asks on start -- *Update*, *Not now* or
 *Don't ask again for this version* -- and then updates the files changed
 only upstream, adds new ones and removes the ones it no longer ships, after
 copying everything it replaces or removes to
-`.slidemage/backups/<time>/`. Files changed in the project are kept (and
+`.slidemage/backups/<time>/` (deleted after 90 days; the `compat/` backups below are never deleted). Files changed in the project are kept (and
 listed), files deleted in the project stay deleted; new slide ids go into
 `slide_ids.csv`, image descriptions the project doesn't have yet into its
 `media/alt-text.json` (unreviewed ones of replaced images are refreshed). A
@@ -1764,7 +1764,8 @@ never carries them) up to
 the disk limit in **Settings → General → Background previews** (2 GB by default). What LaTeX leaves between two renders of a slide
 counts toward it (it may use what the renders leave free, and a quarter of the limit in any case) and goes after 40 days
 without use. Archiving a deck
-removes the renders only it used. Set `SLIDEMAGE_NO_BACKGROUND_PREVIEWS=1` to keep SlideMage from
+removes the renders only it used. The cache of another project goes after 30 days without use (once its project folder
+is gone, if it has renders), and so do the folders earlier versions kept in `preview-cache` and `previews` there. Set `SLIDEMAGE_NO_BACKGROUND_PREVIEWS=1` to keep SlideMage from
 starting it.
 
 If the file changes on disk while you have edits (Claude Code in the
@@ -3724,6 +3725,10 @@ references and bibliography work. Concurrent requests for the same slide and
 preamble are serialized; each caller gets its own temporary PDF. Failed edits
 never return a previously successful PDF. “Remove temp files” clears these
 builds and their `_slidemage_preview-*` wrappers.
+
+The folder of a failed whole-deck or page compile stays in `.build/` with its log (the message names it) and is removed
+14 days later on the next start; a stopped page compile leaves none. The appendix and step thumbnails in `.build/` go
+after 30 days without use.
 
 **Reveal steps in the Preview.** A slide with reveal steps (overlays) gets a step bar under its page: a slider
 with one tick per step, ‹ › buttons, Alt+← / Alt+→ and, with the bar focused, the arrow keys, Home and End. A slide

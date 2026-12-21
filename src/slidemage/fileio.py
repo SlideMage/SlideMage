@@ -22,6 +22,17 @@ from typing import Any
 _log = logging.getLogger(__name__)
 
 
+def mark_used(path: Path, days: float = 7) -> None:
+    """Note that a kept file is still in use (its modification time), for cleanups that go by age
+    (housekeeping.prune_build); only when it is older than `days`, so a synced project folder does not
+    upload it again on every use. Best-effort."""
+    try:
+        if path.stat().st_mtime < time.time() - days * 86400:
+            os.utime(path)
+    except OSError:
+        pass
+
+
 def text_sha256(text: str) -> str:
     """Hash UTF-8 text; source files are read with universal newlines before hashing."""
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
