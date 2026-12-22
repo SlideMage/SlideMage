@@ -5,13 +5,16 @@
 Free of Qt: the Housekeeping sheet (ui/dialogs/housekeeping.py) shows the counts, the window
 (ui/workspace/maintenance.py) asks and calls the removal. Startup also prunes forgotten caches (render stores,
 cache folders without one, the per-project folders of the old cache roots), build leftovers older than
-BUILD_LEFTOVER_DAYS, thumbnails unused for THUMBNAIL_DAYS and update backups older than BACKUP_DAYS (user, 2026-12-21).
+BUILD_LEFTOVER_DAYS, thumbnails unused for THUMBNAIL_DAYS and update backups older than BACKUP_DAYS (user, 2026-12-21), and the small leftovers (user,
+2026-12-22): cached TikZ and PDF pictures and compile records of decks that are gone, after UNUSED_DAYS; the update
+helper's folders in the temporary folder and unfinished snapshots, after DEAD_DAYS.
 """
 from __future__ import annotations
 
 import os
 import re
 import shutil
+import tempfile
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -19,7 +22,7 @@ from pathlib import Path
 
 from collections.abc import Callable
 
-from . import bundled_copies, compiler, deck_snapshot, preview_build, project
+from . import bundled_copies, compile_records, compiler, deck_scan, deck_snapshot, preview_build, project
 from .progress import Progress
 from .project import ProjectContext
 
@@ -31,8 +34,12 @@ from .project import ProjectContext
 # Age rules (user, 2026-12-21). A failed or stopped compile's folder in .build/ keeps its log, which the error message
 # names, for BUILD_LEFTOVER_DAYS; "Remove temp files" clears it sooner.
 BUILD_LEFTOVER_DAYS = 14
-THUMBNAIL_DAYS = 30            # .build/appendix-thumbs, .build/step-thumbnails: by last use (fileio.mark_used)
-CACHE_DAYS = 30                # cache folders of other projects
+THUMBNAIL_DAYS = 40            # .build/appendix-thumbs, .build/step-thumbnails: by last use (fileio.mark_used)
+CACHE_DAYS = 40                # cache folders of other projects
+# 40 days, longer than a month, for work that comes round monthly (user, 2026-12-22: every 30-day rule became 40).
+UNUSED_DAYS = 40               # cached TikZ and PDF pictures by last use; compile records of decks that are gone
+DEAD_DAYS = 2                  # what only a process that has ended used: no snapshot or update takes days
+SWAP_PREFIX = "slidemage-swap-"     # updater.spawn_folder_swap's folders in the temporary folder
 BACKUP_DAYS = 90               # .slidemage/backups/<time>/: the copies updates replaced; compat/ is never deleted
 THUMBNAIL_DIRS = ("appendix-thumbs", "step-thumbnails")
 KEPT_BACKUP = "compat"         # the user's own files changed by project updates (compat.py)
@@ -220,4 +227,63 @@ def prune_backups(ctx: ProjectContext, now: datetime | None = None) -> int:
             stamp.rmdir()
         except OSError:
             pass
+    return removed
+
+
+def prune_previews(ctx: ProjectContext, now: float | None = None) -> int:
+    """Remove the cached TikZ pictures and rendered PDF pages (the project's `previews/` cache) unused for UNUSED_DAYS
+    days; a reused one is marked (fileio.mark_used), so only those no slide shows any more go. Returns how many."""
+    now = time.time() if now is None else now
+    return sum(_prune_unused_files(folder, now - UNUSED_DAYS * 86400)
+               for folder in (ctx.tikz_previews_dir, ctx.pdf_render_cache_dir) if folder.is_dir() and not folder.is_symlink())
+
+
+def prune_compile_records(ctx: ProjectContext, now: float | None = None) -> int:
+    """Remove the compile records (.build/compile-records/<job>.json and the folder <job>/ beside it) whose deck is
+    gone, neither in decks/ nor archived, once the record is UNUSED_DAYS days old; returns how many went. A record
+    whose job name begins with an existing deck's name stays, so a deck whose name begins another's keeps its own."""
+    folder = compile_records.records_dir(ctx.build_dir)
+    if not folder.is_dir():
+        return 0
+    now = time.time() if now is None else now
+    names = [deck.name for deck in deck_scan.scan_decks(ctx)]
+    removed = 0
+    for record in folder.glob("*.json"):
+        job = record.stem
+        if any(job == name or job.startswith(name + "-") for name in names):
+            continue
+        aux = compile_records.aux_dir(ctx.build_dir, job)
+        try:
+            if max(record.stat().st_mtime, _newest_mtime(aux) if aux.is_dir() else 0) >= now - UNUSED_DAYS * 86400:
+                continue
+        except OSError:
+            continue
+        if aux.is_dir() and not aux.is_symlink():
+            shutil.rmtree(aux, ignore_errors=True)
+        record.unlink(missing_ok=True)
+        removed += not record.exists()
+    return removed
+
+
+def prune_partial_snapshots(ctx: ProjectContext, now: float | None = None) -> int:
+    """Remove the unfinished snapshots (`snapshots/.partial-*`) a crash left, once nothing in them changed for
+    DEAD_DAYS days; returns how many went."""
+    folder = deck_snapshot.snapshots_dir(ctx.root)
+    return _prune_dead(folder.glob(deck_snapshot.PARTIAL_PREFIX + "*") if folder.is_dir() else (), now)
+
+
+def prune_swap_folders(temp_dir: Path | None = None, now: float | None = None) -> int:
+    """Remove the update helper's folders (`slidemage-swap-*` in the temporary folder) once DEAD_DAYS days old: the
+    helper ends as soon as the update is in place. Returns how many went."""
+    base = Path(temp_dir) if temp_dir is not None else Path(tempfile.gettempdir())
+    return _prune_dead(base.glob(SWAP_PREFIX + "*"), now)
+
+
+def _prune_dead(entries, now: float | None) -> int:
+    before = (time.time() if now is None else now) - DEAD_DAYS * 86400
+    removed = 0
+    for entry in entries:
+        if entry.is_dir() and not entry.is_symlink() and _newest_mtime(entry) < before:
+            shutil.rmtree(entry, ignore_errors=True)
+            removed += not entry.exists()
     return removed

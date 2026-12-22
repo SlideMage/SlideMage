@@ -159,3 +159,11 @@ def test_an_unreadable_cleanup_setting_means_24_hours(tmp_path):
     for value in ("soon", -5, None):
         app_settings.set(ctx, slide_preview.RENDER_CLEANUP_SETTING_KEY, value)
         assert slide_preview.render_cleanup_hours(ctx) == 24
+
+
+def test_a_saved_thirty_days_now_means_forty(tmp_path):
+    from slidemage import app_settings
+    from slidemage.project import ProjectContext
+    ctx = ProjectContext.at(tmp_path)
+    app_settings.set(ctx, slide_preview.RENDER_CLEANUP_SETTING_KEY, 720)
+    assert slide_preview.render_cleanup_hours(ctx) == 960 == 40 * 24

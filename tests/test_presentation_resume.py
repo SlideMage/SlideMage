@@ -49,8 +49,8 @@ def test_nothing_is_offered_at_the_start_the_end_when_old_or_unknown():
     assert resume.offer(None, FPS, TITLES, NOW) is None
     assert resume.offer(place(1), FPS, TITLES, NOW) is None
     assert resume.offer(place(6, count=6), FPS, TITLES, NOW) is None
-    assert resume.offer(place(saved=NOW - 31 * DAY), FPS, TITLES, NOW) is None
-    assert resume.offer(place(saved=NOW - 29 * DAY), FPS, TITLES, NOW) == Offer(3, "C")
+    assert resume.offer(place(saved=NOW - 41 * DAY), FPS, TITLES, NOW) is None
+    assert resume.offer(place(saved=NOW - 39 * DAY), FPS, TITLES, NOW) == Offer(3, "C")
     assert resume.offer(place(), [], [], NOW) is None
 
 

@@ -32,7 +32,7 @@ import pymupdf as fitz
 from PIL import Image, ImageChops
 
 from . import alt_blocks, alt_images, compile_log, project
-from .fileio import text_sha256
+from .fileio import mark_used, text_sha256
 from .slide_preview import compile_and_extract, default_preamble
 
 # In the user's cache folder (ctx.tikz_previews_dir), same regeneratable-cache reasoning as
@@ -288,6 +288,7 @@ def ensure_rendered(ctx: project.ProjectContext, reference: str, log: Optional[L
     source_hash = alt_images.tikz_source_hash(options + slide_preamble + definitions + body)
     png_path = _cache_path(ctx, illustration_id, source_hash)
     if png_path.is_file():
+        mark_used(png_path)         # in use: housekeeping.prune_previews leaves it
         return png_path
 
     wrapper_text = _wrapper_text(ctx, illustration_id, options, body, slide_preamble + definitions)

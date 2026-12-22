@@ -16,7 +16,7 @@ from ..ui import layout_settings
 
 STORE_KEY = "presentation_resume"
 MAX_PLACES = 50
-MAX_AGE_DAYS = 30
+MAX_AGE_DAYS = 40      # longer than a month (user, 2026-12-22: every 30-day rule became 40)
 
 
 @dataclass(frozen=True)

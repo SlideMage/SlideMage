@@ -35,7 +35,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
 from ... import alt_images, app_settings, bundled_copies, compat, extension_sync, housekeeping, open_path, project
 from ... import busy, instances, manual_renders, project_access
 from ... import slide_history, slide_ids, slide_preview, slide_rename, timing, updater
-from ... import citation_sources, diagnostics, theme_sources, view_themes
+from ... import citation_sources, diagnostics, render_store, theme_sources, view_themes
 from ... import version as version_mod
 from ...progress import Progress
 from ...plugins import catalog as plugin_catalog
@@ -481,6 +481,11 @@ def sweep_old_renders(window) -> None:
     _fire(housekeeping.prune_build, "Pruning old build folders", window.project)
     _fire(housekeeping.prune_backups, "Pruning old update backups", window.project)
     _fire(slide_history.prune, "Cleaning up the autosave history", window.project)
+    _fire(housekeeping.prune_previews, "Pruning unused TikZ and PDF pictures", window.project)
+    _fire(housekeeping.prune_compile_records, "Pruning compile records of decks that are gone", window.project)
+    _fire(housekeeping.prune_partial_snapshots, "Pruning unfinished snapshots", window.project)
+    _fire(housekeeping.prune_swap_folders, "Pruning the update helper's folders")
+    _fire(render_store.compact_index, "Compacting the render index", window.project)
 
 
 def bundled_parts(window) -> list:
