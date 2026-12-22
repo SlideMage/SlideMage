@@ -259,7 +259,7 @@ def test_the_render_cleanup_offers_never_and_saves_the_choice(tmp_path, qapp):
     app = FakeApp(context)
     sheet = open_sheet(qapp, app)
     combo = sheet.general.cleanup_combo
-    assert [combo.itemData(i) for i in range(combo.count())] == [1, 24, 72, 168, 720, 0]
+    assert [combo.itemData(i) for i in range(combo.count())] == [1, 24, 72, 168, 960, 0]
     assert combo.currentData() == 24
     combo.setCurrentIndex(combo.findData(slide_preview.RENDER_CLEANUP_NEVER))
     assert app_settings.get(context, slide_preview.RENDER_CLEANUP_SETTING_KEY) == 0

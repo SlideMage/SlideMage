@@ -597,3 +597,31 @@ class RenderStore:
 
 def project_id(root: Path) -> str:
     return project.project_id(root)
+
+
+COMPACT_FREE_SHARE = 0.25          # compact the index once this share of it is free pages ...
+COMPACT_MIN_BYTES = 8 * 1024 ** 2   # ... and that is at least this much
+
+
+def compact_index(ctx: project.ProjectContext, local_dir: Optional[Path] = None) -> bool:
+    """Give the free pages of the store's index (index.sqlite) back to the disk (VACUUM): SQLite keeps the room of what
+    was deleted, so the file only grew. Only when a quarter of it and at least 8 MB are free; with a connection of its
+    own, which waits while a render writes. Whether it compacted; a failure (the file in use) leaves it for next time."""
+    root = Path(local_dir) if local_dir is not None else project.render_store_cache_dir(ctx.root)
+    index = root / "index.sqlite"
+    if not index.is_file():
+        return False
+    try:
+        db = sqlite3.connect(str(index), timeout=30)
+        try:
+            size = db.execute("PRAGMA page_size").fetchone()[0]
+            free = db.execute("PRAGMA freelist_count").fetchone()[0] * size
+            total = db.execute("PRAGMA page_count").fetchone()[0] * size
+            if free < COMPACT_MIN_BYTES or free < total * COMPACT_FREE_SHARE:
+                return False
+            db.execute("VACUUM")
+            return True
+        finally:
+            db.close()
+    except sqlite3.Error:
+        return False

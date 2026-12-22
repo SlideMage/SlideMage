@@ -63,7 +63,7 @@ def test_archive_files_moves_only_what_it_is_given(folders, ctx):
     assert (folders / "media" / "gone.png").is_file() and (folders / "slides" / "archive" / slides[0].name).is_file()
 
 
-def test_forgotten_stores_are_removed_only_after_thirty_days(tmp_path):
+def test_forgotten_stores_are_removed_only_after_forty_days(tmp_path):
     ctx = project.ProjectContext.at(tmp_path)
     store = RenderStore(ctx)
     current = store.root
@@ -71,7 +71,7 @@ def test_forgotten_stores_are_removed_only_after_thirty_days(tmp_path):
     stores = current.parent.parent
     assert (current / "project.txt").read_text(encoding="utf-8") == str(ctx.root.resolve())
     (current / "project.txt").unlink()     # even an unmarked old store of the open project stays
-    old = time.time() - 31 * 86400
+    old = time.time() - 41 * 86400
     os.utime(current / "index.sqlite", (old, old))
     for name, age, folder in (("missing-old", old, tmp_path / "missing"),
                               ("missing-recent", time.time(), tmp_path / "missing"),

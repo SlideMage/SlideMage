@@ -60,7 +60,8 @@ RENDER_CLEANUP_SETTING_KEY = "render_cleanup_hours"
 RENDER_CLEANUP_NEVER = 0
 RENDER_CLEANUP_CHOICES = (     # (hours, label) for Settings -> General
     (1, "After 1 hour"), (24, "After 24 hours"), (72, "After 3 days"), (168, "After 1 week"),
-    (720, "After 30 days"), (RENDER_CLEANUP_NEVER, "Never"))
+    (960, "After 40 days"), (RENDER_CLEANUP_NEVER, "Never"))
+RENDER_CLEANUP_RENAMED = {720: 960}      # "After 30 days" became "After 40 days" (user, 2026-12-22)
 RENDER_CLEANUP_DEFAULT_HOURS = RENDER_MAX_AGE // 3600
 
 
@@ -71,6 +72,7 @@ def render_cleanup_hours(ctx: project.ProjectContext) -> int:
         hours = int(app_settings.get(ctx, RENDER_CLEANUP_SETTING_KEY, RENDER_CLEANUP_DEFAULT_HOURS))
     except (TypeError, ValueError, OSError):
         return RENDER_CLEANUP_DEFAULT_HOURS
+    hours = RENDER_CLEANUP_RENAMED.get(hours, hours)
     return hours if hours >= 0 else RENDER_CLEANUP_DEFAULT_HOURS
 
 

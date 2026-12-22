@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from slidemage import compiler, fileio, housekeeping, partial_compile, project
+from slidemage import compile_records, compiler, deck_snapshot, fileio, housekeeping, media_render, partial_compile, project, render_store
 from slidemage.project import ProjectContext
 
 DAY = 86400
@@ -61,14 +61,14 @@ def test_a_reserved_build_folder_stays(tmp_path):
     assert housekeeping.prune_build(ctx) == 1 and not running.exists()
 
 
-def test_thumbnails_go_thirty_days_after_their_last_use(tmp_path):
+def test_thumbnails_go_forty_days_after_their_last_use(tmp_path):
     ctx = ProjectContext.at(tmp_path)
     thumbs = ctx.build_dir / "appendix-thumbs" / "gotham"
     thumbs.mkdir(parents=True)
     steps = ctx.build_dir / "step-thumbnails"
     steps.mkdir()
     old, used, recent, step_old = thumbs / "a.png", thumbs / "b.png", thumbs / "c.png", steps / "k-001.webp"
-    for path, days in ((old, 31), (used, 31), (recent, 29), (step_old, 31)):
+    for path, days in ((old, 41), (used, 41), (recent, 39), (step_old, 41)):
         path.write_bytes(b"png")
         _age(path, days)
     fileio.mark_used(used)
@@ -138,7 +138,7 @@ def test_a_failed_page_compile_keeps_its_log_for_the_age_rule(page_plan, monkeyp
 
 # --- caches ---------------------------------------------------------------------------------------------------------
 
-def test_cache_folders_without_a_render_store_and_old_roots_go_after_thirty_days(tmp_path):
+def test_cache_folders_without_a_render_store_and_old_roots_go_after_forty_days(tmp_path):
     ctx = ProjectContext.at(tmp_path / "Proj")
     base = project.cache_dir()
     current = project.project_cache_dir(ctx.root)
@@ -149,16 +149,16 @@ def test_cache_folders_without_a_render_store_and_old_roots_go_after_thirty_days
     (empty_old / "previews" / "preview-maintenance.lock").touch()
     empty_recent = base / "projects" / "emptyrecent"
     (empty_recent / "previews").mkdir(parents=True)
-    legacy_old = [_folder(base / "preview-cache" / "gone1", 31), _folder(base / "previews" / "gone2", 31)]
-    legacy_recent = _folder(base / "previews" / "recent", 5)
+    legacy_old = [_folder(base / "preview-cache" / "gone1", 41), _folder(base / "previews" / "gone2", 41)]
+    legacy_recent = _folder(base / "previews" / "recent", 35)
     own = [_folder(own_old_pages, 60), _folder(own_old_previews, 60)]
-    _age(empty_old, 31)
+    _age(empty_old, 41)
     _age(current, 60)
     housekeeping.prune_render_stores(ctx)
     assert not empty_old.exists() and not any(p.exists() for p in legacy_old)
     assert empty_recent.is_dir() and legacy_recent.is_dir() and current.is_dir() and all(p.is_dir() for p in own)
     for path in (legacy_recent, *own):
-        _age(path, 31)
+        _age(path, 41)
     other = ProjectContext.at(tmp_path / "Other")
     housekeeping.prune_render_stores(other)      # now judged from another project: all old, the old roots go too
     assert not (base / "preview-cache").exists() and not (base / "previews").exists()
@@ -209,3 +209,94 @@ def test_backups_leave_the_slide_autosave_history_alone(tmp_path):
     housekeeping.prune_backups(ctx)
     housekeeping.prune_build(ctx)
     assert (history / "state.tex").is_file()
+
+
+# --- the small leftovers (user, 2026-12-22) ----------------------------------------------------------------------
+
+def test_tikz_and_pdf_pictures_go_forty_days_after_their_last_use(tmp_path):
+    ctx = ProjectContext.at(tmp_path / "Proj")
+    tikz, pdfs = ctx.tikz_previews_dir, ctx.pdf_render_cache_dir
+    for folder in (tikz, pdfs):
+        folder.mkdir(parents=True)
+    old, failed, recent, old_page = tikz / "a-1.png", tikz / "a-1.failed", tikz / "b-2.png", pdfs / "chart.png"
+    for path, days in ((old, 41), (failed, 41), (recent, 39), (old_page, 41)):
+        path.write_bytes(b"png")
+        _age(path, days)
+    lock = ctx.previews_dir / "preview-maintenance.lock"
+    lock.write_bytes(b"")
+    _age(lock, 400)
+    assert housekeeping.prune_previews(ctx) == 3
+    assert recent.is_file() and lock.is_file() and not any(p.exists() for p in (old, failed, old_page))
+
+
+def test_a_cached_pdf_page_in_use_is_marked(tmp_path):
+    ctx = ProjectContext.at(tmp_path / "Proj")
+    pdf = tmp_path / "chart.pdf"
+    pdf.write_bytes(b"%PDF")
+    _age(pdf, 60)
+    png = media_render.rendered_png_path(ctx, pdf)
+    png.parent.mkdir(parents=True)
+    png.write_bytes(b"png")
+    _age(png, 41)
+    assert media_render.ensure_rendered(ctx, pdf) == png and png.stat().st_mtime > time.time() - DAY
+    assert housekeeping.prune_previews(ctx) == 0
+
+
+def _record(ctx: ProjectContext, job: str, days: float) -> Path:
+    folder = compile_records.records_dir(ctx.build_dir)
+    folder.mkdir(parents=True, exist_ok=True)
+    record = compile_records.record_path(ctx.build_dir, job)
+    record.write_text("{}", encoding="utf-8")
+    aux = _folder(compile_records.aux_dir(ctx.build_dir, job), days)
+    _age(record, days)
+    return aux
+
+
+def test_compile_records_of_decks_that_are_gone_go_after_forty_days(tmp_path):
+    ctx = ProjectContext.at(tmp_path / "Proj")
+    for folder, name in ((ctx.decks_dir, "t-Talk"), (ctx.archive_dir, "t-Old")):
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"{name}.tex").write_text("\\documentclass{beamer}\n", encoding="utf-8")
+    kept = [_record(ctx, "t-Talk-instructor", 100), _record(ctx, "t-Talk-instructor-presenter", 100),
+            _record(ctx, "t-Old-during-course", 100), _record(ctx, "t-Talk-extra-instructor", 100),
+            _record(ctx, "t-Gone-instructor", 39)]
+    gone = _record(ctx, "t-Gone-after-course", 41)
+    assert housekeeping.prune_compile_records(ctx) == 1
+    assert not gone.exists() and not compile_records.record_path(ctx.build_dir, "t-Gone-after-course").exists()
+    assert all(aux.is_dir() for aux in kept)
+
+
+def test_unfinished_snapshots_and_update_helper_folders_go_after_two_days(tmp_path):
+    ctx = ProjectContext.at(tmp_path / "Proj")
+    snapshots = deck_snapshot.snapshots_dir(ctx.root)
+    dead = _folder(snapshots / f"{deck_snapshot.PARTIAL_PREFIX}talk_2026-12-01_10-00", 3)
+    running = _folder(snapshots / f"{deck_snapshot.PARTIAL_PREFIX}talk_2026-12-22_10-00", 1)
+    finished = _folder(snapshots / "talk_2026-12-01_10-00", 300)
+    assert housekeeping.prune_partial_snapshots(ctx) == 1
+    assert not dead.exists() and running.is_dir() and finished.is_dir()
+    temp = tmp_path / "temp"
+    swap_old, swap_new = _folder(temp / "slidemage-swap-abc", 3), _folder(temp / "slidemage-swap-def", 1)
+    other = _folder(temp / "something-else", 300)
+    assert housekeeping.prune_swap_folders(temp) == 1
+    assert not swap_old.exists() and swap_new.is_dir() and other.is_dir()
+
+
+def test_the_render_index_is_compacted_once_a_quarter_of_it_is_free(tmp_path, monkeypatch):
+    import sqlite3
+    root = tmp_path / "store"
+    root.mkdir()
+    index = root / "index.sqlite"
+    db = sqlite3.connect(str(index))
+    db.execute("CREATE TABLE t (x BLOB)")
+    db.executemany("INSERT INTO t VALUES (?)", [(b"x" * 4000,) for _ in range(300)])
+    db.commit()
+    ctx = ProjectContext.at(tmp_path / "Proj")
+    assert not render_store.compact_index(ctx, root)                # nothing free
+    db.execute("DELETE FROM t")
+    db.commit()
+    db.close()
+    full = index.stat().st_size
+    assert not render_store.compact_index(ctx, root)                # free, but less than 8 MB
+    monkeypatch.setattr(render_store, "COMPACT_MIN_BYTES", 1)
+    assert render_store.compact_index(ctx, root) and index.stat().st_size < full / 4
+    assert not render_store.compact_index(ctx, tmp_path / "none")

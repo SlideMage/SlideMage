@@ -115,7 +115,7 @@ def test_housekeeping_prunes_a_forgotten_project_root_and_a_leftover_old_store(t
     ctx = ProjectContext.at(tmp_path / "Proj")
     store = render_store.RenderStore(ctx)
     store.close()
-    old = time.time() - 31 * 86400
+    old = time.time() - 41 * 86400
     gone = project.cache_dir() / "projects" / "gone"
     (gone / "render-store").mkdir(parents=True)
     (gone / "page-images").mkdir()

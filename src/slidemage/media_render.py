@@ -24,6 +24,7 @@ from pathlib import Path
 
 import pymupdf as fitz
 from . import project
+from .fileio import mark_used
 
 
 # In the user's cache folder (ctx.pdf_render_cache_dir), not the project -- a
@@ -53,6 +54,7 @@ def ensure_rendered(ctx: project.ProjectContext, pdf_path: Path) -> Path:
     error, so it isn't swallowed here."""
     png = rendered_png_path(ctx, pdf_path)
     if is_fresh(ctx, pdf_path):
+        mark_used(png)              # in use: housekeeping.prune_previews leaves it
         return png
     ctx.pdf_render_cache_dir.mkdir(parents=True, exist_ok=True)
     try:
