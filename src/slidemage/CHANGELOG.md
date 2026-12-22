@@ -6057,3 +6057,40 @@ back afterward. Tests: `test_archived_versions_gui.py`, `test_archived_decks_gui
 NEW: The question about keeping slide versions in archived decks is easier to find again.
 - The question SlideMage asks at startup now says where you find it later. If you save versions first and cancel, it asks again at the next start.
 - Deck > Archived decks… shows how many decks still change with their slides, and has a button to keep their slide versions.
+
+v1.3.11 (2026-12-22, release of 4 changes): Edit themes from the Project menu, version numbers that follow what you go back to, and tidier caches.
+
+Fixed (direct request: an "Edit themes..." entry in the Project menu, because the theme editor opened only from Help, Extensions): Project > Edit themes... opens a window (ui/dialogs/edit_themes.py, EditThemesSheet) with the project's own themes (Edit),
+the downloaded ones (Copy and edit, or Edit copy when the project has its copy already) and New theme.... The window only
+says what was chosen; WorkspaceWindow._on_edit_themes runs open_theme_editor, copy_theme_to_project or new_theme, the
+functions the Extensions tab uses. The "New theme" questions moved to edit_themes.ask_new_theme, which the settings tab
+(PluginsTab.ask_new_theme) calls too. New command edit_themes (menu, palette, tip). Tests: tests/test_edit_themes_gui.py,
+tests/test_menu_bar_gui.py.
+
+Fixed (direct request: going back to an earlier slide version always made a new minor version, whatever was reverted): `slide_versioning.restore` raised the highest existing version by a minor in every case. It now compares the highest
+existing version (the "+" content just archived counts) with the chosen one through `restore_level()`: a different major
+number gives a major bump, else a different minor number a minor bump, else a patch bump. Missing intermediate files do not
+matter, and the new number is still raised from the highest one, so it is free. Both ways back to a saved version use it
+(Slide versions > Make current and the Versions window's "Go back to this"); Revert and going back to an autosaved state
+make no new version and are unchanged. Tests: `test_restore_version.py`, `test_slide_versions_gui.py`.
+
+Fixed (review of 2026-12-21, "Files that accumulate" items 2 to 4; age rules decided by the user on 2026-12-21): New startup cleanups next to `housekeeping.prune_render_stores`, fired by `maintenance.sweep_old_renders`. `housekeeping.prune_build` removes the compile and snapshot folders in `.build/` (`<job>-<uuid>`, `pages-<job>-<uuid>`, `snapshot-*-<uuid>`) whose newest file is older than 14 days, under `preview_build.cleanup_guard` and never one a running build reserved, and the files in `.build/appendix-thumbs` and `.build/step-thumbnails` unused for 30 days; the preview caches and compile records stay. `fileio.mark_used` freshens a reused thumbnail's time (only when it is older than a week, so a synced project folder does not upload it again). `partial_compile.run` deletes its folder when the page compile was stopped or could not start; a failed one keeps it, with the log the message names, for the age rule.
+
+`prune_render_stores` now also removes another project's cache folder without a render store, and a project's folder in the old roots `preview-cache/` and `previews/`, once nothing in it changed for 30 days (unless a `project.txt` names an existing project), and the old roots once empty. `housekeeping.prune_backups` deletes the parts of `.slidemage/backups/<time>/` older than 90 days that updates replaced (framework, manual, extensions); `compat/` (the user's own files) and folders not named by a time stamp stay. The slides' autosave history (`slides/.backups`) is not touched. Tests: tests/test_accumulating_files.py.
+
+Fixed (direct request: the tags that are on in the Archived decks window were hard to tell from those that are off, above all in dark mode): ToggleChip has a new "info" tone (kit_qss): on, the chip takes the info colors (blue fill, text and border) in both
+themes. The tag chips of the Archived decks window (ui/dialogs/archived_decks.py) use it. Test:
+test_archived_decks_gui.test_the_tag_chips_are_blue_when_on.
+
+NEW: Edit themes from the Project menu, version numbers that follow what you go back to, and tidier caches.
+- The theme editor is one menu entry away.
+- Project > Edit themes... lists your project's themes and the downloaded ones: edit your own, copy a downloaded theme into the project and edit the copy, or make a new theme.
+- Going back to an earlier version of a slide gives the new version a number that fits how far back you went.
+- Going back within the same minor number makes a patch version (1.2.3 back to 1.2.1 gives 1.2.4).
+- Going back across minor or major numbers makes a minor or major version (1.2.3 back to 1.1.0 gives 1.3.0; 2.0.1 back to 1.4.0 gives 3.0.0).
+- Leftover build folders, old thumbnails, unused caches and old update backups no longer pile up.
+- Folders of failed compiles are removed 14 days later; a stopped page compile leaves none.
+- Appendix and step thumbnails go after 30 days without use, caches of other projects after 30 days without use.
+- Backups of framework, manual and extension updates go after 90 days; backups of your own files changed by project updates are kept.
+- The tag filter of the Archived decks window shows clearly which tags are on.
+- Tags that are switched on are now blue, in light and dark mode.
