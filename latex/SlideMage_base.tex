@@ -1974,7 +1974,7 @@
 \newcommand{\SMArtifactEnd}{\ifluatex\pdfextension literal direct{EMC}\fi}
 
 % Per-frame "Image source(s):" auto-footnote (ALT_TEXT_NOTES.md phase 6 step
-% 3). The \includegraphics wrapper further down calls
+% 3). The \includegraphics wrapper and tikzillustration further down call
 % slidemage_alt.recordSource() for every image (decorative or informative --
 % source is independent of role, same reasoning as media/alt-text.json's own
 % ImageEntry.source), accumulating each frame's distinct, order-of-first-
@@ -2296,6 +2296,9 @@
 	\ifluatex
 		\SMAltDecorativefalse
 		\directlua{slidemage_alt.mark("\luaescapestring{tikz:#2}")}%
+		% Whatever the role, as for an image: its source goes into the frame's
+		% "Image source(s):" footnote (\SMEmitImageSourceFootnote above).
+		\directlua{slidemage_alt.recordSource("\luaescapestring{tikz:#2}", "\luaescapestring{\SMDeckLanguage}")}%
 		\ifSMAltDecorative\SMArtifactBegin{/Type /Background}\fi
 	\fi
 	\begin{tikzpicture}[#1]

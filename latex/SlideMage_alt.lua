@@ -207,8 +207,8 @@ end
 -- ---------------------------------------------------------------------------
 -- Unlike short/alt above, source applies regardless of role -- a decorative
 -- Midjourney illustration still needs attribution -- so recordSource() is
--- called unconditionally from the \includegraphics wrapper, for every image,
--- not just informative ones.
+-- called unconditionally from the \includegraphics wrapper and from
+-- tikzillustration (as "tikz:ID"), for every image, not just informative ones.
 --
 -- frame_sources is an ordered list (first-appearance order, matching
 -- reading/content-stream order the same way the alt-text layer already

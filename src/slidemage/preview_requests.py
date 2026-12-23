@@ -398,7 +398,8 @@ class RenderService:
                     dependencies = (prebuilt.dependencies if prebuilt is not None
                                     else deck_context.read_inputs(pdf) or ())
                     source = unit.source_path.resolve()
-                    manifest = renderer.resolver.build_manifest([path for path in dependencies if Path(path).resolve() != source])
+                    manifest = renderer.resolver.build_manifest(
+                        [path for path in dependencies if Path(path).resolve() != source], spec.revision.text)
                     manifest.entries.append([render_key.KIND_PROJECT, source.relative_to(target.context.root.resolve()).as_posix(),
                                              spec.revision.content_hash])
                     manifest.entries.sort()
@@ -431,7 +432,7 @@ class RenderService:
                     kind = getattr(exc, 'kind', None) or (render_store.DETERMINISTIC if str(exc).startswith('Render failed')
                                                        else render_store.TRANSIENT)
                     inputs = list(getattr(exc, 'preview_inputs', ()))
-                    manifest = renderer.resolver.build_manifest(inputs).entries
+                    manifest = renderer.resolver.build_manifest(inputs, spec.revision.text).entries
                     source = unit.source_path.relative_to(target.context.root).as_posix()
                     manifest = [entry for entry in manifest if entry[:2] != [render_key.KIND_PROJECT, source]]
                     manifest.append([render_key.KIND_PROJECT, source, spec.revision.content_hash])

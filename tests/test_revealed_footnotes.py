@@ -151,3 +151,18 @@ def test_the_image_source_line_is_shown_on_every_step(decks):
     assert len(steps) == 2
     assert [bool(shown(page, "Imgsrc")) for page in steps] == [True, True]
     assert len({shown(page, "Imgsrc")[0] for page in steps}) == 1
+
+
+def test_the_drawing_environment_records_its_source():
+    """The compile-free check of the next test: a tikzillustration records its source as \\includegraphics does."""
+    base = (ROOT / "latex" / "SlideMage_base.tex").read_text(encoding="utf-8")
+    start = base.index(f"{BS}newenvironment{{tikzillustration}}")
+    assert f'slidemage_alt.recordSource("{BS}luaescapestring{{tikz:#2}}"' in base[start:base.index(f"{BS}end{{tikzpicture}}", start)]
+
+
+@needs_tex
+def test_the_image_source_line_lists_the_sources_of_drawings(decks):
+    """The sources of tikzillustration drawings: each once, in the drawings' order, on the steps that show them."""
+    steps = decks["geo"].pages["ZG5"]
+    lines = [[line for line in page.get_text().splitlines() if "Image source" in line] for page in steps]
+    assert lines == [["Image source(s): Drawsrc: one."], ["Image source(s): Drawsrc: one. Stepsrc: two."]]

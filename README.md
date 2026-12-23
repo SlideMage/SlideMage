@@ -3448,7 +3448,10 @@ It shows up on the Images page's per-slide list exactly like a real image (as
 `tikz:ID`), with the same role choice, short/long/takeaway/source fields,
 and **Draft…**/**Tune prompt…** buttons — none of that UI needed to change,
 since the page already treats "which images does this slide reference" as
-one flat list of opaque reference strings.
+one flat list of opaque reference strings. Its **source** reaches the slide
+the same way too: it joins the frame's automatic "Image source(s):" footnote
+(see "Describing images" above), whatever the role, so it needs no
+hand-authored `\source{}` either.
 
 Two things work differently under the hood, both because there is no
 file behind a tikz illustration for the rest of the system to read:
