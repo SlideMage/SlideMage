@@ -292,6 +292,10 @@ class TopBar(QWidget):
         self._row_layout.insertWidget(self._row_layout.indexOf(self._save), switch)
         self._apply_density(self._density)
 
+    def host_search(self, search: QWidget) -> None:
+        """Show "Search anywhere" at the end of the bar: for a menu bar outside the window (macOS)."""
+        self._row_layout.addWidget(search)
+
     def _on_dirty_changed(self, dirty: bool) -> None:
         self._update_save_label()
         self._update_density()

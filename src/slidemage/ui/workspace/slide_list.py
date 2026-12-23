@@ -125,7 +125,7 @@ class SlideList(QWidget):
         layout.setSpacing(SPACE.sm)
         self.find = QLineEdit()
         self.find.setObjectName(q.SLIDES_FIND)
-        self.find.setPlaceholderText("Find slide by id or title")
+        self.find.setPlaceholderText("Search deck (slide ID or title)")
         enable_clear_button(self.find)            # the "x" on the right that empties the box
         self.find.textChanged.connect(self._apply_filter)
         self.find.returnPressed.connect(self._go_to_first_match)

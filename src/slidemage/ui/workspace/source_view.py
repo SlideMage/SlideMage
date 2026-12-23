@@ -243,7 +243,7 @@ class SourcePane(Surface):
         bar = Surface()
         row = QHBoxLayout(bar)
         row.setContentsMargins(SPACE.lg, SPACE.xs, SPACE.lg, SPACE.xs)
-        label = QLabel("Frozen version, read-only.")
+        self._frozen_label = label = QLabel("Frozen version, read-only.")
         label.setObjectName(q.SOURCE_NOTE)
         row.addWidget(label)
         row.addStretch(1)
@@ -251,7 +251,7 @@ class SourcePane(Surface):
         self._unlock_button.setToolTip(UNLOCK_TIP)
         self._unlock_button.clicked.connect(self._unlock)
         row.addWidget(self._unlock_button)
-        restore = Button("Make this the current version", "secondary", compact=True)
+        self._restore_button = restore = Button("Make this the current version", "secondary", compact=True)
         restore.setToolTip("Replace the slide's current content with this version. The current content "
                            "is archived first, as a version of its own.")
         restore.clicked.connect(lambda: self._with_file(lambda f: self.restore_requested.emit(f.path)))
@@ -562,6 +562,10 @@ class SourcePane(Surface):
         manual = file.manual_reason if has else None
         frozen = has and file.is_slide and not file.is_current_slide and not manual
         self._frozen_bar.setVisible(frozen)
+        archived = frozen and file.is_archived
+        self._frozen_label.setText("Archived slide, read-only." if archived else "Frozen version, read-only.")
+        self._unlock_button.setVisible(not archived)
+        self._restore_button.setVisible(not archived)
         self._manual_bar.setVisible(bool(manual))
         self._manual_label.setText(manual or "")
         kept = file.kept_reason if has and read_only else ""

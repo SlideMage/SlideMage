@@ -198,3 +198,45 @@ def test_typing_on_discards_the_hits_of_the_old_text_and_closing_stops_the_searc
     assert palette._worker is not None
     palette.hide()
     assert palette._worker is None and not palette._debounce.isActive()
+
+
+def test_archived_slides_are_listed_only_with_the_checkbox(window):
+    palette, root = window.palette, window.project.root
+    archive = root / "slides" / "archive"
+    archive.mkdir(exist_ok=True)
+    live = slide_ids.list_id_slugs(window.project)[0]
+    for name, text in (("zzq-EN-Gone-v1-0-0.tex", "oldzebraword"), ("zzq-EN-Gone-v1-0-2.tex", "newzebraword"),
+                       (f"{live}-v1-0-0.tex", "newzebraword")):          # an old version of a slide still there
+        (archive / name).write_text(rf"\frametitle{{Gone}} {text}", encoding="utf-8")
+    palette.open()
+    palette.input.setText("zebraword")
+    wait_until(lambda: palette._hits_query == "zebraword")
+    assert not palette._hits
+    palette.include_archived.setChecked(True)
+    wait_until(lambda: palette._hits_query == "zebraword")
+    assert [(h.path.name, h.archived) for h in palette._hits] == [("zzq-EN-Gone-v1-0-2.tex", True)]
+    assert any(e.group == TEXT_HITS and e.meta.startswith("archived") for e in palette._entries)
+    palette.input.setText("zzq")
+    entry = next(e for e in palette._entries if e.group == GO_TO_SLIDE)
+    assert (entry.label, entry.meta) == ("zzq-EN-Gone", "archived")
+    palette._run(palette._entries.index(entry))
+    assert window.center.tabs.active.path == archive / "zzq-EN-Gone-v1-0-2.tex"
+    source = window.center.source
+    assert source.current.editor.is_read_only() and source._frozen_label.text() == "Archived slide, read-only."
+    assert source._unlock_button.isHidden() and source._restore_button.isHidden()
+    palette.open()
+    assert palette.include_archived.isChecked()          # kept while the window is open
+    palette.include_archived.setChecked(False)
+    palette.input.setText("zzq")
+    assert not any(e.group == GO_TO_SLIDE for e in palette._entries)
+
+
+def test_search_anywhere_on_the_menu_bar_opens_the_palette(window):
+    search, bar = window.menu_search, window.menuBar()
+    window.resize(1400, 800)
+    wait_until(lambda: search.isVisible() and search.geometry().right() > bar.width() - 20)
+    assert not search.geometry().intersects(window.autosave_switch.geometry())
+    for widget in (search.box, search.label):
+        QTest.mouseClick(widget, Qt.MouseButton.LeftButton)
+        assert window.palette.isVisible()
+        window.palette.hide()

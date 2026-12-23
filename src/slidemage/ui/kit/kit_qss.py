@@ -54,6 +54,7 @@ MENU = "kitMenu"
 MENU_ROW = "kitMenuRow"
 MENU_TEXT = "kitMenuText"
 MENU_META = "kitMenuMeta"
+MENU_SEARCH = "kitMenuSearch"   # "Search anywhere" at the right of the menu bar
 MENU_HEADER = "kitMenuHeader"   # a section title in a menu of the menu bar
 MENU_INDENT = 9                 # px the items of a menu with section headings are set in under them (as in View)
 MENU_TITLE = "kitMenuTitle"     # the first row of a context menu: what the menu is about, on the page shade
@@ -338,6 +339,19 @@ def build_kit_qss(t: Tokens, icons: Mapping[str, str]) -> str:
         QMenuBar::item:pressed {{
             background-color: {t.info_bg};
             color: {t.info_fg};
+        }}
+        QLineEdit#{MENU_SEARCH} {{
+            {font}
+            font-size: {TYPE.small}px;
+            color: {t.text};
+            background-color: {t.bg};
+            border: 1px solid {t.line};
+            border-radius: {RADIUS_SM}px;
+            padding: 0px {SPACE.md}px;
+            min-height: 0px;
+        }}
+        QLineEdit#{MENU_SEARCH}:hover {{
+            background-color: {t.hover};
         }}
         QLabel#{MENU_HEADER} {{
             {font}

@@ -8,7 +8,8 @@ the slides of the open deck and the other slides of the project ("Go to slide"),
 decks ("Go to deck"). From three characters on, the project's source files are searched
 for the text too (slide_search.py) on a worker thread, started a moment after the last key
 and canceled when the text changes, so that typing stays fast. "Ask the chat" sends the text
-to the chat (about the focused slide).
+to the chat (about the focused slide). "Include archived slides" (off at the start, kept
+while the window is open) adds the slides in slides/archive/ to "Go to slide" and the text search.
 
 Keys: ↑ ↓ move, ↵ runs, Esc closes; a click on a row runs it, a click outside closes.
 
@@ -25,7 +26,8 @@ from typing import Optional
 import shiboken6
 from PySide6.QtCore import QEvent, QObject, QTimer, Qt
 from PySide6.QtGui import QKeyEvent, QMouseEvent
-from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QLineEdit, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (QApplication, QCheckBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QScrollArea, QVBoxLayout,
+                               QWidget)
 
 from ... import slide_ids, slide_language, slide_search
 from ...ai import ai_profile
@@ -95,9 +97,10 @@ def command_entries(window, words: list[str]) -> list[Entry]:
     return entries
 
 
-def slide_entries(window, words: list[str], project_slugs: list[str]) -> list[Entry]:
+def slide_entries(window, words: list[str], project_slugs: list[str],
+                  archived: Optional[dict] = None) -> list[Entry]:
     """The slides of the open deck whose id or title match, then the project's other slides
-    whose id-slug does."""
+    whose id-slug does, then those of `archived` (id-slug -> file) that do."""
     entries = []
     state = window.state
     in_deck = set()
@@ -117,6 +120,10 @@ def slide_entries(window, words: list[str], project_slugs: list[str]) -> list[En
                                  lambda s=id_slug: window.open_slide_editor(window.project.slides_dir / slide_language.current_name(s),
                                                                         tab=True),
                                  GROUP_ICONS[GO_TO_SLIDE], "not in this deck"))
+    for id_slug, path in (archived or {}).items():
+        if matches(words, id_slug):
+            entries.append(Entry(GO_TO_SLIDE, id_slug, lambda p=path: window.open_slide_editor(p, line=1, tab=True),
+                                 GROUP_ICONS[GO_TO_SLIDE], "archived"))
     return entries                  # the palette shows MAX_SLIDES of them, or all after Show all
 
 
@@ -130,7 +137,8 @@ def deck_entries(window, words: list[str]) -> list[Entry]:
 def hit_entries(window, hits: list[slide_search.SearchHit]) -> list[Entry]:
     """Every hit; the palette shows MAX_HITS of them, or all after Show all."""
     return [Entry(TEXT_HITS, hit.title, lambda h=hit: window.open_slide_editor(h.path, line=h.line, tab=True),
-                  GROUP_ICONS[TEXT_HITS], f"line {hit.line}", detail=hit.snippet) for hit in hits]
+                  GROUP_ICONS[TEXT_HITS], f"archived · line {hit.line}" if hit.archived else f"line {hit.line}",
+                  detail=hit.snippet) for hit in hits]
 
 
 class CommandPalette(QWidget):
@@ -142,6 +150,7 @@ class CommandPalette(QWidget):
         self._rows: list[MenuRow] = []
         self._current = -1
         self._project_slugs: list[str] = []
+        self._archived: dict = {}            # id-slug -> file, filled while the checkbox is on
         self._hits: list[slide_search.SearchHit] = []
         self._hits_query = ""
         self._expanded: set[str] = set()     # the groups whose Show all was chosen, for the text typed now
@@ -173,6 +182,14 @@ class CommandPalette(QWidget):
         esc.setObjectName(q.PALETTE_KEYS)
         row.addWidget(esc)
         outer.addWidget(head)
+        options = QHBoxLayout()
+        options.setContentsMargins(SPACE.s_2xl, SPACE.md, SPACE.s_2xl, 0)
+        self.include_archived = QCheckBox("Include archived slides")
+        self.include_archived.setFocusPolicy(Qt.FocusPolicy.TabFocus)    # a click leaves the typing where it was
+        self.include_archived.toggled.connect(self._on_include_archived)
+        options.addWidget(self.include_archived)
+        options.addStretch(1)
+        outer.addLayout(options)
         self._scroll = QScrollArea()
         self._scroll.setWidgetResizable(True)
         self._scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -211,6 +228,7 @@ class CommandPalette(QWidget):
     def open(self) -> None:
         self._previous_focus = QApplication.focusWidget()
         self._project_slugs = slide_ids.list_id_slugs(self._window.project)
+        self._read_archived()
         focused = self._window.state.focused_slide
         self._chip.setVisible(focused is not None)
         self._chip.set_text(focused or "")
@@ -220,6 +238,14 @@ class CommandPalette(QWidget):
         self.raise_()
         self.input.setFocus()
         self._refresh()
+
+    def _read_archived(self) -> None:
+        on = self.include_archived.isChecked()
+        self._archived = slide_search.archived_slides(self._window.project.root) if on else {}
+
+    def _on_include_archived(self, _on: bool) -> None:
+        self._read_archived()
+        self._on_text(self.input.text())     # search again, with or without them
 
     def hideEvent(self, event) -> None:
         super().hideEvent(event)
@@ -288,7 +314,7 @@ class CommandPalette(QWidget):
         before = self._entries[self._current] if 0 <= self._current < len(self._entries) else None
         entries = command_entries(self._window, words)
         if words:
-            entries += self._limited(slide_entries(self._window, words, self._project_slugs), MAX_SLIDES, "slides")
+            entries += self._limited(slide_entries(self._window, words, self._project_slugs, self._archived), MAX_SLIDES, "slides")
             entries += deck_entries(self._window, words)
         if self._hits_query == query:
             entries += self._limited(hit_entries(self._window, self._hits), MAX_HITS, "matches")
@@ -390,9 +416,10 @@ class CommandPalette(QWidget):
             return
         self.stop_search()
         root = self._window.project.root
+        archived = self.include_archived.isChecked()
 
         def search(cancel):
-            return slide_search.search_project(query, root, canceled=cancel.is_set)
+            return slide_search.search_project(query, root, canceled=cancel.is_set, archived=archived)
 
         def done(hits, error) -> None:
             if error is not None:
