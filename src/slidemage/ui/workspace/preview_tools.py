@@ -201,6 +201,7 @@ class PreviewTools(QWidget):
             self.pane.set_measure_pages(False)
             return
         page_view = self.pane.page_view
+        page_view.set_zoom_enabled(False)       # the mouse is the tool's
         widget.setParent(page_view)
         widget.setGeometry(page_view.rect())
         widget.show()
@@ -223,6 +224,7 @@ class PreviewTools(QWidget):
         if overlay is not None:
             overlay.hide()
             overlay.deleteLater()
+            self.pane.page_view.set_zoom_enabled(True)
         if key is not None:
             self.buttons[key].set_active(False)
             self.pane.set_measure_pages(False)

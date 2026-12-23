@@ -127,6 +127,8 @@ screenshots.
 - **Left:** the slide list in sections (find, drag and drop, multi-select, *Call as*
   variants, undo); **center:** the focused slide as a page, as source (with lint, Insert,
   Cite, QR, Ask AI to fix), side by side, or as facts (rename, duplicate, delete);
+  hold the mouse button on the page to zoom in, move the mouse to pan and turn the wheel to
+  change the zoom level;
   **right:** one side panel for the slide (used in decks, versions, visibility,
   citations, language, image descriptions, transcript entry, speaker notes) above the AI
   assistant.

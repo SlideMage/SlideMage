@@ -36,7 +36,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal, QTimer
-from PySide6.QtGui import QColor, QImage, QKeySequence, QPainter, QPixmap, QShortcut
+from PySide6.QtGui import QColor, QCursor, QImage, QKeySequence, QPainter, QPen, QPixmap, QShortcut
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from ... import font_fix
@@ -79,6 +79,10 @@ def shortened(title: str) -> str:
     return title if len(title) <= TITLE_MAX else title[:TITLE_MAX - 1].rstrip() + "…"
 PANE_SIDE_MARGIN = SPACE.xl    # the Preview's margin left and right (chips, page, footer)
 PAGE_SIDE_INSET = 8      # the page inside its area, left and right: the shadow's room
+HOLD_ZOOM = 2.0          # how much the page is enlarged while the mouse button is held on it, at the start ...
+HOLD_ZOOM_RANGE = (1.25, 6.0)   # ... and between which levels the wheel changes it meanwhile ...
+HOLD_ZOOM_NOTCH = 1.25   # ... by this factor per notch
+LENS = QPointF(13, 13)   # the middle of the magnifying glass in the zoom cursors
 PROBE_MS = 1500          # idle time before the step bar counts a slide's steps in the background
 SETTLE_MS = 150          # the selection must rest this long before the step bar starts counting the slide's steps
 NEIGHBORS = 4           # slides around the one on show whose steps are counted while the pane is idle
@@ -312,10 +316,62 @@ class _Lifetime:
             _discard_job(self.job)
 
 
+def _drawn_cursor(ratio: float, width: int, *shapes: Callable[[QPainter, Callable[[float], QPen]], None]) -> QCursor:
+    """A cursor of `width` x 32 px drawn in black with a white rim, so that it shows on any slide. Each shape(painter, pen)
+    draws with pens from pen(width). The hot spot is the middle of the lens; `ratio` is the screen's device pixels per
+    logical pixel."""
+    pixmap = QPixmap(round(width * ratio), round(32 * ratio))
+    pixmap.setDevicePixelRatio(ratio)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    for color, grow in ((Qt.GlobalColor.white, 2.5), (Qt.GlobalColor.black, 0)):
+        for shape in shapes:
+            shape(painter, lambda size: QPen(QColor(color), size + grow, Qt.PenStyle.SolidLine,
+                                             Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+    painter.end()
+    return QCursor(pixmap, int(LENS.x()), int(LENS.y()))
+
+
+def _draw_glass(painter: QPainter, pen: Callable[[float], QPen]) -> None:
+    painter.setPen(pen(3.5))
+    painter.drawLine(QPointF(20, 20), QPointF(27, 27))
+    painter.setPen(pen(2))
+    painter.drawEllipse(LENS, 8.5, 8.5)
+    painter.drawLine(LENS - QPointF(4, 0), LENS + QPointF(4, 0))
+    painter.drawLine(LENS - QPointF(0, 4), LENS + QPointF(0, 4))
+
+
+def _draw_wheel_hint(painter: QPainter, pen: Callable[[float], QPen]) -> None:
+    """Right of the glass: a mouse with its wheel, then an arrow up and one down."""
+    painter.setPen(pen(2))
+    painter.drawRoundedRect(QRectF(34, 4, 14, 23), 7, 7)
+    painter.drawLine(QPointF(41, 9), QPointF(41, 13))
+    for tip, end, side in ((5, 13, 9), (26, 18, 22)):
+        painter.drawLine(QPointF(56, tip), QPointF(56, end))
+        painter.drawPolyline([QPointF(52.5, side), QPointF(56, tip), QPointF(59.5, side)])
+
+
+def zoom_cursor(ratio: float = 1.0) -> QCursor:
+    """A magnifying glass with a "+" in it: a press zooms here."""
+    return _drawn_cursor(ratio, 32, _draw_glass)
+
+
+def wheel_cursor(ratio: float = 1.0) -> QCursor:
+    """The same glass in the same place, with a mouse wheel and arrows to its right: while the page is zoomed, the
+    wheel changes the level."""
+    return _drawn_cursor(ratio, 64, _draw_glass, _draw_wheel_hint)
+
+
 class PageView(QWidget):
     """The page: a white 16:9 rectangle with a soft shadow, holding the slide's image,
     or, when there is none, a surface-colored one with a message. `tokens()` gives the
-    theme's colors."""
+    theme's colors.
+
+    While the left mouse button is held on the image, the page shows it enlarged: the spot under the mouse stays under
+    it, moving the mouse pans, corner to corner, and the wheel changes the level (up: closer), which the next hold
+    starts with. A preview tool over the page turns this off
+    (set_zoom_enabled): it relies on the image filling page_rect()."""
 
     wheeled = Signal(int)         # one notch of the mouse wheel: +1 forward (wheel down), -1 back
 
@@ -331,6 +387,80 @@ class PageView(QWidget):
         self.setMinimumSize(PAGE_MIN_WIDTH, 180)
         self.render_button = Button("Render now", "primary", self)
         self.render_button.hide()
+        self._zoom_enabled = True
+        self._zoom_level = HOLD_ZOOM
+        self._zoom_at: Optional[QPointF] = None      # the mouse's place while the button is held on the image
+        self._cursor_kind: Optional[tuple] = None    # (zoom_cursor or wheel_cursor, device pixel ratio), None: the arrow
+        self.setMouseTracking(True)                  # the cursor changes at the page's edge
+
+    # -- hold to zoom ------------------------------------------------------------------
+
+    def set_zoom_enabled(self, enabled: bool) -> None:
+        self._zoom_enabled = enabled
+        self._follow_mouse()
+
+    def _can_zoom(self, point: QPointF) -> bool:
+        return self._zoom_enabled and self.pixmap is not None and self._page_rect().contains(point)
+
+    def _follow_mouse(self, point: Optional[QPointF] = None) -> None:
+        """End a zoom that is no longer possible, and show the cursor for what the mouse can do: the magnifying
+        glass where a press would zoom, with the wheel beside it while zoomed. `point`: the mouse's place, None
+        to ask for it (the page changed under a resting mouse)."""
+        if self._zoom_at is not None and (not self._zoom_enabled or self.pixmap is None):
+            self._zoom_at = None
+            self.update()
+        point = QPointF(self.mapFromGlobal(QCursor.pos())) if point is None else point
+        make = wheel_cursor if self._zoom_at is not None else zoom_cursor if self._can_zoom(point) else None
+        kind = (make, self.devicePixelRatioF()) if make is not None else None
+        if kind == self._cursor_kind:
+            return
+        self._cursor_kind = kind
+        if make is not None:
+            self.setCursor(make(kind[1]))
+        else:
+            self.unsetCursor()
+
+    def _zoom_source(self, page: QRectF) -> QRectF:
+        """The part of the pixmap shown while zoomed: the spot under the mouse keeps its place on the page."""
+        at = self._zoom_at
+        x = min(max((at.x() - page.left()) / page.width(), 0.0), 1.0)
+        y = min(max((at.y() - page.top()) / page.height(), 0.0), 1.0)
+        width, height = self.pixmap.width() / self._zoom_level, self.pixmap.height() / self._zoom_level
+        return QRectF(x * (self.pixmap.width() - width), y * (self.pixmap.height() - height), width, height)
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton and self._can_zoom(event.position()):
+            self._zoom_at = event.position()
+            self._follow_mouse(event.position())
+            self.update()
+            event.accept()
+        else:
+            super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:
+        if self._zoom_at is not None:
+            if event.buttons() & Qt.MouseButton.LeftButton:
+                self._zoom_at = event.position()
+            else:                           # released where this widget did not hear of it (a dialog came up)
+                self._zoom_at = None
+            self.update()
+        self._follow_mouse(event.position())
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton and self._zoom_at is not None:
+            self._zoom_at = None
+            self._follow_mouse(event.position())
+            self.update()
+            event.accept()
+        else:
+            super().mouseReleaseEvent(event)
+
+    def hideEvent(self, event) -> None:
+        self._zoom_at = None
+        super().hideEvent(event)
+
+    # -- what is on the page -----------------------------------------------------------
 
     def show_image(self, pixmap: QPixmap, badge: str = "") -> None:
         if self.pixmap is pixmap and self.badge == badge:
@@ -339,6 +469,7 @@ class PageView(QWidget):
             self._scaled = None
         self.pixmap, self.message, self.badge = pixmap, "", badge
         self.render_button.hide()
+        self._follow_mouse()
         self.update()
 
     def set_review(self, text: str, note: str = "") -> None:
@@ -351,6 +482,7 @@ class PageView(QWidget):
         self.pixmap, self.message, self._scaled, self.badge = None, message, None, ""
         self.render_button.setVisible(can_render)
         self._place_button()
+        self._follow_mouse()
         self.update()
 
     def page_rect(self) -> QRectF:
@@ -389,6 +521,14 @@ class PageView(QWidget):
         self._place_button()
 
     def wheelEvent(self, event) -> None:
+        if self._zoom_at is not None:       # held: the wheel zooms, it does not change the step
+            low, high = HOLD_ZOOM_RANGE
+            level = self._zoom_level * HOLD_ZOOM_NOTCH ** (event.angleDelta().y() / 120)
+            self._zoom_level = min(max(level, low), high)
+            self._zoom_at = event.position()
+            self.update()
+            event.accept()
+            return
         self._wheel += event.angleDelta().y()
         while abs(self._wheel) >= 120:
             self.wheeled.emit(-1 if self._wheel > 0 else 1)
@@ -408,8 +548,11 @@ class PageView(QWidget):
         painter.setBrush(QColor(tokens.paper) if self.pixmap is not None else QColor(tokens.surface))
         painter.drawRoundedRect(page, RADIUS_SM, RADIUS_SM)
         if self.pixmap is not None:
-            scaled = self._scaled_pixmap(page)
-            painter.drawPixmap(page, scaled, QRectF(scaled.rect()))
+            if self._zoom_at is not None:
+                painter.drawPixmap(page, self.pixmap, self._zoom_source(page))
+            else:
+                scaled = self._scaled_pixmap(page)
+                painter.drawPixmap(page, scaled, QRectF(scaled.rect()))
             if self.review[0]:
                 paint_review_mark(painter, page, *self.review)
             if self.badge:
