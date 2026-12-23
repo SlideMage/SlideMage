@@ -140,6 +140,7 @@ def test_the_tool_lies_over_the_page_and_is_told_about_it(tool, tmp_path, monkey
     widget, context = state["widgets"][-1], state["contexts"][-1]
     page_view = view.page_view
     assert widget.parent() is page_view and widget.geometry() == page_view.rect() and widget.isVisible()
+    assert not page_view._zoom_enabled      # holding the mouse button is the tool's, not the page's zoom
     assert view._measure_pages and view._renders.measure_pages
     rect = page_view.page_rect()
     assert context.page_rect() == (rect.x(), rect.y(), rect.width(), rect.height())
