@@ -49,7 +49,7 @@ deck switcher offers the rest). From top to bottom and left to right:
   **Instructor / During course / After course** and the project's languages (the version and language
   the Preview shows and the slide list judges "hidden" and "no FR version" by; since v0.13.29 the language
   follows the open deck's `\decklanguage`, and another one is a look until the next deck switch), the save state,
-  **Preview | Split | Source | Details** and the **Compile PDF** split button.
+  **Preview | Split | Source | Details** and the **Compile deck** split button.
 - **Menu bar** (v8.57, `menus.py` `MENU_BAR`, `build_menu_bar`): File, Edit, View, Project, Deck, Slide, Present, Build, AI
   and Help list the commands people reach for (reworked 2026-11-22; the rest is in the palette and the right-click menus; Deck → Switch deck is a submenu of the decks), each
   menu filled from the registry when it opens. An item shows its key after a tab and binds none; the window's
@@ -57,7 +57,7 @@ deck switcher offers the rest). From top to bottom and left to right:
   Some commands are also in a sheet: snapshot, previews and slide versions under Deck settings → General →
   Maintenance; the .bib file, test slides and project compatibility under Settings → Project; version history and
   the update check under Settings → About.
-- **Compile PDF** compiles the deck for the view chosen in the top bar; its arrow lists
+- **Compile deck** compiles the deck for the view chosen in the top bar; its arrow lists
   every version the old deck table's checkboxes made (Instructor, During course, After
   course, *Multiple views…*, *After course, one PDF per chapter*, *Presenter*), the pages of the
   selected slides, *Pages by number…*, *Several decks…*, *All decks except archive*, the
@@ -188,7 +188,7 @@ deck switcher offers the rest). From top to bottom and left to right:
   and "stopping…", the task card's phase text, the end of an image batch, AI setup's confirmations); the dialogs
   that run or configure AI show the route as a `ModeBadge` under their title (`ai_models.add_route_badge`).
 - **Top bar Tab order** (v8.15.1): Tab (Shift+Tab) follows the bar from left to right -- ⇤ slide list, deck switcher,
-  the AI switch, View as, EN | DE, Preview | Split | Source | Details, Compile PDF and its ▾, Library, ⇥ -- and goes on into the slide list, the center and the assistant (`TopBar._set_tab_order`).
+  the AI switch, View as, EN | DE, Preview | Split | Source | Details, Compile deck and its ▾, Library, ⇥ -- and goes on into the slide list, the center and the assistant (`TopBar._set_tab_order`).
   A segmented control is one stop (**←/→** change it); the deck switcher opens on the current deck with **Enter**,
   **Space** or **↓**, and **Esc** returns to it.
 - **Background previews** (`ui/workspace/background_previews.py`): the dial and the status text beside it both open the

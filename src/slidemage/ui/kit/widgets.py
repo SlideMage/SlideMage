@@ -1532,7 +1532,7 @@ class _SplitPart(_EnterPresses, QPushButton):
 
 class SplitButton(QFrame):
     """Inverse-filled main button plus a caret that opens a PopoverMenu
-    (the "Compile PDF · Instructor ▾" control). `clicked` is the main action;
+    (the "Compile deck · Instructor ▾" control). `clicked` is the main action;
     the caret shows the menu given to set_menu()."""
 
     clicked = Signal()

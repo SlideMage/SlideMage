@@ -39,7 +39,7 @@ def check_readability(ctx: ToolContext, args: dict) -> str:
             report = readability_check.check_deck(ctx.project, deck, context.view, context.language)
         except StalePdf as exc:
             return (f"The compiled PDF of {deck.name} ({context.view}, {context.language}) is not current: {exc}. "
-                    "Compile the deck first (compile_deck, or the user's Compile PDF), then check again.")
+                    "Compile the deck first (compile_deck, or the user's Compile deck button), then check again.")
         except RuntimeError as exc:
             raise ToolError(f"The PDF of {deck.name} could not be read: {exc}") from None
         return f"{deck.name} as {context.view}, {context.language}: " + report.to_text(DECK_SLIDE_LIMIT)

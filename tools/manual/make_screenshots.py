@@ -66,7 +66,7 @@ MANUAL_IMAGES = {
     "save-dialog": ("save-prompt", None),
     "transcript": ("transcript", None),
     "chat": ("chat", (0.782, 0.462, 0.995, 0.99)),
-    "palette": ("palette-search", (0.3175, 0.1145, 0.6825, 0.608)),
+    "palette": ("palette-search", (0.3190, 0.1170, 0.6810, 0.568)),
 }
 
 
