@@ -214,7 +214,7 @@ screenshots.
   **Claude Code default** keeps Claude Code's own model setting. SlideMage serves it
   the focused slide over a local MCP server and blocks edits to protected parts with a hook.
   If `claude` is missing or signed out, an amber card says so and offers to sign in.
-- **Settings** (File → Settings…): General, AI, Presentation, Project, About and Plugins; each tab scrolls when
+- **Settings** (File → Settings…): General, AI, Presentation, Project, Extensions and About; each tab scrolls when
   it does not fit the screen. Since v8.72 the **AI** tab (there only when an AI plugin is installed) is one
   tab with a section per service: Claude's API key, Ollama's models
   (updating, deleting), Prompts (image-description and translation prompts), and sections that plugins add. The

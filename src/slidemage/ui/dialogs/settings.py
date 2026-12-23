@@ -19,10 +19,11 @@
   (ui/dialogs/slide_id_length.py) and the project's deck groups
   (ui/dialogs/settings_deck_groups.py; `SettingsSheet(app, PROJECT, focus=DECK_GROUPS)`, the
   window's `open_deck_groups()`).
-* About: the version, the version history and the check for updates.
 * Extensions: the installed theme and citation format packages, then the plugins: installed (enable, update, remove)
   and the catalog's: ui/dialogs/settings_plugins.py. `SettingsSheet(app, PLUGINS, focus=PLUGIN_LIST)` (the window's
-  `open_plugins()`) opens it at the plugins. Last of SlideMage's own tabs; the plugins' tabs follow it.
+  `open_plugins()`) opens it at the plugins.
+* About: the version, the version history and the check for updates. Last of SlideMage's own tabs; the plugins' tabs
+  follow it.
 The buttons of Project and About close the sheet first, then run their window command (`after`: the window runs
 it when the sheet has closed).
 
@@ -62,7 +63,7 @@ from .slide_id_length import SlideIdSection
 from ..presentation.settings_page import PresentationTab
 
 log = logging.getLogger(__name__)
-GENERAL, AI, PRESENTATION, PROJECT, ABOUT, PLUGINS = range(6)     # the tabs, when the AI tab is there
+GENERAL, AI, PRESENTATION, PROJECT, PLUGINS, ABOUT = range(6)     # the tabs, when the AI tab is there
 # Aliases of old tabs, now sections of the AI tab: the sheet opens on AI scrolled to the section.
 CLOUD, OLLAMA, PROMPTS = 100, 101, 102
 AI_SECTION_ALIASES = {CLOUD: "Anthropic API", OLLAMA: "Ollama", PROMPTS: PROMPTS_KEY}
@@ -500,14 +501,14 @@ class SettingsSheet(ModalSheet):
         self.scrolled_to: str | None = None            # the AI section the sheet scrolled to when it opened
         for label, tab_widget in (("General", self.general), ("AI", self.ai),
                                   ("Presentation", self.presentation), ("Project", self.project_tab),
-                                  ("About", self.about), ("Extensions", self.plugins)):
+                                  ("Extensions", self.plugins), ("About", self.about)):
             if tab_widget is not None:
                 self.add_tab(label, tab_widget, scroll=True)
                 if tab_widget is self.ai:
                     self._ai_area = self._scrolling[-1]
                 elif tab_widget is self.plugins:
                     self._plugins_area = self._scrolling[-1]
-        # The plugins' tabs come last, after Extensions: the indices of SlideMage's own tabs (PROJECT, ...) stay as they are.
+        # The plugins' tabs come last, after About: the indices of SlideMage's own tabs (PROJECT, ...) stay as they are.
         for plugin in session.active():
             for plugin_tab in plugin.contributions.settings_tabs:
                 self.add_tab(plugin_tab.title, self._plugin_page(plugin, plugin_tab), scroll=True)

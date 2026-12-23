@@ -67,7 +67,7 @@ def test_the_settings_tabs_fit_the_screen_and_scroll(qapp):
 
     sheet = open_sheet(qapp)
     tabs = sheet._tabs
-    assert [tabs.tabText(i) for i in range(tabs.count())] == ["General", "AI", "Presentation", "Project", "About", "Extensions"]
+    assert [tabs.tabText(i) for i in range(tabs.count())] == ["General", "AI", "Presentation", "Project", "Extensions", "About"]
     sheet.show()
     qapp.processEvents()
     # Unwrapped notes made the sheet too wide, and a tall General tab hid Close.

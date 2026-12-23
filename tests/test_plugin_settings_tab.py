@@ -626,7 +626,7 @@ def test_opening_for_a_plugin_scrolls_to_the_plugins(app, qapp):
     app.set_dark_mode = app.set_autosave = app.set_tab_width_chars = app.set_hover_help = lambda *args: None
     sheet = SettingsSheet(app, tab=PLUGINS, focus=PLUGIN_LIST)
     assert sheet.current_tab() == PLUGINS
-    assert sheet._tabs.tabText(sheet._tabs.count() - 1) == "Extensions"
+    assert sheet._tabs.tabText(sheet._tabs.currentIndex()) == "Extensions"
     sheet._plugins_area.setFixedHeight(120)
     sheet.show()
     qapp.processEvents()
