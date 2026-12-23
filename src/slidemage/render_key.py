@@ -29,7 +29,8 @@ from enum import Enum
 from pathlib import Path
 from typing import Callable, Optional
 
-from . import citations, compiler, compile_records, deck_language, render_evidence, slide_templates, view_themes
+from . import (alt_blocks, citations, compiler, compile_records, deck_language, render_evidence, slide_templates,
+               view_themes)
 from .dep_hash import HashCache, norm
 from .fileio import text_sha256
 from .preview_target import PreviewTarget, preamble_sha
@@ -44,6 +45,7 @@ RENDER_SCHEMA = 3     # 2: every reveal step (all_steps) whatever the slide rest
 KIND_PROJECT = "project"        # under the project folder: rel path from the root
 KIND_FRAMEWORK = "framework"    # under a LaTeX framework folder (slide_templates.framework_dirs): rel path from it
 KIND_ALT_TEXT = "alt-text"      # a project alt-text file: the hash of its rows for the render's pictures (v8.69.0)
+KIND_DRAWING = "alt-text of "   # + "tikz:ID": the hash of the alt-text.csv rows of a drawing (tikzillustration)
 KIND_MISSING_INPUT = "missing-input"   # a failed run's missing file: retry when it appears in a search folder
 
 _SKIPPED_PARTS = ("luatex-cache", ".build", "slidemage_preview_", "_slidemage_")
@@ -243,8 +245,9 @@ class Resolver:
 
     # -- manifests ---------------------------------------------------------------
 
-    def build_manifest(self, inputs: list[str]) -> Manifest:
-        """The manifest of a finished render from the inputs it recorded (absolute paths)."""
+    def build_manifest(self, inputs: list[str], text: str = "") -> Manifest:
+        """The manifest of a finished render from the inputs it recorded (absolute paths). `text`: the slide's text as
+        rendered, for a caller whose `inputs` leave the slide's file out (it can be an unsaved buffer)."""
         manifest = Manifest()
         seen: set[str] = set()
         tex = []
@@ -281,6 +284,7 @@ class Resolver:
             kind, rel, _sha = entry
             if kind == KIND_PROJECT and Path(rel).name in EVERY_RENDER_READS:
                 entry[:] = [KIND_ALT_TEXT, rel, self._alt_digest(self.ctx.root / rel, manifest.entries)]
+        manifest.entries += self._drawing_entries(manifest.entries, text)
         manifest.entries.sort()
         tex.sort()
         manifest.tex_files = tex
@@ -288,7 +292,7 @@ class Resolver:
         return manifest
 
     def _resolve(self, kind: str, rel: str, frameworks=None) -> Optional[Path]:
-        if kind in (KIND_PROJECT, KIND_ALT_TEXT):
+        if kind in (KIND_PROJECT, KIND_ALT_TEXT) or kind.startswith(KIND_DRAWING):
             return self.ctx.root / rel
         for folder in slide_templates.framework_dirs(self.ctx.root) if frameworks is None else frameworks:
             if (folder / rel).is_file():
@@ -315,6 +319,9 @@ class Resolver:
             if kind == KIND_ALT_TEXT:
                 if self._alt_digest(path, entries, strict=strict) != sha:
                     return rel
+            elif kind.startswith(KIND_DRAWING):
+                if self._drawing_digest(path, kind.removeprefix(KIND_DRAWING), strict=strict) != sha:
+                    return rel
             elif self.hashes.hash(path, verify=strict) != sha:
                 return rel
         return None
@@ -334,6 +341,27 @@ class Resolver:
         rows = {row for name in names for row in by_name.get(name, ())}
         rows |= {row for stem in stems for row in by_stem.get(stem, ())}
         return text_sha256("\n".join(sorted(rows)))
+
+    def _drawing_entries(self, entries: list, text: str) -> list:
+        """One entry for each tikzillustration in `text` and in the .tex files of `entries`. Its row in alt-text.csv
+        (role, source) shapes the page as a picture's does, but there is no file _alt_digest could match it by. The entry
+        names the drawing itself, since lookup() leaves the slide's own entry out."""
+        csv_rel = next((rel for kind, rel, _sha in entries if kind == KIND_ALT_TEXT and rel.endswith(".csv")), None)
+        if csv_rel is None:
+            return []
+        texts = [text]
+        for kind, rel, _sha in entries:
+            if kind == KIND_PROJECT and rel.lower().endswith(".tex"):
+                try:
+                    texts.append((self.ctx.root / rel).read_text(encoding="utf-8", errors="replace"))
+                except OSError:
+                    pass
+        names = {(alt_blocks.TIKZ_PREFIX + found[0]).lower()
+                 for one in texts for found in alt_blocks.referenced_tikz_illustrations(one)}
+        return [[KIND_DRAWING + name, csv_rel, self._drawing_digest(self.ctx.root / csv_rel, name)] for name in names]
+
+    def _drawing_digest(self, path: Path, name: str, *, strict=False) -> str:
+        return text_sha256("\n".join(sorted(self._alt_rows(path, strict=strict)[0].get(name, ()))))
 
     def _alt_rows(self, path: Path, *, strict=False) -> tuple[dict, dict]:
         """The rows of an alt-text file by lower-case file name and by stem, each a JSON string; read once per

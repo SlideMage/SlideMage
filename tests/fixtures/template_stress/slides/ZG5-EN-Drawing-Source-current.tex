@@ -1,0 +1,16 @@
+%% Geometry deck: the "Image source(s)" line of frames whose pictures are tikzillustration drawings. The sources come
+%% from media/alt-text.csv (rows tikz:zg5a-tikz to tikz:zg5c-tikz).
+%% Two drawings share a source, which is listed once; the third is on step 2 only, and so is its source.
+\setSlideVersion{1-0-0}
+\begin{standardframe}{Drawing sources}
+	\begin{tikzillustration}[scale=0.5]{zg5a-tikz}
+		\draw (0,0) rectangle (2,1);
+	\end{tikzillustration}
+	\begin{tikzillustration}[scale=0.5]{zg5b-tikz}
+		\draw (0,0) circle (0.5);
+	\end{tikzillustration}
+	\only<2>{%
+		\begin{tikzillustration}[scale=0.5]{zg5c-tikz}
+			\draw (0,0) -- (1,1);
+		\end{tikzillustration}}
+\end{standardframe}

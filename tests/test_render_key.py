@@ -332,6 +332,27 @@ def test_a_render_depends_only_on_the_alt_texts_of_the_pictures_it_read(ctx, res
     assert resolver.manifest_current(entries) is not None     # matched by file name, whatever the case and folder
 
 
+@pytest.mark.parametrize("slide_in_inputs", [True, False])     # a deck compile's page, the Preview (maybe unsaved text)
+def test_a_render_depends_on_the_alt_texts_of_its_own_drawings(ctx, resolver, store, slide_in_inputs):
+    # A tikzillustration has a row (tikz:ID) but no file: a source saved for it left the preview without the line.
+    header = "image,role,status_en,short_alt_en,source_en,status_de,short_alt_de,source_de\n"
+    rows = "tikz:aaa-tikz,informative,auto,A,{},auto,,\ntikz:bbb-tikz,informative,auto,B,{},auto,,\n"
+    csv_path = write(ctx.root / "media" / "alt-text.csv", header + rows.format("", ""))
+    unit = unit_for(ctx)
+    text = "\\begin{tikzillustration}[x=1cm]{aaa-tikz}\n\\draw (0,0);\n\\end{tikzillustration}\n"
+    slide = write(unit.source_path, text)
+    key, meta = make_record(resolver, unit, [slide, csv_path])
+    if not slide_in_inputs:
+        meta["manifest"] = resolver.build_manifest([str(csv_path)], text).entries
+    store_render(store, key, meta)
+    assert resolver.lookup(unit).state is Freshness.FRESH
+    write(csv_path, header + rows.format("", "Another drawing's"), OLD + 10)
+    assert resolver.lookup(unit).state is Freshness.FRESH     # another slide's drawing: still current
+    write(csv_path, header + rows.format("Own data", ""), OLD + 20)
+    found = resolver.lookup(unit)
+    assert (found.state, found.why) == (Freshness.STALE, "file media/alt-text.csv")
+
+
 def test_put_writes_a_thumbnail_of_the_last_page_within_the_preview_cache_size_and_lists_it(ctx, resolver, store):
     unit = unit_for(ctx)
     write(unit.source_path, "slide")
