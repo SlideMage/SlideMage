@@ -3,22 +3,23 @@
 
 % SlideMage manual, chapter "Working in SlideMage": the command palette
 % (tools/manual/make_screenshots.py, shot palette-search).
-\setSlideVersion{1-0-1}
+\setSlideVersion{1-0-2}
 \begin{standardframe}{Find anything}
 	\small
-	One search box reaches every command, every slide and every file of the project: press \SMCode{Ctrl+K} (or \SMCode{Ctrl+Shift+F}) anywhere in the workspace.
+	One search box reaches every command, slide and file of the project: press \SMCode{Ctrl+K} (or \SMCode{Ctrl+Shift+F}), or click \emph{Search anywhere} on the menu bar.
 	\par
 	\begin{columns}[T,onlytextwidth]
 		\begin{column}{0.54\linewidth}
 			{\setlength{\fboxsep}{0pt}\fcolorbox{c_primary_gray}{white}{\includegraphics[width=\dimexpr0.85\linewidth-0.8pt\relax]{media/screenshot-slidemage-palette.png}}}
 		\end{column}
 		\begin{column}{0.43\linewidth}
-			\shrinklists{2}
+			\shrinklists{3}
 			\begin{itemize}
 				\item Type to filter: commands, slides to go to and, from three characters on, text in slides, deck files and the bibliography
 				\item \SMCode{Up} and \SMCode{Down} move, \SMCode{Enter} runs, \SMCode{Esc} closes
 				\item Empty, it lists all commands with their shortcuts
 				\item A list cut short ends with \emph{Show all}, which lists every match
+				\item \emph{Include archived slides} also finds the slides you have archived; they open read-only
 				\item \emph{Ask the chat} sends your text to the assistant (with an AI plugin)
 			\end{itemize}
 		\end{column}

@@ -311,7 +311,7 @@
       "status": "auto",
       "short": "The Image descriptions page with the correlation chart of the figure slide shown.",
       "long": "The Image descriptions page, open in a tab beside the tab of slide 1y8. Left, in place of the slide list: the heading Image descriptions with a refresh button, the counts 0 reviewed, 0 need re-check, 32 draft and 0 undescribed, the choice Show (All slides with images, 32 slides), the order Deck order (selected) or File order, a field Find slide by id or id-slug, the list of slides from 1ih Describing images to 1j2 Step strip and chapter logo, the model pickers Describe images with (llama3.2-vision:11b) and Translate with (qwen3:8b), and the buttons Draft all and Translate all. Right: the heading 1rb Figure only: figureframe with its file name and the state Draft, unreviewed, an EN or DE switch for the texts, the buttons Draft this slide, Clear draft, Save draft and Save and mark reviewed, the image media/correlation-matrix-example.png with the state Saved, not reviewed and the buttons Tune prompt and Replace image, the choice Informative (selected) or Decorative, and the field Short description (alt text).",
-      "source": "Screenshot of SlideMage 1.3.",
+      "source": "Screenshot of SlideMage 1.4.",
       "takeaway_default": "Images are described on the Image descriptions page.",
       "drafted_by": "claude-sonnet-5.5 (manual build)",
       "used_on": {
@@ -334,8 +334,8 @@
       "role": "informative",
       "status": "auto",
       "short": "SlideMage's workspace with the manual deck open, with fourteen numbered callouts.",
-      "long": "SlideMage's workspace window, light theme. Menu bar with File, Edit, View, Project, Deck, Slide, Present, Build, AI and Help and the AutoSave switch, on. Top bar: the logo, the deck switcher reading slidemage-manual, View as with Instructor (selected), During course and After course, the language choice EN (selected) and DE, the status Saved, the choice Preview (selected), Split, Source and Details, the dark button Compile deck PDF Instructor with an arrow, and the Library icon. Left column: the field Find slide by id or title, the row Filter with the buttons Not reviewed and Not updated, the row Sections with the buttons Expand all and Collapse all, and the slide list with a thumbnail, number, ID, language and title per row and the section headings Accessibility and Frame types; the slide 1y8 The default frame: standardframe is selected. Middle: a tab with that slide's ID and title, the chip EN, the version buttons (back to 1.0.0, overwrite 1.0.0, 1.0.1, 1.1.0, 2.0.0, Save as new), the page of the slide with a title bar, a paragraph, a bullet list and its LaTeX source, a line reading Instructor, EN, v1.0.0, the slide's ID and title with the button Render this slide Instructor EN and its arrow, and the dial and status of the background previews. Right column: the panel Used in decks, listing slidemage-manual with the note that edits to the current version reach every deck that follows it, and under it the AI assistant with the choice Local (selected) or Cloud, the scope This slide or Whole deck, the button Check readability, three suggestions, a message field, the choice Ask before edits, the button Send and the model qwen3:8b, Ollama.",
-      "source": "Screenshot of SlideMage 1.3.",
+      "long": "SlideMage's workspace window, light theme. Menu bar with File, Edit, View, Project, Deck, Slide, Present, Build, AI and Help, the AutoSave switch, on, and at its right end the box Search anywhere. Top bar: the logo, the deck switcher reading slidemage-manual, View as with Instructor (selected), During course and After course, the language choice EN (selected) and DE, the status Saved, the choice Preview (selected), Split, Source and Details, the dark button Compile deck Instructor with an arrow, and the Library icon. Left column: the field Search deck (slide ID or title), the row Filter with the buttons Not reviewed and Not updated, the row Sections with the buttons Expand all and Collapse all, and the slide list with a thumbnail, number, ID, language and title per row and the section headings Accessibility and Frame types; the slide 1y8 The default frame: standardframe is selected. Middle: a tab with that slide's ID and title, the chip EN, the version buttons (back to 1.0.0, overwrite 1.0.0, 1.0.1, 1.1.0, 2.0.0, Save as new, Versions), the page of the slide with a title bar, a paragraph, a bullet list and its LaTeX source, a line reading Instructor, EN, v1.0.0, the slide's ID and title with the button Render slide Instructor EN and its arrow, and the dial and status of the background previews. Right column: the panel Used in decks, listing slidemage-manual with the note that edits to the current version reach every deck that follows it, and under it the AI assistant with the choice Local (selected) or Cloud, the scope This slide or Whole deck, the button Check readability, three suggestions, a message field, the choice Ask before edits, the button Send and the model qwen3:8b, Ollama.",
+      "source": "Screenshot of SlideMage 1.4.",
       "takeaway_default": "The workspace shows one deck: slide list, focused slide, panel and assistant.",
       "drafted_by": "claude-sonnet-5.5 (manual build)",
       "used_on": {
@@ -346,8 +346,8 @@
       "role": "informative",
       "status": "auto",
       "short": "The command palette after typing source.",
-      "long": "A search box with the focused slide's ID 1y8 and the text source, and the entries found, in groups: View and build, Show Source; Slide 1y8, Open source; Deck, Edit deck source; Go to slide, 1nz Footnotes, sources, citations; Chat, Ask the chat source with the model qwen3:8b local. At the foot the hints up and down move, enter run, esc close.",
-      "source": "Screenshot of SlideMage 6.0.",
+      "long": "A search box with the focused slide's ID 1y8 and the text source, below it the checkbox Include archived slides, not ticked, and the entries found, in groups: View and build with Show Source, Save source, Find in source and Replace in source, the last three with their shortcuts; Slide 1y8 with Source; Deck with Source; Go to slide with 1b6 Preview, source and split and 1nz Footnotes, sources, citations.",
+      "source": "Screenshot of SlideMage 1.4.",
       "takeaway_default": "The palette finds commands, slides and text with one search box.",
       "drafted_by": "claude-sonnet-5.5 (manual build)",
       "used_on": {
@@ -395,7 +395,7 @@
       "status": "auto",
       "short": "The Source view with the LaTeX source of the standardframe demo slide.",
       "long": "The workspace with Source chosen at the top. In the middle column: the file name 1y8-EN-Standardframe-current.tex, a magnifier and a spelling button, the dark button Update version with an arrow, a row of formatting buttons (italic, bold, underline, monospace, percent sign, Footnote, Color, Fontsize, Insert, Cite, Tools), the lint line No problems found with the button Ask AI to fix, the folded line Show 2-line header comment, and the LaTeX source with line numbers and syntax coloring. Slide list on the left, panel and AI assistant on the right.",
-      "source": "Screenshot of SlideMage 1.3.",
+      "source": "Screenshot of SlideMage 1.4.",
       "takeaway_default": "The Source view edits the slide's LaTeX with a toolbar and a lint line.",
       "drafted_by": "claude-sonnet-5.5 (manual build)",
       "used_on": {
@@ -406,8 +406,8 @@
       "role": "informative",
       "status": "auto",
       "short": "The slide list with three slides selected and the selection bar below it.",
-      "long": "The left column of the workspace: the field Find slide by id or title, the row Filter with the buttons Not reviewed and Not updated, the row Sections with the buttons Expand all and Collapse all, then rows of slides, each with a thumbnail, the number, the ID and language, such as 33 1kg EN, and the title, such as Getting slides out. Three rows (Getting slides out, Compiling single pages, Options and other formats) are highlighted as selected, the first with an outline. Below them Presenting, Safety nets, Logs and problem reports, and the section heading Plugins with the count 6. At the bottom the selection bar: 3 slides selected, Select all, a close button, the dark button Hide in Instructor, the button More and a bin button. Five numbered callouts mark the find field, the filter, a row, the selection bar and a section heading.",
-      "source": "Screenshot of SlideMage 1.3.",
+      "long": "The left column of the workspace: the field Search deck (slide ID or title), the row Filter with the buttons Not reviewed and Not updated, the row Sections with the buttons Expand all and Collapse all, then rows of slides, each with a thumbnail, the number, the ID and language, such as 33 1kg EN, and the title, such as Getting slides out. Three rows (Getting slides out, Compiling single pages, Options and other formats) are highlighted as selected, the first with an outline. Below them Presenting, Safety nets, Logs and problem reports, and the section heading Plugins with the count 6. At the bottom the selection bar: 3 slides selected, Select all, a close button, the dark button Hide in Instructor, the button More and a bin button. Five numbered callouts mark the search field, the filter, a row, the selection bar and a section heading.",
+      "source": "Screenshot of SlideMage 1.4.",
       "takeaway_default": "The slide list: find, rows with their status, selection and sections.",
       "drafted_by": "claude-sonnet-5.5 (manual build)",
       "used_on": {
@@ -417,9 +417,9 @@
     "media/screenshot-slidemage-slide-preview.png": {
       "role": "informative",
       "status": "auto",
-      "short": "The Preview view: a rendered slide, with the version buttons above and the Render this slide button below.",
-      "long": "The middle column in Preview: the chip EN at the top left, the version buttons at the top right (back to 1.0.0, overwrite 1.0.0, 1.0.1, 1.1.0, 2.0.0 and, grayed out, Save as new), the rendered slide The default frame: standardframe with its explanatory text, bullet list and LaTeX source, a blue line reading Instructor, EN, v1.0.0, below it the slide's ID 1y8, its title and the dark button Render this slide Instructor EN with an arrow, and at the foot a dial reading 0 with the status Preview rendering paused, 219 left.",
-      "source": "Screenshot of SlideMage 1.3.",
+      "short": "The Preview view: a rendered slide, with the version buttons above and the Render slide button below.",
+      "long": "The middle column in Preview: the chip EN at the top left, the version buttons at the top right (back to 1.0.0, overwrite 1.0.0, 1.0.1, 1.1.0, 2.0.0, the grayed-out Save as new, and Versions), the rendered slide The default frame: standardframe with its explanatory text, bullet list and LaTeX source, a blue line reading Instructor, EN, v1.0.0, below it the slide's ID 1y8, its title and the dark button Render slide Instructor EN with an arrow, and at the foot a dial reading 0 with the status Preview rendering paused, 219 left.",
+      "source": "Screenshot of SlideMage 1.4.",
       "takeaway_default": "Preview shows the slide as a picture; Render makes a fresh one.",
       "drafted_by": "claude-sonnet-5.5 (manual build)",
       "used_on": {

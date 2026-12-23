@@ -660,6 +660,11 @@ def test_refresh_tool_publishes_saved_artifact_through_gui_workspace(pane, gui_w
         assert view.model.adhoc.text == 'new unsaved revision'
 
 
+def test_the_render_button_names_the_view_and_language(pane):
+    view, _target, _path = pane
+    assert view._render.text() == f"Render slide · Instructor · {view.language}"
+
+
 @pytest.mark.parametrize('saved', [True, False])
 def test_ui_all_views_captures_context_and_source_before_worker(pane, gui_workspace, monkeypatch, saved):
     view, target, path = pane

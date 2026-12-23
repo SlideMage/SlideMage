@@ -189,7 +189,7 @@ def test_top_bar_densities_fit_the_available_width_and_grow_back(topbar, window,
         short = density != "full"
         assert bar._view_as.isHidden() == short
         assert bar._save.text() == ("●" if density == "tiny" else "Saved")
-        assert bar._compile.text() == ("Compile" if short else "Compile deck PDF · Instructor")
+        assert bar._compile.text() == ("Compile" if short else "Compile deck · Instructor")
         assert bar._deck_button.text() == MANUAL.name or (density == "tiny" and bar._deck_button.text().endswith("…"))
         for control in (bar._views, bar._languages, bar._modes, bar._compile):
             assert control.width() >= control.minimumSizeHint().width()
@@ -214,7 +214,7 @@ def test_narrow_top_bar_keeps_hidden_text_and_images_reachable(topbar, window, q
     assert bar._save.text() == "●" and bar._save.toolTip() == "Unsaved changes"
     window.state.set_dirty(False)
     assert bar._save.text() == "●" and bar._save.toolTip() == "Saved"
-    assert bar._compile.toolTip() == "Compile deck PDF · Instructor"
+    assert bar._compile.toolTip() == "Compile deck · Instructor"
     assert ("compile:instructor", "Instructor", True) in entries(bar._compile_menu)
     monkeypatch.setattr(window.images_page, "ensure_loaded", lambda: None)
     images = menu_actions(filled_menu(window, "Project"))["images"]     # Images is in the menu bar at every width
@@ -244,14 +244,14 @@ def test_narrow_top_bar_controls_and_lint_badge_survive_relabeling(topbar, windo
     bar._languages._buttons["DE"].click()
     buttons["source"].click()
     assert (window.state.view, window.state.language, window.state.mode) == ("during-course", "DE", "source")
-    assert bar._compile.toolTip() == "Compile deck PDF · During course"
+    assert bar._compile.toolTip() == "Compile deck · During course"
     window.state.set_view("after-course")
     window.state.set_language("EN")
     window.state.set_mode("details")
     assert (bar._views.current(), bar._languages.current(), bar._modes.current()) == ("after-course", "EN", "details")
     bar.resize(1700, bar.height())
     qapp.processEvents()
-    assert bar._density == "full" and bar._compile.text() == "Compile deck PDF · After"
+    assert bar._density == "full" and bar._compile.text() == "Compile deck · After"
     assert bar._modes._buttons == buttons
     assert badge.isVisible() and badge.geometry().right() < buttons["source"].width()
     window.state.set_lint_errors(0)
@@ -289,7 +289,7 @@ def test_the_view_comes_back_with_the_deck(window):
     assert window.topbar._views.current() == "instructor"
     window.state.set_deck(COURSE)
     assert window.topbar._views.current() == "after-course"
-    assert window.topbar._compile.text() == "Compile deck PDF · After"
+    assert window.topbar._compile.text() == "Compile deck · After"
 
 
 # -- compile -------------------------------------------------------------------

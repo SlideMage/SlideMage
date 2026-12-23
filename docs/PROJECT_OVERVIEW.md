@@ -128,7 +128,7 @@ types an informative image's alt text invisibly for text extraction — see
 README.md's "Screen-reader accessibility" for the verified detail), a whole
 deck's **accessible transcript** — Markdown + HTML, one entry per slide,
 resolving deck versions/omitted slides exactly like the PDF compile does —
-generates from the arrow menu of **Compile PDF** (*Write transcript*), for the
+generates from the arrow menu of **Compile deck** (*Write transcript*), for the
 during-course/after-course versions only.
 
 ### The Ollama connection
@@ -165,7 +165,7 @@ panel** (used in decks, slide versions, visibility, citations, language, image
 descriptions, transcript entry, speaker notes) above the **AI assistant** (*Chat*, an
 agent that edits with your approval, or *Claude Code*, a terminal running your own
 `claude`). The top bar holds the deck switcher, *View as* Instructor / During course /
-After course, EN / DE, **Compile PDF** (its arrow: every version, chapters, presenter,
+After course, EN / DE, **Compile deck** (its arrow: every version, chapters, presenter,
 pages, several decks, transcripts), **Images** (the image-description page) and the ⋮
 menu (this deck, decks, project, housekeeping, info). `Ctrl+K` opens the command palette.
 The ⋮ → Info → **Version history** shows this app's own dated changelog.
@@ -230,7 +230,7 @@ lualatex test.tex
 lualatex test.tex
 # or, in one line: latexmk -lualatex test.tex
 
-# Or launch SlideMage and use Compile PDF instead (also gives you
+# Or launch SlideMage and use Compile deck instead (also gives you
 # During-course/After-course compiles, the Images page, etc.) -- these
 # four passes run automatically either way:
 cd ../..

@@ -154,7 +154,7 @@ lualatex test.tex
 ### Multi-Deck Compilation
 
 Use SlideMage (`slidemage`) instead of
-editing a deck's `\deckversion[]` by hand: **Compile PDF** makes the version
+editing a deck's `\deckversion[]` by hand: **Compile deck** makes the version
 chosen in the top bar (Instructor, During course or After course), and its arrow
 menu compiles all views, or the after-course version split into one PDF per
 chapter, or several decks, in a single run -- see
@@ -199,7 +199,7 @@ Everything is driven from SlideMage's **Images** page (the **Images** button in 
 | **Save and mark reviewed** | Records that you checked the description against the image. |
 | **Clear draft** | Discards an unreviewed draft. Never touches a reviewed one. |
 | **Translate / Translate all…** | Drafts the German texts from the English ones. |
-| **Write transcript** (arrow of **Compile PDF**) | Writes a Markdown + HTML transcript of a deck to `transcripts/`. |
+| **Write transcript** (arrow of **Compile deck**) | Writes a Markdown + HTML transcript of a deck to `transcripts/`. |
 
 **Drafts are never trustworthy until reviewed.** On faint scanned charts the
 model will invent plausible-looking values; on linear-axis charts the flat

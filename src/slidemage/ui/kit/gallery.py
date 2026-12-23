@@ -173,7 +173,7 @@ class KitGallery(QWidget):
         return column
 
     def _buttons(self) -> QWidget:
-        split = SplitButton("Compile PDF · During")
+        split = SplitButton("Compile deck · During")
         menu = PopoverMenu()
         menu.add_header("Compile")
         menu.add_item("i", "Instructor", meta="Ctrl+1", icon="school")

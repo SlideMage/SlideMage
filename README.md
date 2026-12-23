@@ -116,7 +116,7 @@ screenshots.
 
 - **Top bar:** deck switcher (decks grouped by their tag), *View as* Instructor / During
   course / After course and EN / DE (what the Preview shows and the slide list marks as
-  hidden), the save state, **Preview | Split | Source | Details**, **Compile PDF** (the arrow
+  hidden), the save state, **Preview | Split | Source | Details**, **Compile deck** (the arrow
   offers every view, chapters, presenter, pages, several decks, transcripts, Stop and Build
   options). The **Local | Cloud** AI switch is at the top of the assistant (see below).
 - **Menu bar** above it: File, Edit, View, Project, Deck, Slide, Present, Build, AI and Help hold the commands people reach for (the palette, Ctrl+K, finds all of them), each
@@ -679,7 +679,7 @@ on record", ...). Only the verification render then runs. A compile during which
 of its files changed, or whose bibliography failed, is not recorded; "Remove temp files"
 keeps the records. `--recompile` ignores them.
 
-The same records spare needless compiles from **Compile PDF**: when a version
+The same records spare needless compiles from **Compile deck**: when a version
 hasn't changed since its last compile, and that PDF is still where this compile would
 put it, SlideMage asks first -- **Compile anyway**, **Skip unchanged** (the default) or
 Cancel.
@@ -1006,7 +1006,7 @@ compatibility for its own sake.
 ### Compiling without TeXstudio (SlideMage)
 
 `slidemage` compiles any deck via `latexmk` directly, through the workspace's
-**Compile PDF** button and its menu rather than a hand-edited `DECKS=` line -- see
+**Compile deck** button and its menu rather than a hand-edited `DECKS=` line -- see
 [docs/SlideMage.md](docs/SlideMage.md) for the full picture. It
 exists specifically so compiling doesn't depend on TeXstudio's own local
 settings at all (see "TeXstudio setup" below for how much those drift
@@ -1055,7 +1055,7 @@ from those retired scripts, which hit the same two problems first):
 
 ### Compiling only some pages (since v5.34.0)
 
-In the arrow menu of **Compile PDF**, **Pages of the selected slides** takes the slides
+In the arrow menu of **Compile deck**, **Pages of the selected slides** takes the slides
 selected in the slide list, and **Pages by number…** the numbers printed in the slide
 footers, e.g. `4, 5, 7-10, 15`. The view being compiled (or the presenter PDF) then
 compiles only those slides, each slide whole with all its reveal steps, numbered exactly
@@ -1084,7 +1084,7 @@ appendix thumbnail); the log lists slides that changed but weren't asked for.
 Before an ordinary compile, SlideMage asks when a version hasn't changed since its
 last compile (see "Deck snapshots").
 
-Every PDF of one click on **Compile PDF** carries the moment of that click in its PDF info
+Every PDF of one click on **Compile deck** carries the moment of that click in its PDF info
 dictionary (`/SlideMageRun`; a page compile that swaps pages in stamps its own). **Open
 latest PDF** (`Ctrl+K`) opens the deck's usual PDF -- the instructor version, or
 another one chosen in the **Deck settings** ("Open pdf opens", stored as
@@ -1889,7 +1889,7 @@ without translation links.
 
 The language switch above the slide list lists the project's languages and **follows the open deck**: opening a deck
 sets it to the deck's `\decklanguage`, and so does changing the deck's language. Picking another language there is a
-look at the translations (slide list, preview, source, Details, side panels and Compile PDF follow it) until the next
+look at the translations (slide list, preview, source, Details, side panels and Compile deck follow it) until the next
 deck switch; edits are kept separately for each file. A PDF in a language other than the deck's own adds `-<code>`
 to its usual name.
 
@@ -3039,7 +3039,7 @@ by default (skip slides where the notes are *only* that).
 ## Presenting live (dual-screen presenter mode)
 
 For actually giving a lecture — projector on one screen, your own notes on
-another — choose **Presenter** in the arrow menu of **Compile PDF** (any
+another — choose **Presenter** in the arrow menu of **Compile deck** (any
 deck, independent of the view chosen at the top) and compile. It produces
 a separate `<deck>-instructor-presenter.pdf` in `pdf/` alongside whatever
 else you compiled in the same run; the plain Instructor PDF, if you also
@@ -3482,7 +3482,7 @@ file behind a tikz illustration for the rest of the system to read:
 
 The transcript is the delivery route that is **known** to work — the
 invisible-text layer above is likely but unverified against a real screen
-reader. Generate a whole deck's transcript from the arrow menu of **Compile PDF** (**Accessible
+reader. Generate a whole deck's transcript from the arrow menu of **Compile deck** (**Accessible
 transcript → Write transcript · During course** or **After course**; **Several decks…**
 covers more than one deck) and
 Markdown + HTML land in `transcripts/` (or the deck's own
@@ -3527,7 +3527,7 @@ before rendering when it finds an **error**:
 
 - **Render ▾ → Render the buffer** (Source view): the editor buffer (unsaved edits included).
 - **Render** in the Preview: the saved slide file.
-- **Compile PDF** (any view, all views, chapters, presenter, pages, several decks) and **Export PPTX**:
+- **Compile deck** (any view, all views, chapters, presenter, pages, several decks) and **Export PPTX**:
   the deck file (for a per-chapter job only its preamble and that chapter) plus the slide
   files its `\slide`-family calls load in that version -- a `\conditionalslide` or
   `\slidestep` left out of the version is not checked -- plus any `\input`ed deck fragment
