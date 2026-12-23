@@ -6094,3 +6094,32 @@ NEW: Edit themes from the Project menu, version numbers that follow what you go 
 - Backups of framework, manual and extension updates go after 90 days; backups of your own files changed by project updates are kept.
 - The tag filter of the Archived decks window shows clearly which tags are on.
 - Tags that are switched on are now blue, in light and dark mode.
+
+v1.3.12 (2026-12-23, release of 3 changes): The search finds archived slides and has its own box at the top right, and leftover files are cleaned up.
+
+Fixed (Small leftovers piled up for good: unused TikZ and PDF pictures, compile records of decks that are gone, unfinished snapshots, update helper folders and a render index that only grew.): `housekeeping` gets `prune_previews` (the cached TikZ pictures and PDF pages unused for 40 days; `tikz_render` and
+`media_render` now mark a picture they reuse), `prune_compile_records` (records and their folders of jobs no existing
+deck, active or archived, begins, 40 days old), `prune_partial_snapshots` and `prune_swap_folders` (after two days).
+`render_store.compact_index` runs VACUUM on the index once a quarter of it and at least 8 MB are free. All run at
+startup with the other cleanups. Every 30-day rule became 40 days: thumbnails, other projects' cache folders, the
+Presenter's resume places and the single-slide render cleanup choice, where a saved 30 days now means 40.
+
+Fixed (direct request: move the About tab of Settings to the right, switching it with Extensions): The Settings sheet (`ui/dialogs/settings.py`) has Extensions before About: `PLUGINS` and `ABOUT` swap their numbers, so
+the plugins' own tabs now follow About. README.md and the tab-order tests follow.
+
+Fixed (direct request: archived slides in the search behind a checkbox, a "Search anywhere" box on the menu bar, a clearer label for the deck list's search box): The command palette (`ui/workspace/palette.py`) has "Include archived slides", off at the start: the slides that are only
+in `slides/archive/` (`slide_search.archived_slides`) join "Go to slide" and the text search, and open read-only.
+`ui/workspace/menu_search.py` puts "Search anywhere" at the right end of the menu bar (on macOS in the top bar); it opens
+the palette. The slide list's search box reads "Search deck (slide ID or title)". README and tests follow.
+
+NEW: The search finds archived slides and has its own box at the top right, and leftover files are cleaned up.
+- Fewer leftovers
+- Unused TikZ and PDF pictures, the compile records of deleted decks, unfinished snapshots and update helper folders are now removed.
+- The render index gives its free space back to the disk.
+- Cleanups that waited 30 days now wait 40, and "Delete single-slide renders" offers 40 days instead of 30.
+- About is now the last of SlideMage's own tabs in Settings.
+- In Settings, the Extensions and About tabs have swapped places.
+- The search finds archived slides too, and has its own box at the top right.
+- Tick "Include archived slides" in the Ctrl+K search to find slides you have archived; they open read-only.
+- "Search anywhere" at the right of the menu bar opens the search.
+- The search box above the slide list now says that it searches the deck.
