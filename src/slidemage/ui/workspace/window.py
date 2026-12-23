@@ -82,6 +82,7 @@ from .compile_display import CompileDisplay
 from . import debug_log_ui
 from .autosave_switch import AutoSaveSwitch
 from .menus import build_menu_bar
+from .menu_search import MenuSearch
 from .palette import CommandPalette
 from .panels.base import PanelActions
 from .side_panels import SidePanels
@@ -276,6 +277,12 @@ class WorkspaceWindow(QMainWindow):
             self.topbar.host_autosave(self.autosave_switch)     # macOS: the menu bar is not in the window
         else:
             self.autosave_switch.attach_to(menu_bar)
+        self.menu_search = MenuSearch(self.palette.open, QKeySequence("Ctrl+K").toString(
+            QKeySequence.SequenceFormat.NativeText))
+        if menu_bar.isNativeMenuBar():
+            self.topbar.host_search(self.menu_search)
+        else:
+            self.menu_search.attach_to(menu_bar, self.autosave_switch)
         # The AI switch is the first row of the assistant card (assistant_header.py), with every other AI control.
         self.ai_switch = self.assistant.header.ai_switch
         self.ai_route = AiRoute(self)

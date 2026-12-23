@@ -128,6 +128,9 @@ class SourceFile(Surface):
         except ValueError:
             self.is_slide = self.is_current_slide = False
             self.id_slug = ""
+        # A slide in slides/archive/ (opened from the search) is to look at: no editing, no versions.
+        self.is_archived = self.is_slide and path.parent == app.project.slides_dir / "archive"
+        self.is_current_slide = self.is_current_slide and not self.is_archived
         self.bare_id = bare_id(self.id_slug)
         self.is_bib = path == self.app.project.bibliography_path
         self.is_deck = (not self.is_slide and path.suffix.lower() == ".tex"

@@ -132,6 +132,8 @@ screenshots.
   assistant.
 - **Ctrl+K** (or Ctrl+Shift+F) opens the command palette: every command, every slide, and
   full-text search over slides, deck files and the bibliography.
+  **Include archived slides** (off at the start) adds the slides in `slides/archive/`; they open
+  read-only. **Search anywhere** at the right of the menu bar opens it too.
 - **Compile card and log:** a compile run shows as a card at the bottom of the window (one
   line per job, Stop, Retry failed, Open PDFs); **Ctrl+L** opens the log drawer, which
   opens by itself on a failure.
