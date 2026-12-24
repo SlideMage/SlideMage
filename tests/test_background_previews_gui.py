@@ -181,7 +181,7 @@ def test_a_missing_template_turns_the_chip_red_and_the_status_window_says_why(wi
     controller.renderer.progress = Progress([blocked, DeckProgress("b", total=4, fresh=1)], scanned_at=1.0,
                                             missing_templates={"uni-graz": ["t-Uni-IA2"]})
     rendering(controller.renderer, True)
-    assert controller.summary() == ("Template uni-graz not found · previews can't be rendered", "error")
+    assert controller.summary() == ("Theme uni-graz not found · previews can't be rendered", "error")
     assert "No theme for the template \"uni-graz\" is installed" in controller.hover_text()
     rendering(controller.renderer, False)
     controller.refresh()
@@ -189,12 +189,12 @@ def test_a_missing_template_turns_the_chip_red_and_the_status_window_says_why(wi
     dialog = StatusDialog(controller, window)
     row = next(dialog.tree.topLevelItem(i) for i in range(dialog.tree.topLevelItemCount())
                if dialog.tree.topLevelItem(i).text(0) == "t-Uni-IA2")
-    assert row.text(4) == "template not found"
+    assert row.text(4) == "theme not found"
     assert "SlideMage_template_uni-graz.tex" in dialog.note.text() and "Settings → Plugins → Themes" in dialog.note.text()
     dialog.reject()
     controller.renderer.progress = Progress([DeckProgress("t-Uni-IA2", total=8, blocked=8)], scanned_at=1.0,
                                             missing_templates={"uni-graz": ["t-Uni-IA2"], "mci": ["x"]})
-    assert controller.summary()[0].startswith("Templates mci, uni-graz not found")
+    assert controller.summary()[0].startswith("Themes mci, uni-graz not found")
     assert controller.dial_state() == "failed"
 
 
