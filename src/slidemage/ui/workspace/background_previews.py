@@ -70,7 +70,7 @@ def waiting_text(reason: str) -> str:
 def missing_template_chip(missing: dict) -> str:
     """The chip's text when decks cannot find their template (Progress.missing_templates)."""
     keys = sorted(missing)
-    named = f"Template {keys[0]} not found" if len(keys) == 1 else f"Templates {', '.join(keys)} not found"
+    named = f"Theme {keys[0]} not found" if len(keys) == 1 else f"Themes {', '.join(keys)} not found"
     return f"{named} · previews can't be rendered"
 
 
@@ -282,7 +282,7 @@ class StatusDialog(QDialog):
             elif deck.total == 0:
                 status = "no slides"
             elif deck.blocked:
-                status = "template not found"
+                status = "theme not found"
             elif deck.up_to_date:
                 status = "up to date"
             elif deck.left == 0:
