@@ -600,3 +600,53 @@ def test_the_status_window_remembers_its_size_and_divider_per_computer(window, m
     assert second.width() == 760 and second.height() == 500
     assert second.split.sizes()[1] > second.split.sizes()[0] * 0.8
     second.reject()
+
+
+def test_the_status_window_shows_the_storage_as_a_bar_filled_by_previews_and_working_files(window, monkeypatch):
+    controller = window.background
+    gb = 1024 ** 3
+    monkeypatch.setattr(controller.store, "total_bytes", lambda: 3 * gb)
+    monkeypatch.setattr(controller.renderer, "limit_bytes", lambda: 10 * gb)
+    monkeypatch.setattr(controller.renderer, "work_bytes", 5 * gb)
+    dialog = StatusDialog(controller, window)
+    dialog.show()
+    bar = dialog.storage
+    assert bar.parts() == (0.3, 0.5)
+    assert bar.accessibleName() == ("Stored previews: 3.00 GB. Working files that speed up rendering: 5.00 GB "
+                                    "(cleared by age or when storage limit reached). Limit: 10.0 GB.")
+    assert "Stored previews" not in dialog.summary.text()
+    QApplication.processEvents()
+    image, rect = bar.grab().toImage(), bar.bar_rect()
+    scale = image.width() / bar.width()
+
+    def color(share):
+        return image.pixelColor(int(rect.width() * share * scale), int(rect.center().y() * scale)).name()
+
+    previews, working = bar.colors()
+    assert (color(0.15), color(0.6)) == (previews, working)
+    assert color(0.9) not in (previews, working)            # the free part
+    bar.set_values(4 * gb, 8 * gb, 10 * gb)                 # over the limit until the next cleanup: full, not more
+    assert sum(bar.parts()) == pytest.approx(1.0) and bar.parts()[0] == pytest.approx(1 / 3)
+    bar.set_values(0, 0, 0)
+    assert bar.parts() == (0, 0)
+    dialog.reject()
+
+
+def test_render_indefinitely_is_offered_while_render_now_is_on(window, monkeypatch):
+    controller = window.background
+    gate = controller.renderer.gate
+    monkeypatch.setattr(controller.renderer, "replan", lambda: None)      # no scan ends the mode during the test
+    dialog = StatusDialog(controller, window)
+    button = dialog.render_indefinitely
+    assert button.isHidden() and button.text() == "Render indefinitely"
+    assert button.toolTip() == ("Continue Render now mode until all previews have been rendered or until SlideMage "
+                                "is restarted.")
+    dialog.render_now.click()
+    assert not button.isHidden()
+    button.click()
+    assert gate.forced_indefinitely() and button.isHidden()
+    assert dialog.render_now.text() == "End Render now"
+    assert "until all previews have been rendered" in dialog.note.text()
+    dialog.render_now.click()
+    assert not gate.forced() and button.isHidden() and dialog.render_now.text() == "Render now"
+    dialog.reject()

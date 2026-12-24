@@ -697,12 +697,14 @@ class BackgroundRenderer:
         if self._refocus and self.gate.reason() is None:
             self._replan.set()
         if self._replan.is_set() or now - self._planned_at > REPLAN_SECONDS or (
-                not self._plan and self.progress.left and not self.scheduler.pending() and now - self._planned_at > MIN_REPLAN_SECONDS):
+                not self._plan and (self.progress.left or self.gate.forced_indefinitely())
+                and not self.scheduler.pending() and now - self._planned_at > MIN_REPLAN_SECONDS):
             self._replan.clear()
             # Taken before the scan, which can run for seconds: a move to another slide while it runs (refocus() from
             # the GUI thread) stays set for the next step instead of being cleared with the one this scan answers.
             refocused, self._refocus = self._refocus, False
             scan_started = self._clock()
+            indefinitely = self.gate.forced_indefinitely()      # before the scan: a click during it waits for the next
             plan = self.scan()
             plan = self._without_finished(plan, scan_started)
             with self._plan_lock:
@@ -720,6 +722,9 @@ class BackgroundRenderer:
                 self.scheduler.drop_queued(P_IDLE, lambda job: job.group in (None, first) or job.group.startswith("other:"))
             self._planned_at = now
             self._evict()
+            if indefinitely and not plan and not self.progress.left and not self.scheduler.pending(P_IDLE):
+                self.trace("planner: everything is rendered, Render indefinitely ends")
+                self.gate.unforce()
         reason = self.gate.reason()
         queued_before = self.scheduler.pending()
         if reason is None and self._top_up() and not self.scheduler.pending():

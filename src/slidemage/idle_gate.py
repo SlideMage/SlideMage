@@ -16,6 +16,7 @@ note_input().
 """
 from __future__ import annotations
 
+import math
 import time
 from typing import Callable, Optional
 
@@ -104,12 +105,20 @@ class IdleGate:
     def force(self, seconds: float = 3600.0) -> None:
         self.forced_until = self._clock() + seconds
 
+    def force_indefinitely(self) -> None:
+        """"Render indefinitely": "Render now" without its time limit. The planner ends it once nothing is left to
+        render (BackgroundRenderer.tick); it is not saved, so a restart ends it too."""
+        self.forced_until = math.inf
+
+    def forced_indefinitely(self) -> bool:
+        return self.forced_until == math.inf
+
     def unforce(self) -> None:
-        """End "Render now": the idle rules apply again (a running render is not stopped by this)."""
+        """End "Render now", with or without its time limit: the idle rules apply again (a running render is not stopped by this)."""
         self.forced_until = 0.0
 
     def forced_for(self) -> float:
-        """Seconds "Render now" still lasts (0: not in effect)."""
+        """Seconds "Render now" still lasts (0: not in effect; infinite: "Render indefinitely")."""
         return max(0.0, self.forced_until - self._clock())
 
     def reason(self) -> Optional[str]:
