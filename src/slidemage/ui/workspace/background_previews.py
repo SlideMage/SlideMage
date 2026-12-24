@@ -24,7 +24,7 @@ from typing import Optional
 
 import shiboken6
 from PySide6.QtCore import QByteArray, QEvent, QObject, QPoint, QRectF, QSize, QTimer, Qt, Signal
-from PySide6.QtGui import QColor, QCursor, QFont, QPainter, QPen
+from PySide6.QtGui import QColor, QCursor, QFont, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QDialog, QHBoxLayout, QHeaderView, QLabel, QMessageBox,
                                QProgressBar, QPushButton, QSplitter, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
@@ -34,7 +34,7 @@ from ...plugins import session
 from ...plugins.host import plugin_render_priority
 from .. import layout_settings
 from ..kit.widgets import Chip
-from ..kit.tokens import LIGHT, Tokens
+from ..kit.tokens import LIGHT, RADIUS_XS, Tokens
 from ..polling import PollTimer
 
 _log = logging.getLogger("slidemage.background")
@@ -54,6 +54,8 @@ BIG_DIAL_SIZE = 88      # the status window's, top right
 
 
 STARTING_TEXT = "Preview rendering module starting…"
+RENDER_INDEFINITELY_TIP = ("Continue Render now mode until all previews have been rendered or until SlideMage is "
+                           "restarted.")
 
 
 def forced_text(seconds: float) -> str:
@@ -150,6 +152,75 @@ class Dial(QWidget):
         painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, self.text())
 
 
+class StorageBar(QWidget):
+    """The disk limit as a bar that the stored previews and then the working files fill, with a legend above it."""
+
+    HEIGHT = 12
+    GAP = 2         # between the two parts, so that they are told apart without their colors
+
+    def __init__(self, parent: QWidget | None = None, *, tokens: Callable[[], Tokens] = lambda: LIGHT) -> None:
+        super().__init__(parent)
+        self._tokens = tokens
+        self.previews = self.working = self.limit = 0
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 4, 0, 4)
+        texts = QHBoxLayout()
+        self.legend = QLabel()
+        self.legend.setTextFormat(Qt.TextFormat.RichText)
+        self.legend.setWordWrap(True)
+        texts.addWidget(self.legend, 1)
+        self.limit_label = QLabel()
+        texts.addWidget(self.limit_label, 0, Qt.AlignmentFlag.AlignBottom)
+        layout.addLayout(texts)
+        layout.addSpacing(self.HEIGHT + 2)      # the bar, see bar_rect
+
+    def colors(self) -> tuple[str, str]:
+        """Of the stored previews and of the working files."""
+        tokens = self._tokens()
+        return tokens.steps[1], tokens.steps[2]
+
+    def set_values(self, previews: int, working: int, limit: int) -> None:
+        """All in bytes."""
+        self.previews, self.working, self.limit = previews, working, limit
+        previews_color, working_color = self.colors()
+        previews_text = f"Stored previews: {previews / 1024 ** 3:.2f} GB"
+        working_text = (f"Working files that speed up rendering: {working / 1024 ** 3:.2f} GB "
+                        "(cleared by age or when storage limit reached)")
+        limit_text = f"Limit: {limit / 1024 ** 3:.1f} GB"
+        self.legend.setText(f'<span style="color:{previews_color}">■</span> {previews_text}<br>'
+                            f'<span style="color:{working_color}">■</span> {working_text}')
+        self.limit_label.setText(limit_text)
+        self.setAccessibleName(f"{previews_text}. {working_text}. {limit_text}.")
+        self.update()
+
+    def bar_rect(self) -> QRectF:
+        return QRectF(0, self.height() - self.layout().contentsMargins().bottom() - self.HEIGHT, self.width(), self.HEIGHT)
+
+    def parts(self) -> tuple[float, float]:
+        """The shares of the bar the two kinds fill. Between two cleanups they can be a little over the limit
+        together: the bar is full then, in their proportion."""
+        whole = max(self.limit, self.previews + self.working, 1)
+        return self.previews / whole, self.working / whole
+
+    def paintEvent(self, _event) -> None:          # noqa: N802
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        rect = self.bar_rect()
+        track = self.palette().windowText().color()
+        track.setAlpha(38)
+        outline = QPainterPath()
+        outline.addRoundedRect(rect, RADIUS_XS, RADIUS_XS)
+        painter.setClipPath(outline)
+        painter.fillRect(rect, track)
+        left = rect.left()
+        for share, color in zip(self.parts(), self.colors()):
+            width = share * rect.width()
+            if width > 0:
+                painter.fillRect(QRectF(left, rect.top(), max(1.0, width - self.GAP), rect.height()), QColor(color))
+            left += width
+
+
 class StatusDialog(QDialog):
     """Which decks are up to date and which are outstanding, per version, in the order they are worked through.
     Opened from the dial and from the chip. A deck's tick says whether it is prepared in the background."""
@@ -206,6 +277,8 @@ class StatusDialog(QDialog):
         self.split.setStretchFactor(1, 1)
         self.split.setSizes([300, 120])
         layout.addWidget(self.split, 1)
+        self.storage = StorageBar(self, tokens=lambda: controller.window.theme.tokens)
+        layout.addWidget(self.storage)
         self.note = QLabel()
         self.note.setWordWrap(True)
         layout.addWidget(self.note)
@@ -214,13 +287,16 @@ class StatusDialog(QDialog):
         self.pause.clicked.connect(lambda: (controller.toggle_pause(), self.refresh()))
         self.render_now = QPushButton("Render now")
         self.render_now.clicked.connect(self._on_render_now)
+        self.render_indefinitely = QPushButton("Render indefinitely")       # only while "Render now" runs on time
+        self.render_indefinitely.setToolTip(RENDER_INDEFINITELY_TIP)
+        self.render_indefinitely.clicked.connect(lambda: (controller.render_indefinitely(), self.refresh()))
         self.failures = QPushButton("Failed slides…")
         self.failures.clicked.connect(controller.show_failures)
         self.retry = QPushButton("Try failed slides again")
         self.retry.clicked.connect(lambda: (controller.retry_failed(), self.refresh()))
         close = QPushButton("Close")
         close.clicked.connect(self.accept)
-        for button in (self.pause, self.render_now, self.failures, self.retry):
+        for button in (self.pause, self.render_now, self.render_indefinitely, self.failures, self.retry):
             buttons.addWidget(button)
         buttons.addStretch(1)
         buttons.addWidget(close)
@@ -264,11 +340,13 @@ class StatusDialog(QDialog):
         renderer = controller.renderer
         if renderer is None:
             self.summary.setText("Background previews are not available.")
+            self.storage.hide()
             return
         progress = renderer.progress
-        used = (controller.store.total_bytes() if controller.store else 0) / 1024 ** 3
-        self.summary.setText(f"{controller.hover_text()}\nStored previews: {used:.2f} GB and "
-                             f"{renderer.work_bytes / 1024 ** 3:.2f} GB of working files, of {renderer.limit_bytes() / 1024 ** 3:.1f} GB.")
+        self.summary.setText(controller.hover_text())
+        self.storage.show()
+        self.storage.set_values(controller.store.total_bytes() if controller.store else 0, renderer.work_bytes,
+                                renderer.limit_bytes())
         self.dial.set_value(progress.percent, controller.dial_state())
         self.overall.setValue(int(progress.percent))
         off = renderer.decks_off()          # the setting, not the plan: a tick holds before the next plan
@@ -303,10 +381,15 @@ class StatusDialog(QDialog):
         notes = [missing_template_text(progress.missing_templates)] if progress.missing_templates else []
         notes += [waiting_text(reason)] if reason and progress.left else []
         forced = renderer.gate.forced_for()
-        if forced:
+        indefinitely = renderer.gate.forced_indefinitely()
+        if indefinitely:
+            notes.append("Render now is on until all previews have been rendered or SlideMage is restarted: the idle "
+                         "rules are ignored. Click \"End Render now\" to go back to rendering only while you are away.")
+        elif forced:
             notes.append(f"Render now is on: the idle rules are ignored for {forced_text(forced)} more. "
                          "Click \"End Render now\" to go back to rendering only while you are away.")
         self.render_now.setText("End Render now" if forced else "Render now")
+        self.render_indefinitely.setVisible(bool(forced) and not indefinitely)
         self.note.setText("\n\n".join(notes))
         self.pause.setText("Resume" if renderer.gate.paused else "Pause")
         self.failures.setVisible(bool(progress.failures))
@@ -742,6 +825,12 @@ class BackgroundPreviews(QObject):
         self.renderer.trace("Render now clicked")
         self.renderer.gate.paused = False
         self.renderer.gate.force()
+        self.renderer.replan()
+
+    def render_indefinitely(self) -> None:
+        """Keep "Render now" on until everything is rendered (the planner ends it) or SlideMage is restarted."""
+        self.renderer.trace("Render indefinitely clicked")
+        self.renderer.gate.force_indefinitely()
         self.renderer.replan()
 
     def stop_render_now(self) -> None:

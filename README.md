@@ -1749,8 +1749,11 @@ the slides start where you last looked. A deck whose files did not change is not
 again. Whatever you do stops it: a render you ask for, a compile or an AI task goes first, and
 the slider's renders never wait for it. A small dial at the bottom of the center column shows how much of all your decks' previews is up to date (hover for
 details); clicking it, or the status text next to it, opens the same *Background previews* window: a large dial, every deck
-with its three versions and what is outstanding, the disk space the stored previews take, a tick per deck that turns
-its background previews on or off, and **Pause**, **Render now** and **Try failed slides again**. The status text
+with its three versions and what is outstanding, a bar that shows how much of the disk limit the stored previews and
+the working files take, a tick per deck that turns
+its background previews on or off, and **Pause**, **Render now** and **Try failed slides again**. **Render now** ignores the idle
+rules for an hour; **Render indefinitely**, which appears once it is on, keeps it on until all previews have been rendered
+or SlideMage is restarted. The status text
 says how many are left (it can leave the open deck out), "Preview rendering paused" with the reason while paused,
 and once every preview is rendered "All previews are up to date." as plain green text; on battery nothing runs.
 If a deck's template is nowhere to be found (its theme is not installed on this computer and the project has no

@@ -1104,3 +1104,40 @@ def test_a_replan_asked_for_while_switched_off_is_made_up_at_the_first_step_afte
     background_renders.app_settings.set(project, background_renders.ENABLED_KEY, True)
     r.tick()                                                  # no settings_changed() in between
     assert len(scans) == 2
+
+
+def test_render_indefinitely_ends_once_a_scan_finds_nothing_left(project, store, raster, monkeypatch):
+    r = make(project, store, raster)
+    unit = r.scan()[0][1]
+    outstanding = [((0,), unit)]
+
+    def scan():
+        r.progress = background_renders.Progress([background_renders.DeckProgress(
+            unit.deck, total=2, fresh=1 - len(outstanding), failed=1)], scanned_at=1.0)
+        return list(outstanding)
+
+    monkeypatch.setattr(r, "scan", scan)
+    r.gate.force_indefinitely()
+    r.replan()
+    r.tick()
+    assert r.gate.forced_indefinitely()                  # one is left
+    assert r.scheduler.drop_queued(P_IDLE, lambda job: False) == 1
+    outstanding.clear()
+    r.tick()
+    assert r.gate.forced_indefinitely()                  # not before the next scan has looked
+    r.replan()
+    r.tick()
+    assert not r.gate.forced()                           # the slide that cannot be rendered does not keep it on
+    r.gate.force(60)
+    r.replan()
+    r.tick()
+    assert r.gate.forced()                               # a plain "Render now" keeps its time
+
+
+def test_a_click_on_render_indefinitely_during_a_scan_waits_for_the_next_one(project, store, raster, monkeypatch):
+    r = make(project, store, raster)
+    monkeypatch.setattr(r, "scan", lambda: r.gate.force_indefinitely() or [])
+    r.progress = background_renders.Progress([], scanned_at=1.0)
+    r.replan()
+    r.tick()
+    assert r.gate.forced_indefinitely()

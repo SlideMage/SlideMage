@@ -112,3 +112,14 @@ def test_in_front_is_the_reason_given_before_what_else_keeps_the_machine_busy():
     g.note_focus(False)
     g.t["now"] = 100
     assert g.reason() == "waiting for a dialog"
+
+
+def test_render_indefinitely_outlasts_render_now_until_it_is_ended():
+    g = gate(on_battery=lambda: True)
+    g.force()
+    assert g.forced() and not g.forced_indefinitely()
+    g.force_indefinitely()
+    g.t["now"] = 10 * 86400
+    assert g.allowed() and g.forced() and g.forced_indefinitely()
+    g.unforce()
+    assert not g.forced() and not g.forced_indefinitely() and g.forced_for() == 0

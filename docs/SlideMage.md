@@ -192,9 +192,9 @@ deck switcher offers the rest). From top to bottom and left to right:
   A segmented control is one stop (**←/→** change it); the deck switcher opens on the current deck with **Enter**,
   **Space** or **↓**, and **Esc** returns to it.
 - **Background previews** (`ui/workspace/background_previews.py`): the dial and the status text beside it both open the
-  *Background previews* window (v8.66): a large dial, the decks with their three versions, the disk space of the
-  stored previews, a tick per deck that turns its background previews on or off, Pause, Render now and Try failed
-  slides again; "Preview rendering paused" while paused; failed slides get one more try once everything else is
+  *Background previews* window (v8.66): a large dial, the decks with their three versions, a bar with the share
+  of the disk limit that stored previews and working files take, a tick per deck that turns its background previews on or off, Pause, Render now (for an
+  hour, or with Render indefinitely until everything is rendered or SlideMage is restarted) and Try failed slides again; "Preview rendering paused" while paused; failed slides get one more try once everything else is
   done; "All previews are up to date." is plain green text (v8.67, which also renders contents, agenda and section
   slides on selection and in the background). A deck whose template key is not among
   `slide_templates.available_templates()` (no installed theme, no copy in the project) is held back by
