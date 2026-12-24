@@ -6095,7 +6095,37 @@ NEW: Edit themes from the Project menu, version numbers that follow what you go 
 - The tag filter of the Archived decks window shows clearly which tags are on.
 - Tags that are switched on are now blue, in light and dark mode.
 
-v1.3.12 (2026-12-23, release of 3 changes): The search finds archived slides and has its own box at the top right, and leftover files are cleaned up.
+v1.4.0 (2026-12-24, release of 7 changes): Hold the mouse button to zoom in, search archived slides, and diagrams show their source.
+
+New (direct request: clicking the page in Preview or Split view did nothing; holding the mouse button now zooms): `PageView` (`ui/workspace/preview_view.py`) enlarges its image while the left mouse button is held: the spot under the
+mouse stays under it, moving the mouse pans corner to corner, and the wheel changes the level between
+`HOLD_ZOOM_RANGE`'s ends instead of the reveal step. The level is kept for the next hold. The cursor is a magnifying
+glass over the page (`zoom_cursor`), with a mouse wheel and arrows beside it while zoomed (`wheel_cursor`). A plugin's
+preview tool turns the zoom off while it is on (`PageView.set_zoom_enabled`), since it relies on the image filling
+`page_rect()`. Tests: `tests/test_preview_hold_zoom.py`, `tests/test_plugin_preview_tool.py`.
+
+Fixed (direct request: a source moved into the source field of a TikZ illustration did not appear on the slide): The tikzillustration environment (latex/SlideMage_base.tex) looked up only the role of its drawing
+(slidemage_alt.mark); the \includegraphics wrapper also calls slidemage_alt.recordSource, which feeds
+\SMEmitImageSourceFootnote. A drawing's source was therefore stored in media/alt-text.json and alt-text.csv but never
+printed. The environment now records it too, whatever the role.
+
+Stored previews: a render's manifest holds the alt-text rows of the picture files the render read, and a drawing has a
+row (tikz:ID) but no file, so a changed source or role left its preview current. render_key.build_manifest now adds one
+entry per drawing (KIND_DRAWING), taken from the slide's text as rendered. Tests in test_revealed_footnotes.py (new
+slide ZG5 in the geometry deck) and test_render_key.py; README, "Describing tikz illustrations".
+
+Fixed (direct request: rename the compile and render buttons to "Compile deck · Instructor" and "Render slide · Instructor · EN"): The top bar's compile button and its tooltip read "Compile deck · <view>" (was "Compile deck PDF · <view>",
+`ui/workspace/topbar.py`), the Preview's render button "Render slide · <view> · <language>" (was "Render this slide",
+`ui/workspace/preview_view.py`). The menu entries under "Compile PDF" keep their names. Tests, README, docs and eight manual
+slides (1az, 1b6, 1gu, 1kg, 1n6, 1tb, 1ub, 1vd) name the buttons as they read now.
+
+The manual also covers the other changes of this release: *Search anywhere*, *Include archived slides* and *Search deck*
+(1fg, 1cx, 1ti, 1ub), holding the mouse button on the preview to zoom (1gu), a diagram's source line (1pn). Six
+screenshots are new, with their descriptions; the palette's crop in `tools/manual/make_screenshots.py` fits the new checkbox.
+
+Fixed (direct request: the status text should speak of a theme, not of a template): The status text and the deck's row in the Background previews window read "Theme <key> not found" and "theme not
+found" (`ui/workspace/background_previews.py`), the word the settings and the longer explanation already use. README;
+`tests/test_background_previews_gui.py`.
 
 Fixed (Small leftovers piled up for good: unused TikZ and PDF pictures, compile records of decks that are gone, unfinished snapshots, update helper folders and a render index that only grew.): `housekeeping` gets `prune_previews` (the cached TikZ pictures and PDF pages unused for 40 days; `tikz_render` and
 `media_render` now mark a picture they reuse), `prune_compile_records` (records and their folders of jobs no existing
@@ -6112,14 +6142,14 @@ in `slides/archive/` (`slide_search.archived_slides`) join "Go to slide" and the
 `ui/workspace/menu_search.py` puts "Search anywhere" at the right end of the menu bar (on macOS in the top bar); it opens
 the palette. The slide list's search box reads "Search deck (slide ID or title)". README and tests follow.
 
-NEW: The search finds archived slides and has its own box at the top right, and leftover files are cleaned up.
-- Fewer leftovers
-- Unused TikZ and PDF pictures, the compile records of deleted decks, unfinished snapshots and update helper folders are now removed.
-- The render index gives its free space back to the disk.
-- Cleanups that waited 30 days now wait 40, and "Delete single-slide renders" offers 40 days instead of 30.
-- About is now the last of SlideMage's own tabs in Settings.
+NEW: Hold the mouse button to zoom in, search archived slides, and diagrams show their source.
+- Hold the left mouse button on the slide in Preview or Split view to zoom in, move the mouse to pan, and turn the wheel to zoom closer or further out.
+- The search finds archived slides too: tick "Include archived slides" in the Ctrl+K search; they open read-only.
+- "Search anywhere" at the right of the menu bar opens the search, and the box above the slide list now says that it searches the deck.
+- A source entered for a TikZ illustration is now printed in the slide's "Image source(s):" footnote. Slides whose drawing already has a source gain this line the next time they are compiled.
+- Changing the source or the role of a TikZ illustration now refreshes the slide's preview.
+- The buttons now read "Compile deck · Instructor" and "Render slide · Instructor · EN".
+- A missing theme is now called a theme, not a template.
+- Unused TikZ and PDF pictures, records of deleted decks, unfinished snapshots and update folders are now removed. Cleanups that waited 30 days now wait 40.
 - In Settings, the Extensions and About tabs have swapped places.
-- The search finds archived slides too, and has its own box at the top right.
-- Tick "Include archived slides" in the Ctrl+K search to find slides you have archived; they open read-only.
-- "Search anywhere" at the right of the menu bar opens the search.
-- The search box above the slide list now says that it searches the deck.
+- The manual describes the new features, with new screenshots.
