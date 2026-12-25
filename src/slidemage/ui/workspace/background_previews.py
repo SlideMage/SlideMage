@@ -186,7 +186,10 @@ class StorageBar(QWidget):
         previews_text = f"Stored previews: {previews / 1024 ** 3:.2f} GB"
         working_text = (f"Working files that speed up rendering: {working / 1024 ** 3:.2f} GB "
                         "(cleared by age or when storage limit reached)")
-        limit_text = f"Limit: {limit / 1024 ** 3:.1f} GB"
+        used = previews + working
+        limit_text = f"Limit usage: {used / 1024 ** 3:.1f} GB of {round(limit / 1024 ** 3, 1):g} GB"
+        if limit > 0:
+            limit_text += f" ({used / limit:.1%})"
         self.legend.setText(f'<span style="color:{previews_color}">■</span> {previews_text}<br>'
                             f'<span style="color:{working_color}">■</span> {working_text}')
         self.limit_label.setText(limit_text)

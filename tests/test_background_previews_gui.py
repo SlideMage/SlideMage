@@ -613,7 +613,7 @@ def test_the_status_window_shows_the_storage_as_a_bar_filled_by_previews_and_wor
     bar = dialog.storage
     assert bar.parts() == (0.3, 0.5)
     assert bar.accessibleName() == ("Stored previews: 3.00 GB. Working files that speed up rendering: 5.00 GB "
-                                    "(cleared by age or when storage limit reached). Limit: 10.0 GB.")
+                                    "(cleared by age or when storage limit reached). Limit usage: 8.0 GB of 10 GB (80.0%).")
     assert "Stored previews" not in dialog.summary.text()
     QApplication.processEvents()
     image, rect = bar.grab().toImage(), bar.bar_rect()
@@ -627,8 +627,9 @@ def test_the_status_window_shows_the_storage_as_a_bar_filled_by_previews_and_wor
     assert color(0.9) not in (previews, working)            # the free part
     bar.set_values(4 * gb, 8 * gb, 10 * gb)                 # over the limit until the next cleanup: full, not more
     assert sum(bar.parts()) == pytest.approx(1.0) and bar.parts()[0] == pytest.approx(1 / 3)
+    assert bar.limit_label.text() == "Limit usage: 12.0 GB of 10 GB (120.0%)"
     bar.set_values(0, 0, 0)
-    assert bar.parts() == (0, 0)
+    assert bar.parts() == (0, 0) and bar.limit_label.text() == "Limit usage: 0.0 GB of 0 GB"
     dialog.reject()
 
 
