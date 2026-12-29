@@ -14,7 +14,7 @@ from PySide6.QtCore import QPoint, QRect, QSize, Qt
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut, QTextLayout
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QInputDialog, QMessageBox, QWidget
+from PySide6.QtWidgets import QCheckBox, QDialog, QDialogButtonBox, QInputDialog, QMessageBox, QWidget
 
 from slidemage import app_settings
 from slidemage.compiler import CompileJob, order_jobs
@@ -24,6 +24,7 @@ from slidemage.ui.kit.fonts import load_fonts
 from slidemage.ui.workspace import center as center_module, compile_actions, deck_actions, maintenance, side_panels, slide_list, topbar as topbar_module, window as window_module
 from slidemage.ui.workspace.topbar import DARK_LOGO_PATH, DECK_MAX_WIDTHS, DENSITIES, LOGO_PATH
 from slidemage.ui.workspace.actions import VIEW_AND_BUILD
+from slidemage.ui.workspace.chapter_picker import ChapterPicker
 from slidemage.ui.workspace.menus import (
     build_compile_menu,
     build_deck_menu,
@@ -345,6 +346,83 @@ def test_selected_pages_compile_the_current_view(window, monkeypatch):
     monkeypatch.setattr(QMessageBox, "warning", lambda *a: told.append(a[2]))
     window.topbar.command.emit("compile:pages")
     assert len(jobs) == 1 and told                                    # refused with a message
+
+
+CHAPTERED = make_deck("chaptered", ["course"], chapters=[
+    CHAPTER, Chapter(order=2, title=r"Risk \& Return", slug="Risk", start=0, end=0),
+    Chapter(order=3, title="Three", slug="Three", start=0, end=0)])
+
+
+def untick(picker, *rows):
+    for row in rows:
+        picker.list.item(row).setCheckState(Qt.CheckState.Unchecked)
+
+
+def test_the_per_chapter_entry_asks_which_chapters_and_compiles_the_ticked_ones(window, monkeypatch):
+    jobs = compiled(window, monkeypatch)
+    window.state.set_deck(CHAPTERED)
+    act = {"rows": (), "accept": True}
+
+    def fake_exec(sheet):
+        assert [sheet.picker.list.item(i).text() for i in range(3)] == ["1. One", "2. Risk & Return", "3. Three"]
+        untick(sheet.picker, 0, 1, 2)
+        assert not sheet.compile_button.isEnabled()                  # no chapter, nothing to compile
+        sheet.picker.select_all.click()
+        assert sheet.compile_button.isEnabled()
+        untick(sheet.picker, *act["rows"])
+        return act["accept"]
+    monkeypatch.setattr(compile_actions.ChapterSheet, "exec", fake_exec)
+    window.topbar.command.emit("compile:chapters")
+    act["rows"] = (1,)
+    window.topbar.command.emit("compile:chapters")
+    assert [[(j.version, j.chapter.order) for j in batch] for batch in jobs] == [
+        [("after-course", 1), ("after-course", 2), ("after-course", 3)], [("after-course", 1), ("after-course", 3)]]
+    act["accept"] = False
+    window.topbar.command.emit("compile:chapters")
+    assert len(jobs) == 2
+
+
+def test_multiple_views_offers_the_chapters_unticked_and_compiles_the_chosen_ones(window, monkeypatch):
+    jobs = compiled(window, monkeypatch)
+    stored: dict = {}
+    monkeypatch.setattr(compile_actions.app_settings, "get", lambda _p, key, default=None: stored.get(key, default))
+    monkeypatch.setattr(compile_actions.app_settings, "set", lambda _p, key, value: stored.update({key: value}))
+    monkeypatch.setattr(deck_actions, "generate_deck_transcript", lambda *a, **k: True)
+    window.state.set_deck(CHAPTERED)
+    seen: list = []
+
+    def parts(dialog):
+        boxes = {box.text(): box for box in dialog.findChildren(QCheckBox)}
+        ok = dialog.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Ok)
+        return boxes, dialog.findChild(ChapterPicker), ok
+
+    def first(dialog):
+        boxes, picker, ok = parts(dialog)
+        per_chapter = boxes.pop("After course, one PDF per chapter")
+        assert not per_chapter.isChecked() and picker.isHidden() and all(b.isChecked() for b in boxes.values())
+        for box in boxes.values():
+            box.setChecked(False)
+        assert not ok.isEnabled()
+        per_chapter.setChecked(True)
+        assert ok.isEnabled() and not picker.isHidden() and len(picker.chosen()) == 3
+        untick(picker, 0, 1, 2)
+        assert not ok.isEnabled()
+        picker.list.item(1).setCheckState(Qt.CheckState.Checked)
+        boxes["Instructor"].setChecked(True)
+        assert ok.isEnabled()
+        return True
+
+    def second(dialog):                                              # the view ticks are kept, the chapters start full
+        boxes, picker, _ok = parts(dialog)
+        seen.append(([text for text, box in boxes.items() if box.isChecked()], len(picker.chosen()), picker.isHidden()))
+        return False
+    monkeypatch.setattr(QDialog, "exec", first)
+    window.topbar.command.emit("compile:all")
+    assert [(j.version, j.chapter.order if j.chapter else None) for j in jobs[0]] == [
+        ("instructor", None), ("after-course", 2)]
+    monkeypatch.setattr(QDialog, "exec", second)
+    window.topbar.command.emit("compile:all")
+    assert seen == [(["Instructor", "After course, one PDF per chapter"], 3, False)] and len(jobs) == 1
 
 
 def test_compile_menu_offers_only_what_the_deck_can_do(qapp):

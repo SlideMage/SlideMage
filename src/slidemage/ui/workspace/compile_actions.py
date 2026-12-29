@@ -20,13 +20,15 @@ from ... import app_settings, compile_log, compile_progress, compiler, deck_snap
 from ... import background_renders, batch_render, slide_language, slide_versioning, timing
 from ...compile_status import job_title
 from ...compiler import PDF_MOVE_RETRY_TOTAL_SECONDS, CompileJob, order_jobs, resolve_output_location, run_job, run_jobs
-from ...deck_scan import Deck, appendix_toc_for
+from ...deck_scan import Chapter, Deck, appendix_toc_for
 from ...partial_compile import PartialError, parse_page_spec
 from ...project import ProjectContext
 from ..dialogs import saved_versions as saved_versions_sheet
 from ..dialogs import snapshot as snapshot_sheets
+from ..kit.tokens import SPACE
 from ..kit.widgets import BusySheet
 from . import deck_actions, render_check
+from .chapter_picker import ChapterPicker, ChapterSheet
 from .multi_compile import MultiCompileSheet
 
 
@@ -84,14 +86,39 @@ def compile_current(window, kind: str, pages: Optional[list[int]] = None, mode: 
         compile_jobs(window, jobs)
 
 
+def _chapter_jobs(deck: Deck, chapters: list[Chapter]) -> list[CompileJob]:
+    """The per-chapter jobs of `deck` for the chosen `chapters` only."""
+    orders = {chapter.order for chapter in chapters}
+    return [job for job in compiler.build_jobs(deck, "chapters") if job.chapter.order in orders]
+
+
+def compile_chapters(window) -> None:
+    """Compile -> "After course, one PDF per chapter…": asks which chapters (all ticked); a deck with a single
+    chapter has nothing to choose and compiles at once."""
+    deck = window.state.deck
+    if deck is None or not deck.has_chapters or _busy(window):
+        return
+    chapters = deck.chapters
+    if len(chapters) > 1:
+        sheet = ChapterSheet(window, deck)
+        if not sheet.exec():
+            return
+        chapters = sheet.picker.chosen()
+    jobs = _chapter_jobs(deck, chapters)
+    for job in jobs:
+        job.language = window.state.language
+    compile_jobs(window, jobs)
+
+
 _ALL_VIEWS_KEY = "all_views_selection"
 
 
 def compile_all_views(window) -> None:
     """Compile -> "Multiple views of this deck…": a small dialog with every PDF and transcript of the deck ticked (or the
     ones ticked last time for this deck, kept in the project's app settings); the ticked PDFs go to one compile
-    run, then the ticked transcripts are written."""
-    from PySide6.QtWidgets import QCheckBox, QDialog, QDialogButtonBox, QLabel, QVBoxLayout
+    run, then the ticked transcripts are written. A deck with chapters also offers one PDF per chapter, not ticked at
+    first (it can mean a dozen more PDFs); ticking it shows the chapters to choose from, all ticked every time."""
+    from PySide6.QtWidgets import QCheckBox, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QVBoxLayout
     from ...transcript import STUDENT_VERSIONS
     from .menus import VIEW_LABELS
     deck = window.state.deck
@@ -103,25 +130,44 @@ def compile_all_views(window) -> None:
         entries += [(f"transcript:{v}", f"Transcript, {VIEW_LABELS.get(v, v)}") for v in STUDENT_VERSIONS]
     else:
         entries = [("instructor", "PDF"), ("presenter", "Presenter (speaker notes)")]
+    if deck.has_chapters:
+        after = 1 + max(i for i, (key, _label) in enumerate(entries) if key in compiler.VIEWS)
+        entries.insert(after, ("chapters", "After course, one PDF per chapter" if deck.supports_version
+                               else "One PDF per chapter"))
     remembered = (app_settings.get(window.project, _ALL_VIEWS_KEY, {}) or {}).get(deck.name)
     dialog = QDialog(window)
     dialog.setWindowTitle("Compile all views")
     layout = QVBoxLayout(dialog)
     layout.addWidget(QLabel(f"What to create for {deck.name}:"))
     boxes = {}
+    picker = ChapterPicker(deck.chapters)
     for key, label in entries:
         box = QCheckBox(label)
-        box.setChecked(key in remembered if isinstance(remembered, list) else True)
+        box.setChecked(key in remembered if isinstance(remembered, list) else key != "chapters")
         layout.addWidget(box)
         boxes[key] = box
+        if key == "chapters" and len(deck.chapters) > 1:
+            indented = QHBoxLayout()
+            indented.setContentsMargins(SPACE.s_2xl, 0, 0, 0)
+            indented.addWidget(picker)
+            layout.addLayout(indented)
+            picker.setVisible(box.isChecked())
     buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
     ok = buttons.button(QDialogButtonBox.StandardButton.Ok)
     ok.setText("Compile")
 
     def refresh() -> None:
-        ok.setEnabled(any(box.isChecked() for box in boxes.values()))
+        no_chapter = "chapters" in boxes and boxes["chapters"].isChecked() and not picker.chosen()
+        ok.setEnabled(any(box.isChecked() for box in boxes.values()) and not no_chapter)
+
+    def show_chapters(shown: bool) -> None:
+        picker.setVisible(shown)
+        dialog.adjustSize()
     for box in boxes.values():
         box.toggled.connect(refresh)
+    picker.changed.connect(refresh)
+    if "chapters" in boxes and len(deck.chapters) > 1:
+        boxes["chapters"].toggled.connect(show_chapters)
     refresh()
     buttons.accepted.connect(dialog.accept)
     buttons.rejected.connect(dialog.reject)
@@ -132,7 +178,8 @@ def compile_all_views(window) -> None:
     stored = dict(app_settings.get(window.project, _ALL_VIEWS_KEY, {}) or {})
     stored[deck.name] = chosen
     app_settings.set(window.project, _ALL_VIEWS_KEY, stored)
-    jobs = [job for key in chosen if not key.startswith("transcript:") for job in compiler.build_jobs(deck, key)]
+    jobs = [job for key in chosen if not key.startswith("transcript:")
+            for job in (_chapter_jobs(deck, picker.chosen()) if key == "chapters" else compiler.build_jobs(deck, key))]
     for job in jobs:
         job.language = window.state.language
     transcripts = [key.removeprefix("transcript:") for key in chosen if key.startswith("transcript:")]
