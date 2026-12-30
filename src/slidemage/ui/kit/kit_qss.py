@@ -479,13 +479,13 @@ def build_kit_qss(t: Tokens, icons: Mapping[str, str]) -> str:
         QCheckBox:disabled, QRadioButton:disabled {{
             color: {t.text_4};
         }}
-        QCheckBox::indicator, QRadioButton::indicator {{
+        QCheckBox::indicator, QListWidget::indicator, QRadioButton::indicator {{
             width: 16px;
             height: 16px;
             border: 1.5px solid {t.text_3};
             background-color: transparent;
         }}
-        QCheckBox::indicator {{
+        QCheckBox::indicator, QListWidget::indicator {{
             border-radius: {RADIUS_XS}px;
         }}
         QRadioButton::indicator {{
@@ -494,7 +494,7 @@ def build_kit_qss(t: Tokens, icons: Mapping[str, str]) -> str:
         QCheckBox::indicator:hover, QRadioButton::indicator:hover {{
             border-color: {t.text};
         }}
-        QCheckBox::indicator:checked {{
+        QCheckBox::indicator:checked, QListWidget::indicator:checked {{
             background-color: {t.inverse};
             border-color: {t.inverse};
             image: url({icons["check"]});

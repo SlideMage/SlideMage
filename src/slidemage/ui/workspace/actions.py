@@ -258,13 +258,12 @@ def build_registry(mac: bool = sys.platform == "darwin") -> CommandRegistry:
     add("compile:current", "Compile PDF · current view", VIEW_AND_BUILD,
         lambda w: w.commands.run(f"compile:{w.state.view if _versioned(w) else VIEWS[0]}", w), icon="picture_as_pdf",
         shortcut="Ctrl+Shift+B", enabled=_has_deck)
-    add("compile:all", "Multiple views of this deck…", VIEW_AND_BUILD, compile_actions.compile_all_views,
-        meta="choose views", enabled=_has_deck)
+    add("compile:choose", "Choose what to compile…", VIEW_AND_BUILD, compile_actions.choose_and_compile,
+        meta="decks, versions, chapters",
+        keywords="multiple views several decks one PDF per chapter transcripts batch")
     add("compile:mode", lambda w: "Current view in " + _other_mode_title(w), VIEW_AND_BUILD,
         compile_actions.compile_in_mode, icon="contrast", meta="own PDF, once",
         enabled=lambda w: bool(compile_actions.other_modes(w)), keywords="dark light colors colors mode handout")
-    add("compile:chapters", "After course, one PDF per chapter…", VIEW_AND_BUILD, compile_actions.compile_chapters,
-        enabled=lambda w: _has_deck(w) and w.state.deck.has_chapters)
     add("compile:presenter", "Presenter", VIEW_AND_BUILD, lambda w: compile_actions.compile_current(w, "presenter"),
         meta="speaker notes", enabled=_has_deck)
     add("compile:slides", "Compile PDF of selected slides", VIEW_AND_BUILD,
@@ -273,7 +272,6 @@ def build_registry(mac: bool = sys.platform == "darwin") -> CommandRegistry:
         enabled=lambda w: _has_deck(w) and bool(w.state.selected_or_focused()))
     add("compile:pages", "Pages by number…", VIEW_AND_BUILD, compile_actions.compile_pages,
         meta="e.g. 4, 7-10", enabled=_has_deck)
-    add("compile:several", "Multiple decks…", VIEW_AND_BUILD, compile_actions.compile_several)
     add("compile:everything", "All decks except archive", VIEW_AND_BUILD, compile_actions.compile_everything,
         meta="every view")
     for version in STUDENT_VERSIONS:

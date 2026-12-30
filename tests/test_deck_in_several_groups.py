@@ -7,6 +7,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QCheckBox, QPushButton
 
 from conftest import EXAMPLE, build_window, command_context, filled_menu, qapp as qapp  # noqa: F401 -- a fixture
@@ -16,7 +17,7 @@ from slidemage.fileio import read_text_exact
 from slidemage.project import ProjectContext
 from slidemage.ui.dialogs.deck_group import DeckGroupSheet
 from slidemage.ui.workspace import deck_actions, menus
-from slidemage.ui.workspace.multi_compile import MultiCompileSheet
+from slidemage.ui.workspace.choose_compile import ChooseCompileSheet
 
 # A list without a fallback group: a deck naming none of these is in no group.
 OWN_GROUPS = (
@@ -73,24 +74,23 @@ def test_a_deck_in_two_groups_is_in_both_sections_of_switch_deck(qapp):
     assert [a.isChecked() for a in shown] == [False, True, False]
 
 
-def test_several_decks_includes_ungrouped_decks_and_ticks_each_deck_once(qapp):
+def test_the_compile_dialog_includes_ungrouped_decks_and_compiles_each_deck_once(qapp):
     both, course = make_deck("both", ["research", "course"]), make_deck("lecture", ["course"])
-    sheet = MultiCompileSheet(None, [both, course])
-    boxes = sheet._twins[(both.name, "instructor")]
-    assert len(boxes) == 2 and len(sheet._twins[(course.name, "instructor")]) == 1
-    boxes[1].setChecked(True)
-    assert boxes[0].isChecked()                                   # its other row follows
-    assert [(d.name, kind) for d, kind in sheet.chosen()] == [("both", "instructor")]
-    boxes[0].setChecked(False)
-    assert not boxes[1].isChecked() and sheet.chosen() == []
-    sheet._set_all(True)
-    chosen = [(d.name, kind) for d, kind in sheet.chosen()]
-    assert len(chosen) == len(set(chosen)) and ("both", "instructor") in chosen
+    sheet = ChooseCompileSheet(None, [both, course])
+    rows = sheet.rows[menus.deck_key(both)]
+    assert len(rows) == 2 and len(sheet.rows[menus.deck_key(course)]) == 1
+    rows[1].setCheckState(Qt.CheckState.Checked)
+    assert rows[0].checkState() == Qt.CheckState.Checked           # its other row follows
+    assert [c.deck.name for c in sheet.chosen()] == ["both"]
+    rows[0].setCheckState(Qt.CheckState.Unchecked)
+    assert rows[1].checkState() == Qt.CheckState.Unchecked and sheet.chosen() == []
+    sheet.select_all.click()
+    assert sorted(c.deck.name for c in sheet.chosen()) == ["both", "lecture"]
     sheet.deleteLater()
 
     loose = make_deck("loose", [], OWN_GROUPS)
-    sheet = MultiCompileSheet(None, [loose], OWN_GROUPS)
-    assert len(sheet._twins[(loose.name, "instructor")]) == 1
+    sheet = ChooseCompileSheet(None, [loose], None, OWN_GROUPS)
+    assert len(sheet.rows[menus.deck_key(loose)]) == 1
     sheet.deleteLater()
 
 

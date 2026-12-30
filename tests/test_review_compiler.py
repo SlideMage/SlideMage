@@ -235,6 +235,7 @@ def test_output_destinations_prevent_collisions_and_keep_literal_names(ctx, tmp_
 @pytest.mark.parametrize("key", ["after-course", None])
 def test_a_chapter_never_takes_the_whole_decks_file_name(ctx, tmp_path, key):
     from slidemage.compiler import CompileJob, _disambiguated_destinations
+    from slidemage.compiler import build_jobs as _build_jobs
     from slidemage.deck_scan import Chapter, Deck
 
     chapter = Chapter(1, "A", "A", 0, 0)
@@ -247,5 +248,13 @@ def test_a_chapter_never_takes_the_whole_decks_file_name(ctx, tmp_path, key):
     both = _disambiguated_destinations(ctx, [whole, one], lambda _line: None)
     assert alone == both[id(one)] == (tmp_path, f"{name}-01-A")
     assert both[id(whole)] == (tmp_path, name)                       # the whole deck keeps the declared name
+    [presenter] = _build_jobs(deck, "chapters:presenter")
+    [instructor] = _build_jobs(deck, "chapters:instructor")
+    deck.output_folders = {"instructor": str(tmp_path / "Teach.pdf")}
+    names = [_disambiguated_destinations(ctx, [job], lambda _line: None)[id(job)][1] for job in (presenter, instructor)]
+    assert names == ["Teach-01-A-presenter", "Teach-01-A"]
+    deck.output_folders["presenter"] = str(tmp_path / "Present.pdf")
+    assert _disambiguated_destinations(ctx, [presenter], lambda _line: None)[id(presenter)][1] == "Present-01-A"
+    deck.output_folders = {key: str(tmp_path / "Handout.pdf")}
     one.mode = "dark"
     assert _disambiguated_destinations(ctx, [one], lambda _line: None)[id(one)][1] == f"{name}-01-A-dark"

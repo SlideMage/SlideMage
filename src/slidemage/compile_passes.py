@@ -34,9 +34,7 @@ _lock = threading.Lock()
 
 def job_kind(job) -> str:
     """Which count of a deck a compiler.CompileJob uses."""
-    if job.presenter:
-        return "presenter"
-    kind = job.version or "deck"
+    kind = "presenter" if job.presenter else job.version or "deck"
     return f"{kind}-chapter" if job.chapter is not None else kind
 
 

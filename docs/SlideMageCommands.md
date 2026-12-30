@@ -156,8 +156,8 @@ lualatex test.tex
 Use SlideMage (`slidemage`) instead of
 editing a deck's `\deckversion[]` by hand: **Compile deck** makes the version
 chosen in the top bar (Instructor, During course or After course), and its arrow
-menu compiles all views, or the after-course version split into one PDF per
-chapter (all chapters or the ones you tick), or several decks, in a single run -- see
+menu's *Choose what to compile…* compiles several decks and versions, each whole or
+split into one PDF per chapter (all chapters or the ones you tick), in a single run -- see
 [SlideMage.md](SlideMage.md).
 
 ---

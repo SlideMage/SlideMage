@@ -32,9 +32,9 @@ import subprocess
 import threading
 import time
 import uuid
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import wraps
 from pathlib import Path
 from typing import Callable, Optional
@@ -186,7 +186,10 @@ def resolve_output_location(ctx: project.ProjectContext, job: "CompileJob") -> t
             # mode keep their own ending (what follows the deck's name in the default file name).
             return resolved.parent, resolved.stem + job.jobname[len(job.deck.name):]
         # A chapter keeps its ending here too: under the bare name, one chapter would replace the whole deck's PDF.
-        endings = ([job.chapter_ending] if job.chapter is not None else []) + ([job.mode] if job.mode else [])
+        endings = [job.chapter_ending] if job.chapter is not None else []
+        if endings and job.presenter and key != "presenter":
+            endings.append("presenter")        # the instructor's file name: its chapters are not the presenter's
+        endings += [job.mode] if job.mode else []
         return resolved.parent, "-".join([resolved.stem, *endings])
     return resolved, job.jobname
 
@@ -244,11 +247,9 @@ def deck_pdfs(ctx: project.ProjectContext, deck: Deck) -> list[DeckPdf]:
         jobs += [CompileJob(deck, version, None, mode=mode_id) for mode_id, _ in other_modes(ctx, deck, version)]
     presenter_version = "instructor" if deck.supports_version else None
     jobs.append(CompileJob(deck, presenter_version, None, presenter=True))
-    chapter_version = "after-course" if deck.supports_version else None
-    for chapter in deck.chapters:
-        jobs.append(CompileJob(deck, chapter_version, chapter))
+    jobs += [CompileJob(deck, version, chapter) for version in versions for chapter in deck.chapters]
+    jobs += [CompileJob(deck, presenter_version, chapter, presenter=True) for chapter in deck.chapters]
 
-    from dataclasses import replace
     from .deck_settings import read_settings
     own = read_settings(deck.text).language.upper()
     others = [code for code in languages.project_languages(ctx).codes if code != own]
@@ -1205,18 +1206,15 @@ def unchanged_jobs(
 
 def job_stage(job: CompileJob) -> int:
     """Where a job falls in a multi-job run: Presenter, Instructor,
-    During-course, After-course, After-course per chapter (0..4)."""
-    if job.presenter:
-        return 0
-    if job.chapter is not None:
-        return 4
-    return {"during-course": 2, "after-course": 3}.get(job.version, 1)
+    During-course, After-course (0..3), then the same versions per chapter (4..7)."""
+    stage = 0 if job.presenter else {"during-course": 2, "after-course": 3}.get(job.version, 1)
+    return stage + (4 if job.chapter is not None else 0)
 
 
 def order_jobs(jobs: list[CompileJob], groups: Sequence[DeckGroup] = DEFAULT_GROUPS) -> list[CompileJob]:
     """The order a batch of jobs is compiled in (2026-10-03, direct
     instruction): version by version -- Presenter, Instructor, During-course,
-    After-course, After-course per chapter -- and within each version deck by
+    After-course, then the per-chapter PDFs in the same order of versions -- and within each version deck by
     deck, by the deck switcher's groups (`groups`, the project's list; by
     default work decks, course decks, research presentations, the manual,
     test decks), each deck under its first group. Decks of one group, and the chapters of one
@@ -1229,20 +1227,22 @@ def order_jobs(jobs: list[CompileJob], groups: Sequence[DeckGroup] = DEFAULT_GRO
         job_stage(job), group_rank.get(job.deck.group, len(group_rank))))
 
 
-def build_jobs(deck: Deck, kind: str, pages: Optional[list[int]] = None) -> list[CompileJob]:
+def build_jobs(deck: Deck, kind: str, pages: Optional[list[int]] = None,
+               chapters: Optional[Collection[int]] = None) -> list[CompileJob]:
     """The jobs behind one entry of the Compile menu: `kind` is a view
-    ("instructor", "during-course", "after-course"), "all" (every view the deck has), "chapters" (the
-    after-course version split into one PDF per chapter) or "presenter"
-    (beamer's notes mode, always instructor content). A deck without
+    ("instructor", "during-course", "after-course"), "all" (every view the deck has), "presenter"
+    (beamer's notes mode, always instructor content), "chapters:<view>" or "chapters:presenter" (that version split
+    into one PDF per chapter; `chapters`: only those with these order numbers) or "chapters" (the after-course one). A deck without
     \\deckversionoverride has only its hardcoded content, so every view is
     the one job with no version. `pages` (partial_compile.py) restricts a
     view or the presenter PDF to those frames; chapters are always whole."""
     if kind == "all":
         views = VIEWS if deck.supports_version else (None,)
         return [CompileJob(deck, view, None, pages=pages) for view in views]
-    if kind == "chapters":
-        version = "after-course" if deck.supports_version else None
-        return [CompileJob(deck, version, chapter) for chapter in deck.chapters]
+    if kind == "chapters" or kind.startswith("chapters:"):
+        [whole] = build_jobs(deck, kind.partition(":")[2] or "after-course")
+        return [replace(whole, chapter=chapter) for chapter in deck.chapters
+                if chapters is None or chapter.order in chapters]
     if kind == "presenter":
         version = "instructor" if deck.supports_version else None
         return [CompileJob(deck, version, None, presenter=True, pages=pages)]
