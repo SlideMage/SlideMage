@@ -368,9 +368,10 @@ class PageView(QWidget):
     or, when there is none, a surface-colored one with a message. `tokens()` gives the
     theme's colors.
 
-    While the left mouse button is held on the image, the page shows it enlarged: the spot under the mouse stays under
-    it, moving the mouse pans, corner to corner, and the wheel changes the level (up: closer), which the next hold
-    starts with. A preview tool over the page turns this off
+    While the left mouse button is held on the image, it is shown enlarged over this whole widget, not only over the
+    unzoomed page: the spot under the mouse stays under it (except near the slide's edges, where that would leave room
+    unused), moving the mouse pans, corner to corner, and the wheel changes the level (up: closer), which the next
+    hold starts with. A preview tool over the page turns this off
     (set_zoom_enabled): it relies on the image filling page_rect()."""
 
     wheeled = Signal(int)         # one notch of the mouse wheel: +1 forward (wheel down), -1 back
@@ -420,13 +421,25 @@ class PageView(QWidget):
         else:
             self.unsetCursor()
 
-    def _zoom_source(self, page: QRectF) -> QRectF:
-        """The part of the pixmap shown while zoomed: the spot under the mouse keeps its place on the page."""
-        at = self._zoom_at
-        x = min(max((at.x() - page.left()) / page.width(), 0.0), 1.0)
-        y = min(max((at.y() - page.top()) / page.height(), 0.0), 1.0)
-        width, height = self.pixmap.width() / self._zoom_level, self.pixmap.height() / self._zoom_level
-        return QRectF(x * (self.pixmap.width() - width), y * (self.pixmap.height() - height), width, height)
+    def _zoomed_rect(self, page: QRectF) -> QRectF:
+        """Where the whole enlarged slide lies while zoomed, partly outside this widget: grown around the spot under
+        the mouse, then moved so that no room stays empty beside a part of the slide that is cut off."""
+        def start(at: float, low: float, size: float, room: float) -> float:
+            at = min(max(at, low), low + size)
+            grown = size * self._zoom_level
+            slack = room - grown        # negative: the slide is larger than the room and has to cover it
+            return min(max(at - (at - low) * self._zoom_level, min(slack, 0.0)), max(slack, 0.0))
+
+        at, level = self._zoom_at, self._zoom_level
+        return QRectF(start(at.x(), page.left(), page.width(), self.width()),
+                      start(at.y(), page.top(), page.height(), self.height()),
+                      page.width() * level, page.height() * level)
+
+    def _zoom_source(self, zoomed: QRectF, visible: QRectF) -> QRectF:
+        """The part of the pixmap that `visible`, a part of the enlarged slide `zoomed`, shows."""
+        x, y = self.pixmap.width() / zoomed.width(), self.pixmap.height() / zoomed.height()
+        return QRectF((visible.left() - zoomed.left()) * x, (visible.top() - zoomed.top()) * y,
+                      visible.width() * x, visible.height() * y)
 
     def mousePressEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton and self._can_zoom(event.position()):
@@ -487,7 +500,7 @@ class PageView(QWidget):
 
     def page_rect(self) -> QRectF:
         """Where the page lies in this widget, in its logical pixels: the slide's image fills exactly this rectangle
-        (a tool maps a point to the page with it)."""
+        (a tool maps a point to the page with it) unless it is zoomed, which a tool turns off."""
         return self._page_rect()
 
     def _page_rect(self) -> QRectF:
@@ -537,6 +550,9 @@ class PageView(QWidget):
 
     def paintEvent(self, event) -> None:
         page = self._page_rect()
+        zoomed = self._zoomed_rect(page) if self.pixmap is not None and self._zoom_at is not None else None
+        if zoomed is not None:
+            page = zoomed.intersected(QRectF(self.rect()))      # what is seen of it: the marks below go on that
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
@@ -548,8 +564,8 @@ class PageView(QWidget):
         painter.setBrush(QColor(tokens.paper) if self.pixmap is not None else QColor(tokens.surface))
         painter.drawRoundedRect(page, RADIUS_SM, RADIUS_SM)
         if self.pixmap is not None:
-            if self._zoom_at is not None:
-                painter.drawPixmap(page, self.pixmap, self._zoom_source(page))
+            if zoomed is not None:
+                painter.drawPixmap(page, self.pixmap, self._zoom_source(zoomed, page))
             else:
                 scaled = self._scaled_pixmap(page)
                 painter.drawPixmap(page, scaled, QRectF(scaled.rect()))
