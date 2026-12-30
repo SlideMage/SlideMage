@@ -6,8 +6,9 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtCore import QEvent, QObject, Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QMessageBox, QWidget
 
 from slidemage.compiler import order_jobs
 from slidemage.deck_scan import Chapter, Deck
@@ -141,6 +142,50 @@ def test_a_deck_that_can_make_nothing_of_the_versions_shown_keeps_its_own(sheet)
 ])
 def test_what_is_remembered_is_read_as_far_as_the_deck_still_offers_it(deck, stored, kinds):
     assert DeckChoice.remembered(deck, stored).kinds() == kinds
+
+
+def test_enter_compiles_and_ticks_nothing_else(sheet, qapp):
+    accepted = []
+    sheet.accepted.connect(lambda: accepted.append(sorted(c.deck.name for c in sheet.chosen())))
+    for target in (lambda: sheet.list, lambda: sheet.panel.whole_boxes["presenter"],
+                   lambda: sheet.panel.pickers["presenter"].list):
+        sheet.show()
+        sheet.panel.chapter_boxes["presenter"].setChecked(True)
+        target().setFocus()
+        QTest.keyClick(target(), Qt.Key.Key_Return)
+    assert accepted == [["course"]] * 3
+
+
+def test_unticking_a_version_of_an_unticked_deck_leaves_the_deck_out(sheet):
+    choice = sheet.choices[deck_key(OTHER)]
+    choice.whole.update({"instructor", "presenter"})
+    choice.set_chapters("after-course", {1, 2})
+    sheet.list.setCurrentItem(sheet.rows[deck_key(OTHER)][0])
+    sheet.panel.whole_boxes["presenter"].setChecked(False)
+    tick_chapter(sheet, "after-course", 0, False)
+    assert sheet.ticked == {deck_key(COURSE)}
+    tick_chapter(sheet, "after-course", 0, True)
+    assert sheet.ticked == {deck_key(COURSE), deck_key(OTHER)}
+
+
+def test_showing_a_deck_with_chapters_opens_no_stray_windows(sheet, qapp):
+    sheet.choices[deck_key(OTHER)].set_chapters("instructor", {1, 2})
+    sheet.show()
+
+    class Watch(QObject):
+        shown: list = []
+
+        def eventFilter(self, obj, event):
+            if event.type() == QEvent.Type.Show and isinstance(obj, QWidget) and obj.isWindow():
+                self.shown.append(obj)
+            return False
+    watch = Watch()
+    qapp.installEventFilter(watch)
+    try:
+        sheet.list.setCurrentItem(sheet.rows[deck_key(OTHER)][0])
+    finally:
+        qapp.removeEventFilter(watch)
+    assert watch.shown == [] and sheet.panel.expanders["instructor"].isVisible()
 
 
 # -- in the window -----------------------------------------------------------------

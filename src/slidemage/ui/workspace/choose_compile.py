@@ -121,6 +121,12 @@ class DeckChoice:
         return ", ".join(parts + ([plural(len(self.transcripts), "transcript")] if self.transcripts else []))
 
 
+def no_default_buttons(widget: QWidget) -> None:
+    """Enter in a list or on a checkbox presses the sheet's default button, Compile, not the nearest other one."""
+    for button in widget.findChildren(Button):
+        button.setAutoDefault(False)
+
+
 class DeckPanel(Surface):
     """The right side: the versions of one deck, changing its DeckChoice."""
 
@@ -142,6 +148,7 @@ class DeckPanel(Surface):
         title.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(title)
         grid = QGridLayout()
+        layout.addLayout(grid)               # first: a button shown before it has a parent would be a window of its own
         grid.setHorizontalSpacing(SPACE.s_2xl)
         grid.setVerticalSpacing(SPACE.md)
         grid.setColumnStretch(2, 1)
@@ -161,7 +168,6 @@ class DeckPanel(Surface):
                 grid.addWidget(self.pickers[kind], row + 1, 0, 1, 3)
                 self._show_chapters(kind)
             row += 2
-        layout.addLayout(grid)
         if deck.supports_version:
             line = QHBoxLayout()
             line.setSpacing(SPACE.s_2xl)
@@ -178,6 +184,7 @@ class DeckPanel(Surface):
         self.copy_button.setToolTip("Every ticked deck gets the versions chosen here, with all of its own chapters.")
         layout.addWidget(self.copy_button, 0, Qt.AlignmentFlag.AlignLeft)
         layout.addStretch(1)
+        no_default_buttons(self)
 
     def _chapter_cell(self, kind: str, label: str) -> QHBoxLayout:
         chosen = self.choice.chapters.get(kind, set())
@@ -203,7 +210,7 @@ class DeckPanel(Surface):
 
     def _set_member(self, members: set[str], name: str, checked: bool) -> None:
         (members.add if checked else members.discard)(name)
-        self._changed()
+        self._changed(checked)
 
     def _tick_chapters(self, kind: str, checked: bool) -> None:
         """The per-chapter box: all chapters, with their list open, or none."""
@@ -213,13 +220,14 @@ class DeckPanel(Surface):
     def _chapters_changed(self, kind: str) -> None:
         """The box follows the list: unticking the last chapter unticks it, ticking one in the open list ticks it."""
         chosen = self.pickers[kind].chosen()
+        added = bool(chosen - self.choice.chapters.get(kind, set()))
         self.choice.set_chapters(kind, chosen)
         box = self.chapter_boxes[kind]
         box.blockSignals(True)
         box.setChecked(bool(chosen))
         box.blockSignals(False)
         self._show_chapters(kind)
-        self._changed()
+        self._changed(added)
 
     def _expand(self, kind: str, shown: bool) -> None:
         self.pickers[kind].setVisible(shown)
@@ -292,6 +300,8 @@ class ChooseCompileSheet(ModalSheet):
         self.add_footer_note(self.note)
         self.add_button("Cancel", role="reject")
         self.compile_button = self.add_button("Compile", kind="primary", role="accept")
+        no_default_buttons(self)
+        self.compile_button.setDefault(True)
         self.list.itemChanged.connect(self._item_changed)
         self.list.currentItemChanged.connect(lambda item, _before: self._show(item))
         self._refresh()
@@ -332,10 +342,13 @@ class ChooseCompileSheet(ModalSheet):
 
     # -- the choice --------------------------------------------------------------
 
-    def _choice_changed(self) -> None:
+    def _choice_changed(self, added: bool) -> None:
         """A tick at the right ticks its deck; with nothing left chosen the deck is unticked."""
         key = deck_key(self.panel.choice.deck)
-        (self.ticked.discard if self.panel.choice.empty else self.ticked.add)(key)
+        if added:
+            self.ticked.add(key)
+        elif self.panel.choice.empty:
+            self.ticked.discard(key)
         self._refresh()
 
     def _copy_to_ticked(self) -> None:

@@ -186,7 +186,10 @@ def resolve_output_location(ctx: project.ProjectContext, job: "CompileJob") -> t
             # mode keep their own ending (what follows the deck's name in the default file name).
             return resolved.parent, resolved.stem + job.jobname[len(job.deck.name):]
         # A chapter keeps its ending here too: under the bare name, one chapter would replace the whole deck's PDF.
-        endings = ([job.chapter_ending] if job.chapter is not None else []) + ([job.mode] if job.mode else [])
+        endings = [job.chapter_ending] if job.chapter is not None else []
+        if endings and job.presenter and key != "presenter":
+            endings.append("presenter")        # the instructor's file name: its chapters are not the presenter's
+        endings += [job.mode] if job.mode else []
         return resolved.parent, "-".join([resolved.stem, *endings])
     return resolved, job.jobname
 
