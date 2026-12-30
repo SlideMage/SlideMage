@@ -9,7 +9,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from slidemage.ui.workspace.menus import VIEW_LABELS
 from PySide6.QtCore import QPoint, QRect, QSize, Qt
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut, QTextLayout
 from PySide6.QtSvg import QSvgRenderer
@@ -17,7 +16,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QInputDialog, QMessageBox, QWidget
 
 from slidemage import app_settings
-from slidemage.compiler import CompileJob, order_jobs
+from slidemage.compiler import CompileJob
 from slidemage.deck_scan import Chapter, Deck
 from slidemage.ui import layout_settings
 from slidemage.ui.kit.fonts import load_fonts
