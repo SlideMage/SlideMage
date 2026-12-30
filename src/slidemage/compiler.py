@@ -159,11 +159,12 @@ def resolve_output_location(ctx: project.ProjectContext, job: "CompileJob") -> t
     2026-09-17, direct instruction: "if I specify a full file name (not
     just a folder) ... use that filename for the generated file". That
     literal filename can be the fallback for more than one distinct job in
-    the same batch (every chapter of a per-chapter compile; a presenter
+    the same batch (a presenter
     job with no [presenter]-specific line of its own; every version
     sharing one bare, unqualified \\deckoutputfolder{...}) -- see
     run_jobs()'s own collision check for what happens then; this function
-    always returns the literal name as declared, uninvolved in that. A file name given for all outputs (no version
+    always returns the literal name as declared, uninvolved in that. A per-chapter job is the exception: its chapter
+    is added ("Handout-02-Risk.pdf"), since alone in a run it would replace the whole deck's PDF. A file name given for all outputs (no version
     key) is the exception to "literal": it gets each job's ending, so "Handout.pdf" becomes "Handout-instructor.pdf",
     "Handout-after-course.pdf" and so on (2026-11-26, direct instruction)."""
     if project.is_snapshot(ctx.root):
@@ -184,7 +185,9 @@ def resolve_output_location(ctx: project.ProjectContext, job: "CompileJob") -> t
             # One file name for every output: each version, the presenter PDF, a chapter, a language and a color
             # mode keep their own ending (what follows the deck's name in the default file name).
             return resolved.parent, resolved.stem + job.jobname[len(job.deck.name):]
-        return resolved.parent, resolved.stem + (f"-{job.mode}" if job.mode else "")
+        # A chapter keeps its ending here too: under the bare name, one chapter would replace the whole deck's PDF.
+        endings = ([job.chapter_ending] if job.chapter is not None else []) + ([job.mode] if job.mode else [])
+        return resolved.parent, "-".join([resolved.stem, *endings])
     return resolved, job.jobname
 
 
@@ -652,12 +655,17 @@ class CompileJob:
         return self.appendix_toc and self.chapter is None
 
     @property
+    def chapter_ending(self) -> str:
+        """What tells a chapter's PDF from its deck's in a file name ("02-Risk")."""
+        return f"{self.chapter.order:02d}-{self.chapter.slug}"
+
+    @property
     def jobname(self) -> str:
         parts = [self.deck.name]
         if self.version:
             parts.append(self.version)
         if self.chapter is not None:
-            parts.append(f"{self.chapter.order:02d}-{self.chapter.slug}")
+            parts.append(self.chapter_ending)
         if self.presenter:
             parts.append("presenter")
         if self.language:

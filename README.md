@@ -1134,7 +1134,8 @@ too):
 - If the path itself names a full file rather than a folder (has a file
   extension, e.g. `D:/Teaching/IA2 2026w/Handout.pdf`), that exact
   filename is used for the generated output instead of the usual
-  `<deck>-<version>` naming.
+  `<deck>-<version>` naming. A PDF of a single chapter adds the chapter
+  (`Handout-02-Risk.pdf`), so it never replaces the whole deck's PDF.
 - `[transcript]` is for **Generate transcript**'s own output (see
   "Accessible transcripts" below); with no `[transcript]` line of its
   own, a transcript falls back to the deck's bare `\deckoutputfolder{...}`
