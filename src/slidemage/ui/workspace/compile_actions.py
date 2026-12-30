@@ -91,7 +91,7 @@ _CHOICE_KEY = "all_views_selection"      # deck name -> what was chosen for it l
 def choose_and_compile(window) -> None:
     """Compile -> "Choose what to compile…": decks, their versions and chapters, and transcripts (ChooseCompileSheet),
     with the current deck ticked. The PDFs go to one compile run, then the transcripts are written. What was chosen for
-    a deck is kept in the project's app settings, without the chapters."""
+    a deck is kept in the project's app settings."""
     if _busy(window):
         return
     current = window.state.deck

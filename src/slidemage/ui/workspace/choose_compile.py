@@ -8,6 +8,7 @@ The choices live in DeckChoice, apart from the widgets; the window makes the job
 the compile slot orders version by version (compiler.order_jobs)."""
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Optional
@@ -31,6 +32,7 @@ from .state import VIEWS
 PRESENTER = "presenter"
 CHAPTERS = "chapters:"
 TRANSCRIPT = "transcript:"
+WITHOUT = "without:"            # "without:<kind>:<chapter key>": a chapter left out of the kind's chapter PDFs
 
 
 def outputs(deck: Deck) -> list[tuple[str, str]]:
@@ -49,11 +51,13 @@ class DeckChoice:
 
     @classmethod
     def remembered(cls, deck: Deck, kinds: Optional[Iterable[str]]) -> "DeckChoice":
-        """The choice kinds() gave, with every chapter; the instructor PDF where there is none (or nothing of it is
-        left). "chapters" alone, from before v1.4.2, is the after-course version."""
+        """The choice kinds() gave; a chapter it does not name as left out is in, so a new one is too. The instructor
+        PDF where there is none (or nothing of it is left). "chapters" alone, from before v1.4.2, is the after-course
+        version."""
         choice = cls(deck)
+        kinds = list(kinds or ())
         offered = [kind for kind, _label in outputs(deck)]
-        for kind in kinds or ():
+        for kind in kinds:
             if kind == "chapters":
                 kind = CHAPTERS + ("after-course" if deck.supports_version else VIEWS[0])
             if kind.startswith(TRANSCRIPT):
@@ -61,7 +65,9 @@ class DeckChoice:
                     choice.transcripts.add(kind.removeprefix(TRANSCRIPT))
             elif kind.startswith(CHAPTERS):
                 if deck.has_chapters and kind.removeprefix(CHAPTERS) in offered:
-                    choice.set_chapters(kind.removeprefix(CHAPTERS), choice.all_chapters())
+                    kind = kind.removeprefix(CHAPTERS)
+                    choice.set_chapters(kind, {order for order, key in choice.chapter_keys().items()
+                                               if f"{WITHOUT}{kind}:{key}" not in kinds})
             elif kind in offered:
                 choice.whole.add(kind)
         if choice.empty:
@@ -70,6 +76,16 @@ class DeckChoice:
 
     def all_chapters(self) -> set[int]:
         return {chapter.order for chapter in self.deck.chapters}
+
+    def chapter_keys(self) -> dict[int, str]:
+        """Chapter -> what it is remembered by: its title, which stays when chapters move, and which one of that title
+        it is."""
+        seen: Counter[str] = Counter()
+        keys = {}
+        for chapter in self.deck.chapters:
+            seen[chapter.title] += 1
+            keys[chapter.order] = f"{seen[chapter.title]}:{chapter.title}"
+        return keys
 
     def set_chapters(self, kind: str, orders: set[int]) -> None:
         if orders:
@@ -86,10 +102,12 @@ class DeckChoice:
         return not self.pdf_count and not self.transcripts
 
     def kinds(self) -> list[str]:
-        """What is remembered for the deck: not which chapters, they start ticked every time."""
+        """What is remembered for the deck, with the chapters left out rather than those taken."""
         offered = [kind for kind, _label in outputs(self.deck)]
         return ([kind for kind in offered if kind in self.whole]
                 + [CHAPTERS + kind for kind in offered if kind in self.chapters]
+                + [f"{WITHOUT}{kind}:{key}" for kind in offered if kind in self.chapters
+                   for order, key in self.chapter_keys().items() if order not in self.chapters[kind]]
                 + [TRANSCRIPT + version for version in STUDENT_VERSIONS if version in self.transcripts])
 
     def jobs(self) -> list[compiler.CompileJob]:

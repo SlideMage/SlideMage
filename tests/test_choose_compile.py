@@ -116,7 +116,8 @@ def test_the_versions_shown_can_be_used_for_every_ticked_deck(sheet):
     sheet.panel.copy_button.click()
     got = {choice.deck.name: choice.kinds() for choice in sheet.chosen()}
     versions = ["after-course", "chapters:presenter", "transcript:after-course"]
-    assert got == {"course": versions, "other": versions, "talk": ["after-course", "transcript:after-course"],
+    assert got == {"course": [*versions[:2], "without:presenter:1:One", versions[2]], "other": versions,
+                   "talk": ["after-course", "transcript:after-course"],
                    "plain": ["instructor"]}                          # its one PDF stands for every version
     assert sheet.choices[deck_key(OTHER)].chapters == {"presenter": {1, 2}}
     assert sheet.choices[deck_key(COURSE)].chapters == {"presenter": {2, 3}}
@@ -142,6 +143,17 @@ def test_a_deck_that_can_make_nothing_of_the_versions_shown_keeps_its_own(sheet)
 ])
 def test_what_is_remembered_is_read_as_far_as_the_deck_still_offers_it(deck, stored, kinds):
     assert DeckChoice.remembered(deck, stored).kinds() == kinds
+
+
+def test_the_chapters_left_out_are_remembered_by_title():
+    choice = DeckChoice(make_deck("d", chapters=["One", "Two", "Two", "Four"]),
+                        chapters={"presenter": {1, 3}, "after-course": {1, 2, 3, 4}})
+    stored = choice.kinds()
+    assert DeckChoice.remembered(choice.deck, stored).chapters == choice.chapters
+    changed = make_deck("d", chapters=["New", "Four", "One", "Two", "Two"])        # moved, and one added: it is in
+    assert DeckChoice.remembered(changed, stored).chapters == {"presenter": {1, 3, 5}, "after-course": {1, 2, 3, 4, 5}}
+    left = make_deck("d", chapters=["Four"])                                        # nothing taken is left
+    assert DeckChoice.remembered(left, [k for k in stored if "after-course" not in k]).kinds() == ["instructor"]
 
 
 def test_enter_compiles_and_ticks_nothing_else(sheet, qapp):
@@ -232,8 +244,8 @@ def test_one_run_for_all_decks_then_the_transcripts_and_the_versions_are_remembe
     seen = []
     run(lambda sheet: seen.append((sorted(c.deck.name for c in sheet.chosen()), job_names(sheet),
                                    sheet.choices[deck_key(TALK)].kinds())), accept=False)
-    assert seen == [(["course"], ["course-instructor", *(f"course-during-course-0{i}-C{i}" for i in (1, 2, 3))],
-                     ["instructor", "presenter"])]                   # the chapters start ticked, TALK is remembered
+    assert seen == [(["course"], ["course-instructor", *(f"course-during-course-0{i}-C{i}" for i in (1, 3))],
+                     ["instructor", "presenter"])]                   # chapter 2 stays left out, TALK is remembered
     assert len(run.jobs) == 1                                        # canceled
 
 
