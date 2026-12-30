@@ -151,8 +151,7 @@ DECKS = "decks"
 # The PDF entries of the Build menu and the Compile caret menu, under the heading "Compile PDF".
 COMPILE_PDF = (Item("compile:current", "Current view"), Item("compile:instructor", "Instructor"),
                Item("compile:during-course", "During course"), Item("compile:after-course", "After course"),
-               "compile:presenter", Item("compile:all", "Multiple views…"), "compile:chapters", "compile:pages",
-               "compile:several")
+               "compile:presenter", "compile:choose", "compile:pages")
 TRANSCRIPTS = (*(f"transcript:{version}" for version in STUDENT_VERSIONS), "transcript:both")
 MENU_BAR = (
     ("&File", (("", ("open_project", "new_deck", "import_presentation")), ("", ("save", "autosave")),

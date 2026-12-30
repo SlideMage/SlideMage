@@ -3487,8 +3487,8 @@ file behind a tikz illustration for the rest of the system to read:
 The transcript is the delivery route that is **known** to work — the
 invisible-text layer above is likely but unverified against a real screen
 reader. Generate a whole deck's transcript from the arrow menu of **Compile deck** (**Accessible
-transcript → Write transcript · During course** or **After course**; **Several decks…**
-covers more than one deck) and
+transcript → Write transcript · During course** or **After course**; **Choose what to
+compile…** covers more than one deck) and
 Markdown + HTML land in `transcripts/` (or the deck's own
 `\deckoutputfolder[transcript]{...}`, see above).
 

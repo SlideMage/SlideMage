@@ -22,14 +22,13 @@ TIPS: dict[str, str] = {
     "column:left": "Show or hide the slide list on the left.",
     "column:right": "Show or hide the side panel on the right.",
     "compile:current": "Compile the deck's PDF for the view shown now.",
-    "compile:all": "Choose which PDFs and transcripts of this deck to make, then make them in one run.",
+    "compile:choose": "Choose decks, their versions (whole or one PDF per chapter) and transcripts, then make them all "
+                      "in one run.",
     "compile:mode": "Compile the current view once in another color mode of its template (for example a light "
                     "handout of a dark projection), into its own PDF.",
-    "compile:chapters": "Choose chapters and compile the after-course version of each as its own PDF.",
     "compile:presenter": "Compile the PDF for presenting with speaker notes.",
     "compile:slides": "Compile a PDF of only the selected slides.",
     "compile:pages": "Compile a PDF of chosen pages, by number (for example 4, 7-10).",
-    "compile:several": "Choose several decks and compile them one after the other.",
     "compile:everything": "Compile every view of every deck that is not archived.",
     "transcript:both": "Write the accessible transcript (Markdown and HTML) of both student versions.",
     "stop": "Stop the compilation that is running.",

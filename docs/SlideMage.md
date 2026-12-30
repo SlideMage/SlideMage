@@ -59,9 +59,9 @@ deck switcher offers the rest). From top to bottom and left to right:
   the update check under Settings → About.
 - **Compile deck** compiles the deck for the view chosen in the top bar; its arrow lists
   every version the old deck table's checkboxes made (Instructor, During course, After
-  course, *Multiple views…*, *After course, one PDF per chapter…*, *Presenter*; the per-chapter PDFs, there and in *Multiple views…*, are
-  made for the chapters you tick, all at first), the pages of the
-  selected slides, *Pages by number…*, *Several decks…*, *All decks except archive*, the
+  course, *Presenter*), *Choose what to compile…* (`choose_compile.py`: tick decks, and for each its versions, as the
+  whole deck, one PDF per chapter for all or some chapters, or both, and its transcripts; one run makes them all),
+  the pages of the selected slides, *Pages by number…*, *All decks except archive*, the
   accessible transcripts, *Stop compilation* and *Build settings…* (appendix TOC, pages replace theirs, auto-open). Runs show as a floating **card** (one
   line per job with its state, a progress bar, Stop, *Retry failed*, *Open PDFs*); the
   **log drawer** (Ctrl+L) streams the `latexmk` output and opens by itself on a failure,
@@ -962,7 +962,7 @@ What matters when touching *this code*:
   - `ui/workspace/` -- `window.py` (`WorkspaceWindow`) with `state.py` (`WorkspaceState`: the
     deck, focused and selected slides, view, language, mode, lint state), the top bar, the
     mixins `compile_jobs.py` (`CompileSignals` and all compile orchestration), `deck_actions.py`,
-    `maintenance.py` and `multi_compile.py`, the floating `job_panel.py` and `log_drawer.py`,
+    `maintenance.py` and `choose_compile.py`, the floating `job_panel.py` and `log_drawer.py`,
     `render_check.py` (the pre-render lint sheet), and the views listed under "What it does".
   - `ui/dialogs/`, `ui/pages/` -- the sheets and full-window pages (`ui/pages/no_decks.py`
     for a project without decks); `ui/background.py` has `start_detached` and `stop_worker` for

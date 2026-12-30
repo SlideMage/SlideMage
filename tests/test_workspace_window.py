@@ -14,7 +14,7 @@ from PySide6.QtCore import QPoint, QRect, QSize, Qt
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut, QTextLayout
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QCheckBox, QDialog, QDialogButtonBox, QInputDialog, QMessageBox, QWidget
+from PySide6.QtWidgets import QInputDialog, QMessageBox, QWidget
 
 from slidemage import app_settings
 from slidemage.compiler import CompileJob, order_jobs
@@ -24,7 +24,6 @@ from slidemage.ui.kit.fonts import load_fonts
 from slidemage.ui.workspace import center as center_module, compile_actions, deck_actions, maintenance, side_panels, slide_list, topbar as topbar_module, window as window_module
 from slidemage.ui.workspace.topbar import DARK_LOGO_PATH, DECK_MAX_WIDTHS, DENSITIES, LOGO_PATH
 from slidemage.ui.workspace.actions import VIEW_AND_BUILD
-from slidemage.ui.workspace.chapter_picker import ChapterPicker
 from slidemage.ui.workspace.menus import (
     build_compile_menu,
     build_deck_menu,
@@ -321,11 +320,10 @@ def test_compile_button_and_menu_entries_compile_the_current_deck_and_write_its_
     ]
     jobs.clear()
     window.state.set_deck(COURSE)
-    for key in ("compile:during-course", "compile:chapters", "compile:presenter"):
+    for key in ("compile:during-course", "compile:presenter"):
         window.topbar.command.emit(key)
     assert [[describe(j) for j in batch] for batch in jobs] == [
         [("course", "during-course", None, False, None)],
-        [("course", "after-course", 1, False, None)],
         [("course", "instructor", None, True, None)],
     ]
     made: list = []
@@ -348,95 +346,16 @@ def test_selected_pages_compile_the_current_view(window, monkeypatch):
     assert len(jobs) == 1 and told                                    # refused with a message
 
 
-CHAPTERED = make_deck("chaptered", ["course"], chapters=[
-    CHAPTER, Chapter(order=2, title=r"Risk \& Return", slug="Risk", start=0, end=0),
-    Chapter(order=3, title="Three", slug="Three", start=0, end=0)])
-
-
-def untick(picker, *rows):
-    for row in rows:
-        picker.list.item(row).setCheckState(Qt.CheckState.Unchecked)
-
-
-def test_the_per_chapter_entry_asks_which_chapters_and_compiles_the_ticked_ones(window, monkeypatch):
-    jobs = compiled(window, monkeypatch)
-    window.state.set_deck(CHAPTERED)
-    act = {"rows": (), "accept": True}
-
-    def fake_exec(sheet):
-        assert [sheet.picker.list.item(i).text() for i in range(3)] == ["1. One", "2. Risk & Return", "3. Three"]
-        untick(sheet.picker, 0, 1, 2)
-        assert not sheet.compile_button.isEnabled()                  # no chapter, nothing to compile
-        sheet.picker.select_all.click()
-        assert sheet.compile_button.isEnabled()
-        untick(sheet.picker, *act["rows"])
-        return act["accept"]
-    monkeypatch.setattr(compile_actions.ChapterSheet, "exec", fake_exec)
-    window.topbar.command.emit("compile:chapters")
-    act["rows"] = (1,)
-    window.topbar.command.emit("compile:chapters")
-    assert [[(j.version, j.chapter.order) for j in batch] for batch in jobs] == [
-        [("after-course", 1), ("after-course", 2), ("after-course", 3)], [("after-course", 1), ("after-course", 3)]]
-    act["accept"] = False
-    window.topbar.command.emit("compile:chapters")
-    assert len(jobs) == 2
-
-
-def test_multiple_views_offers_the_chapters_unticked_and_compiles_the_chosen_ones(window, monkeypatch):
-    jobs = compiled(window, monkeypatch)
-    stored: dict = {}
-    monkeypatch.setattr(compile_actions.app_settings, "get", lambda _p, key, default=None: stored.get(key, default))
-    monkeypatch.setattr(compile_actions.app_settings, "set", lambda _p, key, value: stored.update({key: value}))
-    monkeypatch.setattr(deck_actions, "generate_deck_transcript", lambda *a, **k: True)
-    window.state.set_deck(CHAPTERED)
-    seen: list = []
-
-    def parts(dialog):
-        boxes = {box.text(): box for box in dialog.findChildren(QCheckBox)}
-        ok = dialog.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Ok)
-        return boxes, dialog.findChild(ChapterPicker), ok
-
-    def first(dialog):
-        boxes, picker, ok = parts(dialog)
-        per_chapter = boxes.pop("After course, one PDF per chapter")
-        assert not per_chapter.isChecked() and picker.isHidden() and all(b.isChecked() for b in boxes.values())
-        for box in boxes.values():
-            box.setChecked(False)
-        assert not ok.isEnabled()
-        per_chapter.setChecked(True)
-        assert ok.isEnabled() and not picker.isHidden() and len(picker.chosen()) == 3
-        untick(picker, 0, 1, 2)
-        assert not ok.isEnabled()
-        picker.list.item(1).setCheckState(Qt.CheckState.Checked)
-        boxes["Instructor"].setChecked(True)
-        assert ok.isEnabled()
-        return True
-
-    def second(dialog):                                              # the view ticks are kept, the chapters start full
-        boxes, picker, _ok = parts(dialog)
-        seen.append(([text for text, box in boxes.items() if box.isChecked()], len(picker.chosen()), picker.isHidden()))
-        return False
-    monkeypatch.setattr(QDialog, "exec", first)
-    window.topbar.command.emit("compile:all")
-    assert [(j.version, j.chapter.order if j.chapter else None) for j in jobs[0]] == [
-        ("instructor", None), ("after-course", 2)]
-    monkeypatch.setattr(QDialog, "exec", second)
-    window.topbar.command.emit("compile:all")
-    assert seen == [(["Instructor", "After course, one PDF per chapter"], 3, False)] and len(jobs) == 1
-
-
 def test_compile_menu_offers_only_what_the_deck_can_do(qapp):
     full = items(build_compile_menu(None, command_context(COURSE)))
     assert list(full) == [
         "compile:current", "compile:instructor", "compile:during-course", "compile:after-course", "compile:presenter",
-        "compile:all", "compile:chapters", "compile:pages", "compile:several", "transcript:during-course",
+        "compile:choose", "compile:pages", "transcript:during-course",
         "transcript:after-course", "transcript:both", "present", "present_here", "stop", "build_options"]
-    assert full["compile:chapters"] and not full["stop"]
+    assert full["compile:choose"] and not full["stop"]
     plain = items(build_compile_menu(None, command_context(make_deck("plain", versions=False))))
-    assert list(plain) == ["compile:current", "compile:instructor", "compile:presenter", "compile:all",
-                           "compile:chapters", "compile:pages", "compile:several", "present", "present_here", "stop",
-                           "build_options"]
-    assert not plain["compile:chapters"]                              # no \section chapters
+    assert list(plain) == ["compile:current", "compile:instructor", "compile:presenter", "compile:choose",
+                           "compile:pages", "present", "present_here", "stop", "build_options"]
     assert items(build_compile_menu(None, command_context(COURSE, compiling=True)))["stop"]
 
 
@@ -666,95 +585,6 @@ def test_deck_actions_are_disabled_where_the_old_row_had_no_such_button(qapp, de
     actions = menu_actions(filled_menu(command_context(deck), "Deck"))
     deck_keys = ["deck_settings", "duplicate_deck", "submenu:export", "archive_deck"]
     assert [key for key in deck_keys if not actions[key].isEnabled()] == disabled
-
-
-def _auto_dialog(monkeypatch, untick=()):
-    """Accepts the All views dialog at once, after unticking the views named in `untick`."""
-    from PySide6.QtWidgets import QCheckBox, QDialog
-    def run(dialog):
-        for box in dialog.findChildren(QCheckBox):
-            if box.text() in untick:
-                box.setChecked(False)
-        return True
-    monkeypatch.setattr(QDialog, "exec", run)
-    from slidemage.ui.workspace import deck_actions
-    monkeypatch.setattr(deck_actions, "generate_deck_transcript", lambda *a, **k: True)
-
-
-def test_all_views_compiles_every_view_the_deck_has_and_remembers_unticked_views(window, monkeypatch):
-    jobs = compiled(window, monkeypatch)
-    _auto_dialog(monkeypatch)
-    window.state.set_deck(COURSE)
-    window.topbar.command.emit("compile:all")
-    window.state.set_deck(WORK)
-    window.topbar.command.emit("compile:all")
-    assert [[describe(j)[:2] for j in batch] for batch in jobs] == [
-        [("course", "instructor"), ("course", "during-course"), ("course", "after-course"), ("course", "instructor")],
-        [("#workdeck", None), ("#workdeck", None)],
-    ]
-    jobs.clear()
-    window.state.set_deck(COURSE)
-    _auto_dialog(monkeypatch, untick=(VIEW_LABELS["during-course"],))
-    window.topbar.command.emit("compile:all")
-    _auto_dialog(monkeypatch)                                            # second time: ticks as left last time
-    window.topbar.command.emit("compile:all")
-    expected = [("course", "instructor"), ("course", "after-course"), ("course", "instructor")]
-    assert [[describe(j)[:2] for j in batch] for batch in jobs] == [expected, expected]
-
-
-def open_several(window, monkeypatch, ticks=(), *, accept=True, select_all=False, clear=False):
-    """Runs Compile -> Several decks… with `ticks` ((deck name, kind) pairs) ticked."""
-    seen: dict = {}
-
-    def fake_exec(sheet):
-        seen["sheet"] = sheet
-        if select_all:
-            sheet._set_all(True)
-        if clear:
-            sheet._set_all(False)
-        for key in ticks:
-            sheet.boxes[key].setChecked(True)
-        return accept
-
-    monkeypatch.setattr(compile_actions.MultiCompileSheet, "exec", fake_exec)
-    window.topbar.command.emit("compile:several")
-    return seen["sheet"]
-
-
-def test_several_decks_queue_all_ticked_pdfs_in_the_usual_order_and_write_the_ticked_transcripts_quietly(
-        window, monkeypatch):
-    jobs = compiled(window, monkeypatch)
-    made: list = []
-    monkeypatch.setattr(deck_actions, "generate_deck_transcript",
-                        lambda _window, deck, version, quiet=False: made.append((deck.name, version, quiet)) or True)
-    open_several(window, monkeypatch, [
-        ("slidemage-manual", "during-course"), ("course", "instructor"), ("#workdeck", "instructor"),
-        ("course", "chapters"), ("course", "presenter")])
-    assert len(jobs) == 1                      # one run for all decks
-    ordered = order_jobs(jobs[0])              # what compile_jobs does: version by version
-    assert [(j.deck.name, j.version, j.presenter, j.chapter is not None) for j in ordered] == [
-        ("course", "instructor", True, False), ("#workdeck", None, False, False),
-        ("course", "instructor", False, False), ("slidemage-manual", "during-course", False, False),
-        ("course", "after-course", False, True)]
-    open_several(window, monkeypatch, [("course", "transcript:after-course"),
-                                       ("slidemage-manual", "transcript:during-course")])
-    assert len(jobs) == 1                      # no PDFs ticked: no run, the transcripts are written quietly
-    assert made == [("course", "after-course", True), ("slidemage-manual", "during-course", True)]
-
-
-def test_select_all_and_clear_and_cancel(window, monkeypatch):
-    jobs = compiled(window, monkeypatch)
-    monkeypatch.setattr(deck_actions, "generate_deck_transcript", lambda *a, **k: True)
-    sheet = open_several(window, monkeypatch, select_all=True, clear=True)
-    assert not any(box.isChecked() for box in sheet.boxes.values()) and jobs == []
-    offered = {name: sorted(kind for n, kind in sheet.boxes if n == name) for name in ("course", "#workdeck")}
-    assert "old-course" not in {n for n, _k in sheet.boxes}          # archived decks excluded
-    assert offered["#workdeck"] == ["instructor", "presenter"]       # no versions, no chapters
-    assert "chapters" in offered["course"] and "transcript:after-course" in offered["course"]
-    open_several(window, monkeypatch, [("course", "instructor")], accept=False)
-    assert jobs == []                                                 # canceled
-    sheet = open_several(window, monkeypatch, select_all=True)
-    assert all(box.isChecked() for box in sheet.boxes.values()) and len(jobs[0]) > 4
 
 
 # -- the center column in the window ---------------------------------------------------
