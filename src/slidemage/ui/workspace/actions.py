@@ -260,7 +260,7 @@ def build_registry(mac: bool = sys.platform == "darwin") -> CommandRegistry:
         shortcut="Ctrl+Shift+B", enabled=_has_deck)
     add("compile:choose", "Choose what to compile…", VIEW_AND_BUILD, compile_actions.choose_and_compile,
         meta="decks, versions, chapters",
-        keywords="multiple views several decks one PDF per chapter after course transcripts batch")
+        keywords="multiple views several decks one PDF per chapter transcripts batch")
     add("compile:mode", lambda w: "Current view in " + _other_mode_title(w), VIEW_AND_BUILD,
         compile_actions.compile_in_mode, icon="contrast", meta="own PDF, once",
         enabled=lambda w: bool(compile_actions.other_modes(w)), keywords="dark light colors colors mode handout")
