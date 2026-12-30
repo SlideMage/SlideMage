@@ -321,13 +321,47 @@ def test_a_slide_focused_from_elsewhere_is_shown_though_the_filter_hides_it_or_i
     slide_list.find.setText("ccc")
     assert two.isExpanded()
     slide_list.find.clear()
-    assert not two.isExpanded()
+    assert two.isExpanded()                                 # it holds the focused slide
+    slide_list.tree.itemClicked.emit(two, 0)
     slide_list.rebuild()
     two = head_of(slide_list, "Two")
     assert not two.isExpanded()
     window.state.set_focused_slide("ccc")
     assert two.isExpanded() and "Two" not in slide_list.tree.collapsed
     assert slide_list.tree.currentItem() is item_of(slide_list, "ccc")
+
+
+def test_emptying_the_find_box_centers_the_selected_slide(make_list, qapp):
+    body = "".join(f"\\section{{Part {n}}}\n" + "".join(f"\\slide{{{n}{i:02}-Title}}\n" for i in range(20)) for n in range(3))
+    slide_list, window, _ = make_list(body)
+    tree = slide_list.tree
+    slide_list.resize(320, 600)
+    slide_list.show()
+    qapp.processEvents()
+
+    def off_center(item):
+        return abs(tree.visualItemRect(item).center().y() - tree.viewport().rect().center().y())
+
+    slide_list.find.setText("110")
+    focus(slide_list, "110")
+    slide_list.find.clear()                                 # what the "x" and Escape do
+    qapp.processEvents()
+    item = item_of(slide_list, "110")
+    assert window.state.focused_slide == "110" and off_center(item) <= tree.visualItemRect(item).height()
+
+    head = head_of(slide_list, "Part 1")
+    tree.toggle_section(head)                               # closed by the user: it opens again
+    tree.scrollToTop()
+    slide_list.find.setText("003")
+    slide_list.find.clear()
+    qapp.processEvents()
+    assert head.isExpanded() and "Part 1" not in tree.collapsed
+    assert off_center(item) <= tree.visualItemRect(item).height()
+
+    tree.toggle_section(head)                               # Enter goes to another slide: it stays closed
+    slide_list.find.setText("003")
+    slide_list.find.returnPressed.emit()
+    assert window.state.focused_slide == "003" and not head.isExpanded()
 
 
 def test_expand_all_and_collapse_all_open_and_close_every_section(make_list):
