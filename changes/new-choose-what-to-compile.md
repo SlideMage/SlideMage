@@ -1,4 +1,4 @@
-kind: new
+kind: fixed
 reason: direct request: one dialog for several decks, versions and chapters, and per-chapter PDFs of every version
 
 "Choose what to compile…" (`compile_actions.choose_and_compile`, `choose_compile.ChooseCompileSheet`) replaces "Multiple
