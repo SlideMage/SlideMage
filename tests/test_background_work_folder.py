@@ -21,7 +21,7 @@ class Renderer(BackgroundRenderer):
     def __init__(self, store: RenderStore, limit: int) -> None:      # noqa: F811
         self.store, self.limit, self.now = store, limit, 0.0
         self._clock = lambda: self.now
-        self._tidied_at, self.work_bytes = None, 0
+        self._tidied_at, self.work_bytes = None, None
         self._decks = lambda: [SimpleNamespace(name=name, archived=False) for name in DECKS]
         self._open_deck = lambda: SimpleNamespace(name="open")
 
@@ -57,6 +57,13 @@ def test_renders_and_work_folder_stay_within_the_limit_together(store, renders, 
     renderer._evict()
     assert (store.count(), renderer.work_bytes) == (kept, work_left)
     assert store.total_bytes() + preview_build.work_size(store.work_dir, store.work_dir / "build") <= 1000
+
+
+def test_the_work_folder_size_is_unknown_until_it_was_measured(store):      # noqa: F811
+    renderer = Renderer(store, 1000)
+    assert renderer.work_bytes is None and renderer._store_limit() == 1000
+    renderer._evict()
+    assert renderer.work_bytes == 0          # measured, and empty
 
 
 def test_the_open_deck_goes_last(store):      # noqa: F811

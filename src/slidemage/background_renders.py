@@ -270,7 +270,7 @@ class BackgroundRenderer:
         self._plan_lock = threading.RLock()
         self._planned_at = 0.0
         self._tidied_at: Optional[float] = None
-        self.work_bytes = 0                             # the work folder's size at the last look (_evict)
+        self.work_bytes: Optional[int] = None           # the work folder's size at the last look (_evict); None before the first
         self._scan_counts = None
         self._replan = threading.Event()
         self._open_seen: Optional[tuple] = None         # (name, mtime) of the open deck's file at the last planner step
@@ -830,7 +830,7 @@ class BackgroundRenderer:
         """What the stored renders may use of the disk limit, which holds for them and the work folder together: all
         that the work folder does not use, of which a quarter of the limit counts at most (see _evict)."""
         limit = self.limit_bytes()
-        return limit - min(self.work_bytes, limit // 4)
+        return limit - min(self.work_bytes or 0, limit // 4)
 
     def _store_full(self) -> bool:
         """Whether one more render of the average size would take the store past its limit."""

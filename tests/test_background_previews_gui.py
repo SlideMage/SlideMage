@@ -633,6 +633,28 @@ def test_the_status_window_shows_the_storage_as_a_bar_filled_by_previews_and_wor
     dialog.reject()
 
 
+def test_the_status_window_says_that_the_working_files_are_still_being_measured(window, monkeypatch):
+    controller = window.background
+    gb = 1024 ** 3
+    monkeypatch.setattr(controller.store, "total_bytes", lambda: 3 * gb)
+    monkeypatch.setattr(controller.renderer, "limit_bytes", lambda: 10 * gb)
+    monkeypatch.setattr(controller.renderer, "work_bytes", None)
+    monkeypatch.setattr(type(controller.renderer), "enabled", True)
+    dialog = StatusDialog(controller, window)
+    bar = dialog.storage
+    assert "Working files that speed up rendering: calculating…" in bar.legend.text()
+    assert bar.limit_label.text() == "Limit usage: 3.0 GB of 10 GB without working files"
+    assert bar.parts() == (0.3, 0)
+    monkeypatch.setattr(type(controller.renderer), "enabled", False)      # nothing measures them then
+    dialog.refresh()
+    assert "rendering: not calculated" in bar.legend.text()
+    monkeypatch.setattr(controller.renderer, "work_bytes", 0)             # measured: a real zero
+    dialog.refresh()
+    assert "rendering: 0.00 GB" in bar.legend.text()
+    assert bar.limit_label.text() == "Limit usage: 3.0 GB of 10 GB (30.0%)"
+    dialog.reject()
+
+
 def test_render_indefinitely_is_offered_while_render_now_is_on(window, monkeypatch):
     controller = window.background
     gate = controller.renderer.gate

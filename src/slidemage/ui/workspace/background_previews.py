@@ -179,16 +179,21 @@ class StorageBar(QWidget):
         tokens = self._tokens()
         return tokens.steps[1], tokens.steps[2]
 
-    def set_values(self, previews: int, working: int, limit: int) -> None:
-        """All in bytes."""
+    def set_values(self, previews: int, working: Optional[int], limit: int, *, measuring: bool = True) -> None:
+        """All in bytes. `working` is None until the working files were first measured, which reads every folder of
+        them: the legend says so instead of claiming 0 GB. `measuring`: whether that is going to happen."""
+        unknown = None if working is not None else "calculating…" if measuring else "not calculated"
+        working = working or 0
         self.previews, self.working, self.limit = previews, working, limit
         previews_color, working_color = self.colors()
         previews_text = f"Stored previews: {previews / 1024 ** 3:.2f} GB"
-        working_text = (f"Working files that speed up rendering: {working / 1024 ** 3:.2f} GB "
+        working_text = (f"Working files that speed up rendering: {unknown or f'{working / 1024 ** 3:.2f} GB'} "
                         "(cleared by age or when storage limit reached)")
         used = previews + working
         limit_text = f"Limit usage: {used / 1024 ** 3:.1f} GB of {round(limit / 1024 ** 3, 1):g} GB"
-        if limit > 0:
+        if unknown:
+            limit_text += " without working files"
+        elif limit > 0:
             limit_text += f" ({used / limit:.1%})"
         self.legend.setText(f'<span style="color:{previews_color}">■</span> {previews_text}<br>'
                             f'<span style="color:{working_color}">■</span> {working_text}')
@@ -349,7 +354,7 @@ class StatusDialog(QDialog):
         self.summary.setText(controller.hover_text())
         self.storage.show()
         self.storage.set_values(controller.store.total_bytes() if controller.store else 0, renderer.work_bytes,
-                                renderer.limit_bytes())
+                                renderer.limit_bytes(), measuring=renderer.enabled)
         self.dial.set_value(progress.percent, controller.dial_state())
         self.overall.setValue(int(progress.percent))
         off = renderer.decks_off()          # the setting, not the plan: a tick holds before the next plan
