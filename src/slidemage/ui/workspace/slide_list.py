@@ -27,6 +27,7 @@ from PySide6.QtCore import QItemSelectionModel, QModelIndex, QPoint, Qt, QTimer,
 from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemDelegate,
+    QAbstractItemView,
     QHBoxLayout,
     QInputDialog,
     QLabel,
@@ -127,7 +128,7 @@ class SlideList(QWidget):
         self.find.setObjectName(q.SLIDES_FIND)
         self.find.setPlaceholderText("Search deck (slide ID or title)")
         enable_clear_button(self.find)            # the "x" on the right that empties the box
-        self.find.textChanged.connect(self._apply_filter)
+        self.find.textChanged.connect(self._on_find_changed)
         self.find.returnPressed.connect(self._go_to_first_match)
         escape = QShortcut(QKeySequence(Qt.Key.Key_Escape), self.find)
         escape.setContext(Qt.ShortcutContext.WidgetShortcut)
@@ -537,11 +538,11 @@ class SlideList(QWidget):
     def _restore_find(self, text: str) -> None:
         """Put back the Find text of a deck without filtering the rows yet (the rebuild does). The box's signals stay on:
         Qt shows and hides the "x" in it by textChanged."""
-        self.find.textChanged.disconnect(self._apply_filter)
+        self.find.textChanged.disconnect(self._on_find_changed)
         try:
             self.find.setText(text)
         finally:
-            self.find.textChanged.connect(self._apply_filter)
+            self.find.textChanged.connect(self._on_find_changed)
 
     def commit_editors(self) -> None:
         """Finish an inline edit under way (a section's name) now, so it is made in the deck it was typed in."""
@@ -641,6 +642,27 @@ class SlideList(QWidget):
         if not preserve_focus and (focused is None or focus_in_deck or self._item_of(focused) is not None):
             self._on_current_changed(self.tree.currentItem(), None)
 
+    def _on_find_changed(self, text: str) -> None:
+        self._apply_filter()
+        if not text:
+            self._center_current()
+
+    def _center_current(self) -> None:
+        """Scroll the focused slide to the middle of the list, its section opened if the user had closed it."""
+        item = self.tree.currentItem()
+        if item is None or item.isHidden():     # hidden: another filter is still on
+            return
+        head = item.parent()
+        if head is not None:
+            self.tree.collapsed.discard(self.tree.data_of(head).title)
+            head.setExpanded(True)
+        self.tree.scrollToItem(item, QAbstractItemView.ScrollHint.PositionAtCenter)
+
+    def _clear_find(self) -> None:
+        """Empty the Find box on the way to another slide: the slide focused until now is not scrolled to."""
+        self._restore_find("")
+        self._apply_filter()
+
     def _apply_filter(self) -> None:
         words = self.find.text().lower().split()
         unreviewed, not_updated = self.review_filter.isChecked(), self.update_filter.isChecked()
@@ -685,7 +707,7 @@ class SlideList(QWidget):
     def _go_to_first_match(self) -> None:
         first = next((i for i in self.tree.slide_items() if not i.isHidden()), None)
         if first is not None:
-            self.find.clear()
+            self._clear_find()
             self.tree.setCurrentItem(first, 0, QItemSelectionModel.SelectionFlag.ClearAndSelect)
             self.tree.scrollToItem(first)
             self.tree.setFocus()
@@ -732,7 +754,7 @@ class SlideList(QWidget):
         if item.isHidden():
             self.review_filter.setChecked(False)
             self.update_filter.setChecked(False)
-            self.find.clear()   # shows every slide again, the sections open as the user left them
+            self._clear_find()   # shows every slide again, the sections open as the user left them
         head.setExpanded(True)
         current = self.tree.data_of(self.tree.currentItem())
         if not (isinstance(current, SlideRow) and current.matches(slide_id)
