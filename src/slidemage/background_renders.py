@@ -475,12 +475,8 @@ class BackgroundRenderer:
         return sorted(decks, key=order)
 
     def versions_for(self, deck: Deck) -> list[str]:
-        """The versions prepared for `deck`. The presenter one, a render more of every slide, is for a deck that is open
-        or was last looked at in it."""
-        open_deck = self._open_deck()
-        used = next((u.get("last_view") for u in self.store.deck_usage() if u["deck"] == deck.name), None)
-        presenter = used == VIEW_PRESENTER or open_deck is not None and open_deck.name == deck.name
-        return [view for view in shown_views(deck) if view != VIEW_PRESENTER or presenter]
+        """The versions prepared for `deck`: every one it can be looked at in, the presenter one last."""
+        return list(shown_views(deck))
 
     def languages_for(self, deck: Deck) -> list[str]:
         found = [deck_language_code(self.ctx, deck)]

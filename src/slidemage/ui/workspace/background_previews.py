@@ -249,6 +249,10 @@ class StatusDialog(QDialog):
         layout.addLayout(top)
         self.overall = QProgressBar()
         self.overall.setRange(0, 100)
+        for widget in (self.dial, self.overall):        # hidden until the first count: the window must not jump then
+            policy = widget.sizePolicy()
+            policy.setRetainSizeWhenHidden(True)
+            widget.setSizePolicy(policy)
         layout.addWidget(self.overall)
         self.tree = QTreeWidget()
         self.tree.setRootIsDecorated(False)
@@ -357,6 +361,8 @@ class StatusDialog(QDialog):
                                 renderer.limit_bytes(), measuring=renderer.enabled)
         self.dial.set_value(progress.percent, controller.dial_state())
         self.overall.setValue(int(progress.percent))
+        for widget in (self.dial, self.overall):        # nothing counted yet would read as 100 %
+            widget.setVisible(bool(progress.scanned_at))
         off = renderer.decks_off()          # the setting, not the plan: a tick holds before the next plan
         # every deck a render runs for now (several run at once), not only the first of them
         rendering = {entry["deck"] for entry in renderer.running() if entry["deck"]}
@@ -380,7 +386,7 @@ class StatusDialog(QDialog):
             item = QTreeWidgetItem([deck.deck, *[self.cell(deck.views.get(view)) for view, _label in VIEW_COLUMNS], status])
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(0, Qt.CheckState.Unchecked if deck.deck in off else Qt.CheckState.Checked)
-            for column in range(1, 4):
+            for column in range(1, len(VIEW_COLUMNS) + 1):
                 item.setTextAlignment(column, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             self.tree.addTopLevelItem(item)
         self.tree.blockSignals(False)

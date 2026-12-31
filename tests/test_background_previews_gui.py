@@ -655,6 +655,21 @@ def test_the_status_window_says_that_the_working_files_are_still_being_measured(
     dialog.reject()
 
 
+def test_the_status_window_shows_no_percentage_before_the_first_count(window):
+    controller = window.background
+    controller.renderer.progress = Progress()
+    dialog = StatusDialog(controller, window)
+    dialog.show()
+    assert dialog.dial.isHidden() and dialog.overall.isHidden()
+    top = dialog.tree.mapTo(dialog, QPoint(0, 0))
+    controller.renderer.progress = progress_of(DeckProgress("a", total=4, fresh=1))
+    dialog.refresh()
+    QApplication.processEvents()
+    assert dialog.dial.isVisible() and dialog.dial.text() == "25%" and dialog.overall.isVisible()
+    assert dialog.tree.mapTo(dialog, QPoint(0, 0)) == top           # nothing jumped
+    dialog.reject()
+
+
 def test_render_indefinitely_is_offered_while_render_now_is_on(window, monkeypatch):
     controller = window.background
     gate = controller.renderer.gate

@@ -340,10 +340,7 @@ def test_the_planner_orders_decks_and_views_and_counts_scheduled_renders(project
     assert list(ranks) == sorted(ranks)
     assert list(dict.fromkeys(unit.view for unit in units if unit.deck == manual.name)) == list(SHOWN_VIEWS)
     others = [deck for deck in r.ordered_decks() if deck != manual and deck.supports_version]
-    assert all(r.versions_for(deck) == list(VIEWS) for deck in others)           # the presenter version: the open deck
-    if others:
-        store.touch_deck(others[0].name, view="presenter")                       # ... and one last looked at in it
-        assert r.versions_for(others[0]) == list(SHOWN_VIEWS)
+    assert all(r.versions_for(deck) == list(SHOWN_VIEWS) for deck in others)     # the presenter version too, open or not
     assert copy not in r.ordered_decks() and r.progress.deck(copy.name).off
     assert all(unit.deck != copy.name for unit in units)
     assert r.progress.total == r.progress.left == len(plan)

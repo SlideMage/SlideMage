@@ -1745,8 +1745,7 @@ slides of your decks in the background (never during a presentation; coming back
 stops it at once, so the app answers right away), with every reveal step, so they are ready when you open a deck. The
 decks go in the order you used them (the open deck first; with the CampusOnline plugin, a deck whose course session is
 coming up counts as used), within a deck the
-instructor version comes first, then During course and After course (and Presenter, for the open deck and decks last
-looked at in it), and within a version
+instructor version comes first, then During course, After course and Presenter, and within a version
 the slides start where you last looked. A deck whose files did not change is not rendered
 again. Whatever you do stops it: a render you ask for, a compile or an AI task goes first, and
 the slider's renders never wait for it. A small dial at the bottom of the center column shows how much of all your decks' previews is up to date (hover for
