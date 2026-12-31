@@ -228,5 +228,24 @@ def test_output_destinations_prevent_collisions_and_keep_literal_names(ctx, tmp_
     else:
         assert len({dests[id(job)] for job in jobs}) == 2
         if kind == "chapters":
-            assert all(dests[id(job)][1] == job.jobname for job in jobs)
-            assert any("shared by 2 jobs" in line for line in logged)
+            assert [dests[id(job)][1] for job in jobs] == ["Handout-01-A", "Handout-02-B"]
+            assert not logged
+
+
+@pytest.mark.parametrize("key", ["after-course", None])
+def test_a_chapter_never_takes_the_whole_decks_file_name(ctx, tmp_path, key):
+    from slidemage.compiler import CompileJob, _disambiguated_destinations
+    from slidemage.deck_scan import Chapter, Deck
+
+    chapter = Chapter(1, "A", "A", 0, 0)
+    deck = Deck(name="course", path=tmp_path / "deck.tex", archived=False, text="", supports_version=True,
+                uses_biblatex=False, preamble_end=0, chapters=[chapter],
+                output_folders={key: str(tmp_path / "Handout.pdf")})
+    whole, one = CompileJob(deck, "after-course", None), CompileJob(deck, "after-course", chapter)
+    name = "Handout" if key else "Handout-after-course"
+    alone = _disambiguated_destinations(ctx, [one], lambda _line: None)[id(one)]
+    both = _disambiguated_destinations(ctx, [whole, one], lambda _line: None)
+    assert alone == both[id(one)] == (tmp_path, f"{name}-01-A")
+    assert both[id(whole)] == (tmp_path, name)                       # the whole deck keeps the declared name
+    one.mode = "dark"
+    assert _disambiguated_destinations(ctx, [one], lambda _line: None)[id(one)][1] == f"{name}-01-A-dark"
