@@ -48,7 +48,7 @@ INPUT_EVENTS = {QEvent.Type.MouseMove, QEvent.Type.MouseButtonPress, QEvent.Type
                 QEvent.Type.Wheel, QEvent.Type.TouchBegin}
 
 
-VIEW_COLUMNS = (("instructor", "Instructor"), ("during-course", "During course"), ("after-course", "After course"))
+VIEW_COLUMNS = (("instructor", "Instructor"), ("during-course", "During course"), ("after-course", "After course"), ("presenter", "Presenter"))
 DIAL_SIZE = 34
 BIG_DIAL_SIZE = 88      # the status window's, top right
 

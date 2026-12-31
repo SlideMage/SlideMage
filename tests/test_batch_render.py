@@ -88,7 +88,7 @@ def test_an_ordinary_slide_after_an_omitted_slide_is_stored_without_the_omitted_
 
 def test_cancel_stops_a_bulk_action(window, monkeypatch):
     ctx = window.project
-    requests = tuple(make_spec(ctx, 'aaa-EN-X', view=view) for view in batch_render.VIEWS)
+    requests = tuple(make_spec(ctx, 'aaa-EN-X', view=view) for view in ('instructor', 'during-course', 'after-course'))
     service = window.background.renderer.renders
     calls, results = [], []
     monkeypatch.setattr(batch_render, 'plan_project', lambda renderer: requests)
@@ -155,5 +155,5 @@ def test_refresh_all_views_uses_saved_source_and_returns_statuses_only(box, root
     monkeypatch.setattr(preview_target, 'render_text', capture)
     result = box.run('refresh_preview')
     assert not result.is_error and result.images == []
-    assert captures == [(root / SLIDE).read_text()] * 3
+    assert captures == [(root / SLIDE).read_text()] * 4
     assert 'saved source' in result.text and 'cached for after-course' in result.text

@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import re
 
-from .deck_editor import VIEWS  # first: deck_editor must load before deck_settings (import cycle)
+from .deck_editor import SHOWN_VIEWS, VIEW_INSTRUCTOR, VIEW_PRESENTER  # first: deck_editor must load before deck_settings (import cycle)
 from . import deck_settings, slide_templates
 from .deck_scan import DOCUMENT_BEGIN_LINE_RE
 
@@ -47,7 +47,7 @@ def parse(text: str) -> dict[str, tuple[str, str]]:
         view, value = view.strip(), value.strip()
         key, _, mode = value.partition(":")
         key, mode = key.strip(), mode.strip()
-        if view in VIEWS and _KEY_RE.fullmatch(key) and (not mode or _MODE_RE.fullmatch(mode)):
+        if view in SHOWN_VIEWS and _KEY_RE.fullmatch(key) and (not mode or _MODE_RE.fullmatch(mode)):
             entries[view] = (key, mode)
     return entries
 
@@ -55,7 +55,7 @@ def parse(text: str) -> dict[str, tuple[str, str]]:
 def format_line(entries: dict[str, tuple[str, str]]) -> str:
     return "% SlideMage view themes: " + ", ".join(
         f"{view}={entries[view][0]}" + (f":{entries[view][1]}" if entries[view][1] else "")
-        for view in VIEWS if view in entries)
+        for view in SHOWN_VIEWS if view in entries)
 
 
 def set_entries(text: str, entries: dict[str, tuple[str, str]]) -> str:
@@ -66,7 +66,7 @@ def set_entries(text: str, entries: dict[str, tuple[str, str]]) -> str:
         line_start = text.rfind("\n", 0, match.start()) + 1
         line_end = text.find("\n", match.end())
         text = text[:line_start] + text[len(text) if line_end == -1 else line_end + 1:]
-    wanted = {v: e for v, e in entries.items() if v in VIEWS}
+    wanted = {v: e for v, e in entries.items() if v in SHOWN_VIEWS}
     if not wanted:
         return text
     newline = "\r\n" if "\r\n" in text else "\n"
@@ -75,10 +75,12 @@ def set_entries(text: str, entries: dict[str, tuple[str, str]]) -> str:
 
 
 def preamble_for_view(preamble_text: str | None, view: str | None) -> str | None:
-    """The preamble as `view` sees it: the template key and the mode of that view's entry, else unchanged."""
+    """The preamble as `view` sees it: the template key and the mode of that view's entry, else unchanged. The presenter
+    version without an entry of its own looks like the instructor one."""
     if not preamble_text or not view:
         return preamble_text
-    entry = parse(preamble_text).get(view)
+    entries = parse(preamble_text)
+    entry = entries.get(view) or (entries.get(VIEW_INSTRUCTOR) if view == VIEW_PRESENTER else None)
     if entry is None or not deck_settings.TEMPLATE_INPUT_RE.search(preamble_text):
         return preamble_text
     key, mode = entry
@@ -101,4 +103,4 @@ def mode_for(preamble_text: str, view: str | None = None) -> str:
 
 def templates_used(preamble_text: str) -> set[str]:
     """Every template key any view of the deck uses."""
-    return {template_for(preamble_text, view) for view in VIEWS} | {slide_templates.detect_template(preamble_text)}
+    return {template_for(preamble_text, view) for view in SHOWN_VIEWS} | {slide_templates.detect_template(preamble_text)}

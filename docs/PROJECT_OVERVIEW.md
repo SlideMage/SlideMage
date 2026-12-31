@@ -68,7 +68,9 @@ the manual's slide `1an` (Slide versions) shows the prompt.
 
 A course deck compiles into up to three versions: **instructor** (everything),
 **during-course** (given to students at the start of term), and **after-course**
-(given at the end). `\omitslide{}`/`\conditionalslide{}` drop whole slides
+(given at the end). A fourth, **presenter**, is the instructor's slides with the speaker notes beside them:
+in the code `deck_editor.VIEWS` are the three a deck decides about, `SHOWN_VIEWS` adds the presenter one, and
+`content_view()` maps it to the instructor's. `\omitslide{}`/`\conditionalslide{}` drop whole slides
 from specific versions; `\deckonly{}`/`\conditionalpause{}` control individual
 reveal steps within a slide. `\slidestep{ID-slug}[versions]{steps}` is the
 mechanism for the same multi-step slide appearing in different places with
@@ -165,7 +167,7 @@ panel** (used in decks, slide versions, visibility, citations, language, image
 descriptions, transcript entry, speaker notes) above the **AI assistant** (*Chat*, an
 agent that edits with your approval, or *Claude Code*, a terminal running your own
 `claude`). The top bar holds the deck switcher, *View as* Instructor / During course /
-After course, EN / DE, **Compile deck** (its arrow: every version, chapters, presenter,
+After course / Presenter, EN / DE, **Compile deck** (its arrow: every version, chapters, presenter,
 pages, several decks, transcripts), **Images** (the image-description page) and the ⋮
 menu (this deck, decks, project, housekeeping, info). `Ctrl+K` opens the command palette.
 The ⋮ → Info → **Version history** shows this app's own dated changelog.

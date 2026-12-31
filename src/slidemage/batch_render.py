@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 
 from . import busy, deck_context, deck_language, deck_outline, preview_build, preview_raster_client, preview_target, render_key, slide_language, slide_preview, slide_snapshot, slide_templates, view_themes
-from .deck_editor import VIEWS
+from .deck_editor import SHOWN_VIEWS, VIEW_PRESENTER, content_view
 from .preview_requests import PrebuiltRender, PreviewRequest, PreviewResult, RenderOptions, SourceRevision
 
 ALL_PAGES = 100000
@@ -61,8 +61,9 @@ def build(service, batch: list, cancel=None, log=None) -> dict:
     slides = [(spec.target.id_slug, spec.revision.text, spec.target.frame_number, None if spec.options.all_steps else spec.target.steps, spec.target.version,
                spec.target.macro in ('omitslide', 'omitslideversion'), spec.target.macro == 'slidefinal' and not spec.options.all_steps)
               for _key, spec in batch]
-    pdf = slide_preview.render_slide_texts_to_pdf(ctx, slides, first.view, first.language.lower(), view_themes.preamble_for_view(target.preamble_text, first.view),
+    pdf = slide_preview.render_slide_texts_to_pdf(ctx, slides, content_view(first.view), first.language.lower(), view_themes.preamble_for_view(target.preamble_text, first.view),
                                                   log=log, cancel=cancel, all_steps=first.options.all_steps,
+                                                  presenter=first.view == VIEW_PRESENTER,
                                                   workspace=renderer.store.work_dir if getattr(cancel, 'low_priority', False) else None)
     folders, built = [], {}
     try:
@@ -258,9 +259,9 @@ def plan_deck(ctx, deck, *, scope='all', selected_view='instructor', language='E
     """Capture saved sources for every occurrence, including hidden and pinned calls."""
     if scope not in ('selected', 'all'):
         raise ValueError("scope must be 'selected' or 'all'")
-    if selected_view not in VIEWS:
+    if selected_view not in SHOWN_VIEWS:
         raise ValueError(f'Unknown course view: {selected_view}')
-    views = VIEWS if scope == 'all' else (selected_view,)
+    views = SHOWN_VIEWS if scope == 'all' else (selected_view,)
     links = slide_language.links_for(ctx)
     resolution = deck_language.resolve(deck)
     slots = {view: deck_outline.resolve_slots(ctx, deck, view, language, links=links, resolution=resolution)

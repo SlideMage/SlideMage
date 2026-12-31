@@ -50,7 +50,7 @@ PDF_MOVE_RETRY_TOTAL_SECONDS = 15 * 60.0
 
 from . import app_settings, appendix_toc, compile_log, compile_passes, compile_records, languages, project, slide_templates
 from . import auto_bibliography, citations, diagnostics, render_evidence, slide_versioning, themes, view_themes
-from .deck_editor import VIEWS
+from .deck_editor import VIEW_PRESENTER, VIEWS, content_view
 from .deck_groups import DEFAULT_GROUPS, DeckGroup, switcher_order
 from .deck_scan import DOCUMENT_END_RE, Chapter, Deck
 from .processes import no_console_kwargs
@@ -771,6 +771,13 @@ def other_modes(ctx: project.ProjectContext, deck: Deck, view: Optional[str]) ->
     return [(mode_id, label) for mode_id, label in modes if mode_id != current]
 
 
+def job_for_view(deck: Deck, view: Optional[str], **fields) -> CompileJob:
+    """The whole-deck job of one of deck_editor.SHOWN_VIEWS; a deck without versions has one content for all."""
+    presenter = view == VIEW_PRESENTER
+    return CompileJob(deck, content_view(view) if deck.supports_version else None, None,
+                      **({"presenter": True} if presenter else {}), **fields)
+
+
 def deck_texts(ctx: project.ProjectContext, deck: Deck, language: str) -> list[str]:
     """What a compile of `deck` in `language` typesets, for auto_bibliography: its body, with its local fragments
     inlined, and the slide file each of its calls loads in that language."""
@@ -794,7 +801,8 @@ def wrapper_text(ctx: project.ProjectContext, job: CompileJob, *, resolver=None)
     resolved = resolved_deck.text
     preamble = job.deck.preamble_text if job.deck.preamble_end is not None else ""
     # Themes per view (view_themes): this view's template and mode, which need the inlined preamble.
-    view_preamble = view_themes.preamble_for_view(preamble, job.version or "instructor")
+    view_preamble = view_themes.preamble_for_view(
+        preamble, VIEW_PRESENTER if job.presenter else job.version or "instructor")
     if job.mode is not None and view_preamble:
         view_preamble = with_mode(ctx, view_preamble, job.mode)
     themed = view_preamble != preamble
@@ -1230,7 +1238,7 @@ def order_jobs(jobs: list[CompileJob], groups: Sequence[DeckGroup] = DEFAULT_GRO
 def build_jobs(deck: Deck, kind: str, pages: Optional[list[int]] = None,
                chapters: Optional[Collection[int]] = None) -> list[CompileJob]:
     """The jobs behind one entry of the Compile menu: `kind` is a view
-    ("instructor", "during-course", "after-course"), "all" (every view the deck has), "presenter"
+    ("instructor", "during-course", "after-course"), "all" (every view the deck has, the presenter one too), "presenter"
     (beamer's notes mode, always instructor content), "chapters:<view>" or "chapters:presenter" (that version split
     into one PDF per chapter; `chapters`: only those with these order numbers) or "chapters" (the after-course one). A deck without
     \\deckversionoverride has only its hardcoded content, so every view is
@@ -1238,7 +1246,7 @@ def build_jobs(deck: Deck, kind: str, pages: Optional[list[int]] = None,
     view or the presenter PDF to those frames; chapters are always whole."""
     if kind == "all":
         views = VIEWS if deck.supports_version else (None,)
-        return [CompileJob(deck, view, None, pages=pages) for view in views]
+        return [*(CompileJob(deck, view, None, pages=pages) for view in views), *build_jobs(deck, "presenter", pages)]
     if kind == "chapters" or kind.startswith("chapters:"):
         [whole] = build_jobs(deck, kind.partition(":")[2] or "after-course")
         return [replace(whole, chapter=chapter) for chapter in deck.chapters

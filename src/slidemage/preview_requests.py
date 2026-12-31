@@ -14,6 +14,7 @@ import weakref
 
 from . import diagnostics
 from . import busy, compiler, deck_context, preview_build, preview_raster_client, preview_target, render_key, render_lookup, render_store, slide_snapshot, timing
+from .deck_editor import VIEW_PRESENTER
 from .fileio import text_sha256
 from .preview_metrics import PreviewMetrics
 
@@ -405,7 +406,8 @@ class RenderService:
                     manifest.entries.sort()
                     try:
                         with timing.span('preview.pages'):
-                            pages = renderer.rasterize(pdf, cancel)
+                            pages = (renderer.rasterize(pdf, cancel, 2 * slide_snapshot.FULL_SIZE[0])
+                                     if view == VIEW_PRESENTER else renderer.rasterize(pdf, cancel))
                         if not pages:
                             raise RuntimeError('Render failed: the render has no pages (the slide is not typeset in this view)')
                         key = renderer.store_render(unit, pdf, pages, manifest, evidence)

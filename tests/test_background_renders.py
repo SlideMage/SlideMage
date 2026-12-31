@@ -20,7 +20,7 @@ from conftest import EXAMPLE
 from slidemage import background_renders, compile_records, compiler, deck_outline, deck_scan, render_evidence, render_store, slide_preview, slide_versioning
 from slidemage.background_renders import BackgroundRenderer
 from slidemage.compiler import CancelToken
-from slidemage.deck_editor import VIEWS
+from slidemage.deck_editor import SHOWN_VIEWS, VIEWS
 from slidemage.idle_gate import IdleGate
 from slidemage.preview_raster_client import RasterClient
 from slidemage.project import ProjectContext
@@ -338,7 +338,12 @@ def test_the_planner_orders_decks_and_views_and_counts_scheduled_renders(project
     plan = r.scan()
     ranks, units = zip(*plan, strict=True)
     assert list(ranks) == sorted(ranks)
-    assert list(dict.fromkeys(unit.view for unit in units if unit.deck == manual.name)) == list(VIEWS)
+    assert list(dict.fromkeys(unit.view for unit in units if unit.deck == manual.name)) == list(SHOWN_VIEWS)
+    others = [deck for deck in r.ordered_decks() if deck != manual and deck.supports_version]
+    assert all(r.versions_for(deck) == list(VIEWS) for deck in others)           # the presenter version: the open deck
+    if others:
+        store.touch_deck(others[0].name, view="presenter")                       # ... and one last looked at in it
+        assert r.versions_for(others[0]) == list(SHOWN_VIEWS)
     assert copy not in r.ordered_decks() and r.progress.deck(copy.name).off
     assert all(unit.deck != copy.name for unit in units)
     assert r.progress.total == r.progress.left == len(plan)

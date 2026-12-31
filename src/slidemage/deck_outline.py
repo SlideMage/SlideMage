@@ -157,6 +157,7 @@ def resolve_slots(ctx: ProjectContext, deck: Deck, view: str, language: str, *,
                   links: slide_language.TranslationLinks | None = None,
                   resolution: deck_language.Resolution | None = None) -> tuple[ResolvedSlot, ...]:
     """Logical occurrences and their per-view frame counters (hidden steps consume none)."""
+    view = deck_editor.content_view(view)
     if view not in deck_editor.VIEWS:
         raise ValueError(f"Invalid preview view: {view!r}")
     occurrences = {}
@@ -247,7 +248,7 @@ def resolve_outline(ctx: ProjectContext, deck: Deck, view: str, language: str, *
     links = slide_language.links_for(ctx)
     resolution = resolution or deck_language.resolve(deck)
     resolved = resolve_slots(ctx, deck, view, language, links=links, resolution=resolution)
-    instructor = resolved if view == deck_editor.VIEW_INSTRUCTOR else resolve_slots(
+    instructor = resolved if deck_editor.content_view(view) == deck_editor.VIEW_INSTRUCTOR else resolve_slots(
         ctx, deck, deck_editor.VIEW_INSTRUCTOR, language, links=links, resolution=resolution)
     return Outline(ctx, deck.path, resolution.hash, view, language,
                    _sections(ctx, deck, view, language, resolved, links), links,

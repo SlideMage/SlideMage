@@ -549,9 +549,9 @@ def test_refresh_preview_uses_explicit_or_all_views_and_the_slides_language(box,
     assert seen[-1][:2] == ("abd-EN-Second", 2)
 
     out = box.ok("refresh_preview", slide=SLIDE)
-    views = {"instructor", "during-course", "after-course"}
+    views = {"instructor", "during-course", "after-course", "presenter"}
     assert all(f"{view}, EN" in out for view in views)
-    assert {row[2] for row in seen[-3:]} == views and box.ws.context().view == "after-course"
+    assert {row[2] for row in seen[-4:]} == views and box.ws.context().view == "after-course"
 
 
 def test_refresh_preview_reports_the_first_latex_error_and_other_problems(box, root, monkeypatch):

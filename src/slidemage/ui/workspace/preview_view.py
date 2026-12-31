@@ -41,6 +41,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from ... import font_fix
 from ... import preview_requests
+from ...deck_editor import content_view
 from ... import (deck_context, deck_editor, deck_language, languages, latex_lint, render_key, render_lookup, reveal_steps, slide_preview, slide_snapshot, slide_source,
                  slide_versioning, timing)
 from ...ai.workspace import WorkspaceContext
@@ -1306,7 +1307,7 @@ class PreviewPane(Surface):
         if step_state is not None:
             key, step_revision, _draft, scan = step_state
             restricted = (target.macro in ("slidestep", "slidefinal") or scan.own_frame_spec is not None
-                          or scan.frame_breaks or (scan.final_flag and self.state.view != reveal_steps.INSTRUCTOR))
+                          or scan.frame_breaks or (scan.final_flag and content_view(self.state.view) != reveal_steps.INSTRUCTOR))
             matching_steps = steps is not None and self._matches(steps, step_revision)
             needs_steps = restricted or result is None or not result.pages
             same_source = revision is not None and (revision.content_hash == step_revision.content_hash or
@@ -1559,7 +1560,7 @@ class PreviewPane(Surface):
                              views: list[str]) -> None:
         for view in views:
             other = key[:3] + (view,) + key[4:]
-            if view != key[3] and other not in self.model.steps.pages and other not in self.model.steps.failed:
+            if view != content_view(key[3]) and other not in self.model.steps.pages and other not in self.model.steps.failed:
                 self._request_steps(target, other, revision, draft, BACKGROUND)
 
     def _on_steps_ready(self, key: tuple, result: _PageResult | None, error: str) -> None:
@@ -1635,9 +1636,9 @@ class PreviewPane(Surface):
             self._refresh()
 
     def _step_counts(self, key: tuple, n: int, scan: reveal_steps.SlideScan) -> dict[str, int]:
-        counts = {key[3]: n}
+        counts = {content_view(key[3]): n}
         for view in VIEWS:
-            if view != key[3]:
+            if view != content_view(key[3]):
                 pages = self.model.steps.pages.get(key[:3] + (view,) + key[4:])
                 counts[view] = pages.count if pages is not None else (n if not scan.version_dependent else 0)
         return counts
@@ -1713,7 +1714,7 @@ class PreviewPane(Surface):
             else:
                 bar.setVisible(False)
             return None
-        view = self.state.view
+        view = content_view(self.state.view)
         rows = self._step_rows(target, row, key, count, scan, draft)
         step = min(max(self.model.steps.choice.get(target.source_path, count), 1), count)
         bar.set_state(view, step, rows, draft)

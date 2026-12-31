@@ -27,7 +27,7 @@ from typing import Callable, Optional
 
 from . import app_settings, deck_language, deck_outline, deck_settings, languages, render_evidence, render_key, render_lookup, render_store, slide_language
 from . import compile_records, deck_context, parallel_runs, batch_render, power_status, preview_build, preview_requests, preview_target, slide_snapshot, slide_templates
-from .deck_editor import VIEWS, VIEW_INSTRUCTOR
+from .deck_editor import SHOWN_VIEWS, VIEW_PRESENTER, shown_views
 from .deck_scan import Deck
 from .dep_hash import HashCache, norm
 from .fileio import text_sha256
@@ -70,6 +70,11 @@ _trace_log = logging.getLogger("slidemage.background")
 PROFILES = {"gentle": (1, 0.5), "normal": (max(1, _CORES // 4), 0.25),
             "fast": (parallel_runs.default_workers(), 0.0)}
 DEFAULT_PROFILE = "fast"
+
+
+def page_width(view: str) -> int:
+    """The pixel width of a stored page: a presenter page is a slide and its notes side by side."""
+    return STORE_WIDTH * (2 if view == VIEW_PRESENTER else 1)
 
 
 def setting(ctx: ProjectContext, key: str, default):
@@ -416,7 +421,7 @@ class BackgroundRenderer:
         if not RENDER_OTHER_VIEWS or spec.options.presenter:
             return
         target = spec.target
-        views = self.versions_for(target.deck) if target.deck is not None else VIEWS
+        views = self.versions_for(target.deck) if target.deck is not None else SHOWN_VIEWS
         requests = batch_render.plan_slide(
             self.ctx, target.deck, target.source_path, 'all', spec.language,
             occurrence_key=target.occurrence_key,
@@ -470,7 +475,12 @@ class BackgroundRenderer:
         return sorted(decks, key=order)
 
     def versions_for(self, deck: Deck) -> list[str]:
-        return list(VIEWS) if deck.supports_version else [VIEW_INSTRUCTOR]
+        """The versions prepared for `deck`. The presenter one, a render more of every slide, is for a deck that is open
+        or was last looked at in it."""
+        open_deck = self._open_deck()
+        used = next((u.get("last_view") for u in self.store.deck_usage() if u["deck"] == deck.name), None)
+        presenter = used == VIEW_PRESENTER or open_deck is not None and open_deck.name == deck.name
+        return [view for view in shown_views(deck) if view != VIEW_PRESENTER or presenter]
 
     def languages_for(self, deck: Deck) -> list[str]:
         found = [deck_language_code(self.ctx, deck)]
@@ -887,7 +897,7 @@ class BackgroundRenderer:
         configuration = validation.configuration(self.ctx.root, validation.build_env(self.ctx))
         if render_evidence.digest(configuration) != record["configuration"]:
             return taken_none("the TeX configuration changed since it ran")
-        view = job.version or VIEW_INSTRUCTOR
+        view = job.version or "instructor"
         language = (getattr(job, "language", None) or deck_language_code(self.ctx, job.deck)).upper()
         recorded = {norm(entry["path"]): entry
                     for entry in record.get("inputs", []) if not entry.get("copy")}
@@ -1111,7 +1121,7 @@ class BackgroundRenderer:
                     manifest=manifest.entries, tex_digest=manifest.tex_digest, tex_files=manifest.tex_files,
                     inventory=render_evidence.inventory_state(evidence["inventory"], paths),
                     machine=render_key.machine_id(), engine_fp=self.resolver.engine_fp, frame_number=unit.frame_number,
-                    width=STORE_WIDTH, template=unit.template)
+                    width=page_width(unit.view), template=unit.template)
         if self.store.failure(key) is not None:
             self.store.forget_failure(key)      # rendered after all: no longer among the slides that cannot be
         with self._working_lock:
@@ -1130,14 +1140,14 @@ class BackgroundRenderer:
             raise _transient("the deck has no compile to typeset the slide in")
         return pdf
 
-    def rasterize(self, pdf: Path, cancel) -> list[bytes]:
+    def rasterize(self, pdf: Path, cancel, width: int = STORE_WIDTH) -> list[bytes]:
         raster = self._raster or self._shared_raster()
         pages: list[bytes] = []
         start, count = 1, None
         while count is None or start <= count:
             if cancel.is_set():
                 raise Canceled("Preview canceled")
-            response = raster.read_document(pdf, "pdf_images", start, RASTER_CHUNK, width=STORE_WIDTH)
+            response = raster.read_document(pdf, "pdf_images", start, RASTER_CHUNK, width=width)
             count = response["count"]
             pages += response["images"]
             if not response["images"]:

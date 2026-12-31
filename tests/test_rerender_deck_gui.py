@@ -58,7 +58,7 @@ def test_the_action_runs_the_shared_function_on_the_current_deck_through_the_com
     (service, requests), = run.calls
     assert service is window.center.preview._renders
     assert all(spec.target.deck is COURSE and spec.options.force for spec in requests)
-    assert {spec.view for spec in requests} == (set(batch_render.VIEWS) if scope == 'all' else {window.state.view})
+    assert {spec.view for spec in requests} == (set(batch_render.SHOWN_VIEWS) if scope == 'all' else {window.state.view})
     assert run.needed_for == [COURSE]                                        # only this deck was looked at
     row, = window.compile.run.rows.values()
     assert not window.compile._opens_pdfs                                    # a throw-away deck never pops open

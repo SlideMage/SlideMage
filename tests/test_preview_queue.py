@@ -119,7 +119,7 @@ def test_a_focused_render_prepares_other_views_for_a_store_hit_until_the_next_ed
     view.render_after_save()
     pause(20)
     view._run(*view.launched[-1])
-    assert renderer.scheduler.pending(P_IDLE) == 2
+    assert renderer.scheduler.pending(P_IDLE) == 3             # the presenter version last
     renderer.gate.paused = True
     assert not renderer.scheduler.run_next()
     renderer.gate.paused = False
@@ -131,7 +131,7 @@ def test_a_focused_render_prepares_other_views_for_a_store_hit_until_the_next_ed
     wait_for(lambda: view._record is not None, timeout=10)
     assert len(compiled) == 2
     assert view._record['pages'] == 1
-    assert renderer.scheduler.pending(P_IDLE) == 1
+    assert renderer.scheduler.pending(P_IDLE) == 2
     view.buffer[0] = 'next edit'
     view.buffer_changed(path)
     assert not renderer.scheduler.pending() and not renderer.scheduler.run_next()
@@ -678,7 +678,7 @@ def test_ui_all_views_captures_context_and_source_before_worker(pane, gui_worksp
     assert len(view.launched) == 1
     work, captured_path, captured_saved, cancel, requests, ticket = view.launched[0]
     assert (work, captured_path, captured_saved) == (gui_workspace, path, saved)
-    assert [r.view for r in requests] == ['instructor', 'during-course', 'after-course']
+    assert [r.view for r in requests] == ['instructor', 'during-course', 'after-course', 'presenter']
     assert {r.revision.text for r in requests} == {'BODY' if saved else 'DRAFT'}
     assert ticket == view._generation and not cancel.is_set()
     # Later edits and focus changes do not change the immutable submitted source.

@@ -36,7 +36,7 @@ from ... import (
     slide_versioning,
     timing,
 )
-from ...deck_editor import VIEWS
+from ...deck_editor import SHOWN_VIEWS
 from ...deck_scan import Deck
 from ...slide_protection import protected_problem, slide_kind
 from .. import guides
@@ -213,7 +213,7 @@ def lint(ctx: ToolContext, args: dict) -> str:
             + "\n".join(latex_lint.format_issue(i) for i in issues))
 
 
-PREVIEW_VIEW = {"type": "string", "enum": [*VIEWS, "all"],
+PREVIEW_VIEW = {"type": "string", "enum": [*SHOWN_VIEWS, "all"],
                 "description": "instructor, during-course, after-course, or all (in that order)."}
 
 
@@ -734,7 +734,7 @@ def make_qr_code(ctx: ToolContext, args: dict) -> str:
       "Typeset a whole deck to PDF with LaTeX (slow: minutes for a big deck). Reports success per PDF, "
       "or the LaTeX errors with file and line. For a look at one slide use render_preview.",
       {"deck": {"type": "string", "description": "Deck name; default the open deck."},
-       "view": {"type": "string", "enum": [*VIEWS, "all"], "description": "Default: the viewed deck version."}})
+       "view": {"type": "string", "enum": [*SHOWN_VIEWS, "all"], "description": "Default: the viewed deck version."}})
 def compile_deck(ctx: ToolContext, args: dict) -> str:
     deck = open_deck(ctx, args.get("deck"))
     kind = args.get("view") or ctx.workspace.context().view

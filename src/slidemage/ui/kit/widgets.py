@@ -633,6 +633,11 @@ class SegmentedControl(QFrame):
     def buttons(self) -> list[QPushButton]:
         return list(self._buttons.values())
 
+    def show_only(self, keys: Sequence[str]) -> None:
+        """Offer the segments `keys`; the others are hidden and the arrow keys pass them by."""
+        for key, button in self._buttons.items():
+            button.setVisible(key in keys)
+
     def set_segment_height(self, height: int) -> None:
         """Fix the segments' height (lower than usual, in the menu bar), with their icons in the middle."""
         for button in self._buttons.values():
@@ -714,7 +719,7 @@ class SegmentedControl(QFrame):
                 if obj is button:
                     self._place_badge(key)
         elif self._roving and event.type() == QEvent.Type.KeyPress and obj in self._buttons.values():
-            keys = list(self._buttons)
+            keys = [key for key, button in self._buttons.items() if not button.isHidden()]
             step = {Qt.Key.Key_Left: -1, Qt.Key.Key_Right: 1}.get(event.key())
             if step is not None:
                 self._buttons[keys[(keys.index(self._key_of(obj)) + step) % len(keys)]].click()

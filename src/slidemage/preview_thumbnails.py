@@ -12,7 +12,8 @@ from .fileio import mark_used
 from .preview_requests import PreviewRequest, SourceRevision
 
 
-VIEW_NAMES = {'instructor': 'Instructor', 'during-course': 'During course', 'after-course': 'After course'}
+VIEW_NAMES = {'instructor': 'Instructor', 'during-course': 'During course', 'after-course': 'After course',
+              'presenter': 'Presenter'}
 
 
 def step_thumbnail(ctx, store, record, steps):
@@ -45,6 +46,7 @@ def step_thumbnail(ctx, store, record, steps):
 
 def for_outline(ctx, deck, outline, view, language, *, resolver, read_source=None, paths=None,
                 validation=None, revision_sink=None, resolution=None):
+    view = deck_editor.content_view(view)           # the presenter version's rows show the slides, without the notes beside them
     validation = validation or render_evidence.ValidationPass()
     if resolver is not None and resolution is None:
         resolution = deck_language.resolve(deck)

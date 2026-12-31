@@ -957,15 +957,16 @@ class Host(Protocol):
         ...
 
     def deck_output_folder(self, deck: Deck, view: str = "instructor") -> Path:
-        """The folder the deck's PDF of `view` ("instructor", "during-course" or "after-course") is written to: the
+        """The folder the deck's PDF of `view` ("instructor", "during-course",
+        "after-course" or, with speaker notes, "presenter") is written to: the
         folder its \\deckoutputfolder line names (a relative one from the project folder), else the project's pdf/
         folder. A line that names a file gives that file's folder. The folder need not exist. Reads deck.text
         only; may be called from a worker. An unknown view raises ValueError."""
         ...
 
     def deck_slides(self, deck: Deck, view: str, language: str) -> list[SlideRef]:
-        """The deck's slides in the order SlideMage lists them for `view` ("instructor", "during-course" or
-        "after-course") read in `language` (a code of project_languages()): one ref per slide call, hidden ones included (SlideRef.hidden), and a
+        """The deck's slides in the order SlideMage lists them for `view` ("instructor", "during-course",
+        "after-course" or "presenter", whose slides are the instructor's) read in `language` (a code of project_languages()): one ref per slide call, hidden ones included (SlideRef.hidden), and a
         slide with a translation into `language` as that translation. A slide without one is the slide in its own
         language: compare SlideRef.language. Reads deck.text and the slide files as they are now and changes
         nothing; may be called from a worker. Includes slides in linked blocks and local body fragments;

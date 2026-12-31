@@ -19,14 +19,15 @@ def core_deck(deck: plugin_api.Deck) -> deck_scan.Deck:
 
 
 def check_view(view: str) -> None:
-    if view not in deck_editor.VIEWS:
-        raise ValueError(f"unknown view {view!r}: one of {', '.join(deck_editor.VIEWS)}")
+    if view not in deck_editor.SHOWN_VIEWS:
+        raise ValueError(f"unknown view {view!r}: one of {', '.join(deck_editor.SHOWN_VIEWS)}")
 
 
 def output_folder(ctx: ProjectContext, deck: plugin_api.Deck, view: str) -> Path:
     """Where the PDF of `view` goes (compiler.resolve_output_location, the rule a compile follows)."""
     check_view(view)
-    job = compiler.CompileJob(core_deck(deck), view, None)
+    job = compiler.CompileJob(core_deck(deck), deck_editor.content_view(view), None,
+                              presenter=view == deck_editor.VIEW_PRESENTER)
     return compiler.resolve_output_location(ctx, job)[0]
 
 

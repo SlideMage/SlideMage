@@ -69,9 +69,15 @@ def test_a_missing_translation_is_the_slide_in_its_own_language(host, pctx):
 def test_bad_view_or_language(host, pctx):
     deck = deck_of(pctx)
     with pytest.raises(ValueError, match="view"):
-        host.deck_slides(deck, "presenter", "en")
+        host.deck_slides(deck, "lecturer", "en")
     with pytest.raises(ValueError, match="language"):
         host.deck_slides(deck, "instructor", "fr")
+
+
+def test_the_presenter_version_has_the_instructors_slides(host, pctx):
+    deck = deck_of(pctx)
+    assert host.deck_slides(deck, "presenter", "en") == host.deck_slides(deck, "instructor", "en")
+    assert host.deck_output_folder(deck, "presenter") == host.deck_output_folder(deck, "instructor")
 
 
 def test_slide_reading_needs_no_window_and_runs_on_a_worker(host, pctx):

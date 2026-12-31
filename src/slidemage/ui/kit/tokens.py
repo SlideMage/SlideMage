@@ -105,9 +105,11 @@ class Tokens:
     view_instructor: str
     view_during: str
     view_after: str
+    view_presenter: str
     view_instructor_tint: str
     view_during_tint: str
     view_after_tint: str
+    view_presenter_tint: str
     # Reveal-step colors (STEPC), cycled by step index.
     steps: tuple[str, ...]
     # Status colors: strong, background tint, text on the tint.
@@ -160,14 +162,14 @@ class Tokens:
     scrim: str
 
     def view_color(self, view: str) -> str:
-        """`view` is "instructor", "during" or "after"."""
+        """`view` is "instructor", "during", "after" or "presenter"."""
         return getattr(self, f"view_{view}")
 
     def view_tint(self, view: str) -> str:
         return getattr(self, f"view_{view}_tint")
 
 
-VIEWS = ("instructor", "during", "after")
+VIEWS = ("instructor", "during", "after", "presenter")
 
 # Values that are identical across themes, including the overlay's base color.
 _WARNING_SOLID = "#b45309"
@@ -213,8 +215,8 @@ LIGHT = Tokens(
     text_3="#6b7280", text_4="#9ca3af", line="#e5e7eb",
     hover="rgba(0,0,0,0.05)", inverse=_L_TEXT, on_inverse="#ffffff",
     # oklch(0.55 0.14 255/155/45) and oklch(0.96 0.025-0.03 ...), converted.
-    view_instructor="#3072c1", view_during="#00884b", view_after="#b2511e",
-    view_instructor_tint="#e7f3ff", view_during_tint="#e3f8e9", view_after_tint="#ffece2",
+    view_instructor="#3072c1", view_during="#00884b", view_after="#b2511e", view_presenter="#7c4dbd",
+    view_instructor_tint="#e7f3ff", view_during_tint="#e3f8e9", view_after_tint="#ffece2", view_presenter_tint="#f3ebff",
     steps=tuple(ACCENTS["light"][name] for name in _STEP_ACCENTS),
     error=FIXED["error_solid"], error_bg="#fef2f2", error_fg="#7f1d1d",
     warning=FIXED["warning_solid"], warning_bg=_L_WARNING_BG, warning_fg=_L_WARNING_FG,
@@ -239,8 +241,8 @@ DARK = Tokens(
     bg="#1e1e1e", surface="#2d2d2d", text=_D_TEXT, text_2="#b0b0b0",
     text_3="#9a9a9a", text_4="#6f6f6f", line="#3f3f3f",
     hover="rgba(255,255,255,0.08)", inverse=_D_TEXT, on_inverse="#1e1e1e",
-    view_instructor="#6aa7f4", view_during="#57bc80", view_after="#e7885d",
-    view_instructor_tint="#1c2f46", view_during_tint="#173523", view_after_tint="#422518",
+    view_instructor="#6aa7f4", view_during="#57bc80", view_after="#e7885d", view_presenter="#b591ee",
+    view_instructor_tint="#1c2f46", view_during_tint="#173523", view_after_tint="#422518", view_presenter_tint="#302145",
     steps=tuple(ACCENTS["dark"][name] for name in _STEP_ACCENTS),
     error="#f87171", error_bg="#451a1a", error_fg="#fecaca",
     warning="#fbbf24", warning_bg=_D_WARNING_BG, warning_fg=_D_WARNING_FG,
