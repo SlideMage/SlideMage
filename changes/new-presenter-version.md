@@ -1,4 +1,4 @@
-kind: new
+kind: fixed
 reason: direct request: make Presenter a proper deck version, in "View as" and everywhere else a version is chosen
 
 The presenter version can be looked at like the other three. `deck_editor.VIEWS` stays the three versions a deck decides
