@@ -111,6 +111,8 @@ SOURCE_BAR = "kitSourceBar"
 TAB_STRIP = "kitTabStrip"
 TAB = "kitTab"
 TAB_LABEL = "kitTabLabel"
+DECK_BAR = "kitDeckBar"             # the bar with a deck's name above its tabs; [deckColor="0".."5"]
+DECK_BAR_LABEL = "kitDeckBarLabel"
 PREVIEW_TITLE = "kitPreviewTitle"
 PREVIEW_ID = "kitPreviewId"
 DETAILS_LABEL = "kitDetailsLabel"
@@ -1237,14 +1239,13 @@ def build_kit_qss(t: Tokens, icons: Mapping[str, str]) -> str:
             background-color: transparent;
             border: none;
             border-right: 1px solid {t.line};
-            border-top: 3px solid transparent;
             border-bottom: 2px solid transparent;
             padding-top: 2px;
             background-clip: content;
         }}
-        /* A deck's tabs carry its stripe along the top edge (tab-contexts.md E7), one of six hues, each open deck its own.
-           The fill starts 2px below it (the padding), so a blue stripe shows on the blue tab on show too. */
-        {"".join(f'QFrame#{TAB}[deckColor="{i}"] {{ border-top: 3px solid {c}; }}' + chr(10) for i, c in enumerate((*t.steps[1:6], t.warning)))}
+        /* One bar above the tabs of each deck, with its name (tab-contexts.md E7), in one of six hues, each open deck its own. */
+        {"".join(f'QFrame#{DECK_BAR}[deckColor="{i}"] {{ background-color: {c}; border: none; }}' + chr(10) for i, c in enumerate(t.decks))}
+        {text(f"QLabel#{DECK_BAR_LABEL}", TYPE.micro, t.on_inverse, 600)}
         QFrame#{TAB}:hover {{ background-color: {t.hover}; }}
         QFrame#{TAB}:focus {{ border-bottom: 2px solid {t.focus}; }}
         QFrame#{TAB}[active="true"] {{ border-bottom: 2px solid {t.inverse}; }}

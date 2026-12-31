@@ -110,6 +110,8 @@ class Tokens:
     view_after_tint: str
     # Reveal-step colors (STEPC), cycled by step index.
     steps: tuple[str, ...]
+    # The bars naming the open decks above their tabs (text: on_inverse). No blue: it is the fill of the tab on show.
+    decks: tuple[str, ...]
     # Status colors: strong, background tint, text on the tint.
     error: str
     error_bg: str
@@ -207,6 +209,7 @@ ACCENTS = MappingProxyType({
 
 
 _STEP_ACCENTS = ("neutral", "blue", "teal", "green", "violet", "pink")
+_DECK_ACCENTS = ("teal", "green", "violet", "pink")     # then the warning amber and slate
 
 LIGHT = Tokens(
     bg="#f3f4f6", surface="#ffffff", text=_L_TEXT, text_2="#4b5563",
@@ -216,6 +219,7 @@ LIGHT = Tokens(
     view_instructor="#3072c1", view_during="#00884b", view_after="#b2511e",
     view_instructor_tint="#e7f3ff", view_during_tint="#e3f8e9", view_after_tint="#ffece2",
     steps=tuple(ACCENTS["light"][name] for name in _STEP_ACCENTS),
+    decks=(*(ACCENTS["light"][name] for name in _DECK_ACCENTS), FIXED["warning_solid"], ACCENTS["light"]["slate"]),
     error=FIXED["error_solid"], error_bg="#fef2f2", error_fg="#7f1d1d",
     warning=FIXED["warning_solid"], warning_bg=_L_WARNING_BG, warning_fg=_L_WARNING_FG,
     # Success keeps its existing tinted background/text pair.
@@ -242,6 +246,7 @@ DARK = Tokens(
     view_instructor="#6aa7f4", view_during="#57bc80", view_after="#e7885d",
     view_instructor_tint="#1c2f46", view_during_tint="#173523", view_after_tint="#422518",
     steps=tuple(ACCENTS["dark"][name] for name in _STEP_ACCENTS),
+    decks=(*(ACCENTS["dark"][name] for name in _DECK_ACCENTS), "#fbbf24", ACCENTS["dark"]["slate"]),
     error="#f87171", error_bg="#451a1a", error_fg="#fecaca",
     warning="#fbbf24", warning_bg=_D_WARNING_BG, warning_fg=_D_WARNING_FG,
     ok=_D_OK, ok_bg="#064e3b", ok_fg=_D_OK_FG,

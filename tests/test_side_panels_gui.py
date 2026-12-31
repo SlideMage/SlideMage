@@ -8,7 +8,7 @@ import weakref
 from types import SimpleNamespace
 
 import pytest
-from PySide6.QtCore import QCoreApplication, QEvent, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel, QMessageBox, QPushButton, QToolButton, QWidget
 
@@ -1128,7 +1128,43 @@ def test_a_second_deck_gets_a_working_tab_the_first_decks_list_comes_back_and_th
     center.open_file(window.root / "slides" / "abd-EN-Second-current.tex", tab=True)   # a slide of the first deck
     first_path = center.tabs.slide_tab.context
     assert [t.context for t in center.tabs.tabs] == [first_path, first_path, other.path, other.path, None]
-    assert [b.property("deckColor") for b in center.tab_strip.tab_buttons()] == ["0", "0", "1", "1", ""]    # a stripe per deck
+    assert [b.deck_color for b in center.tab_strip.tab_buttons()] == [0, 0, 1, 1, None]
+
+
+def test_one_bar_per_deck_names_it_above_its_tabs_and_a_click_shows_the_tab_below(window):
+    from slidemage.ui.workspace.center_tabs import DECK_BAR_HEIGHT
+    center, state, strip = window.center, window.state, window.center.tab_strip
+    other = _second_deck(window)
+    window.show()
+    state.set_deck(other)
+    center.open_file(other.path)
+    center.open_file(window.root / "SlideMage.bib")                 # no deck: no bar above its tab
+    QTest.qWait(50)
+    bars, buttons = strip.deck_bars(), strip.tab_buttons()
+    assert [bar.label.full_text() for bar in bars] == ["test", "second"]
+    assert [bar.property("deckColor") for bar in bars] == ["0", "1"] and bars[1].toolTip() == "second"
+    assert len(buttons) == 4
+    for bar, first, last in ((bars[0], buttons[0], buttons[0]), (bars[1], buttons[1], buttons[2])):
+        assert (bar.geometry().left(), bar.geometry().right()) == (first.geometry().left(), last.geometry().right())
+        assert bar.height() == DECK_BAR_HEIGHT == first.geometry().top()       # right on top of the tabs
+    QTest.mouseClick(bars[1], Qt.MouseButton.LeftButton, pos=QPoint(5, 5))
+    assert center.tabs.active is buttons[1].tab
+    QTest.mouseClick(bars[1], Qt.MouseButton.LeftButton, pos=QPoint(bars[1].width() - 5, 5))
+    assert center.tabs.active is buttons[2].tab
+    center.close_tab(buttons[2].tab)
+    QTest.qWait(50)
+    assert bars[1].geometry().right() == buttons[1].geometry().right()         # it shrinks with its tabs
+    center.close_tab(buttons[1].tab)
+    assert [bar.label.full_text() for bar in strip.deck_bars()] == ["test"]
+
+
+@pytest.mark.parametrize("name", ["LIGHT", "DARK"])
+def test_the_deck_bars_have_a_color_each_that_is_not_the_blue_of_the_tab_on_show(name):
+    from slidemage.ui.kit import tokens
+    from slidemage.ui.workspace.center_tabs import DECK_COLORS
+    theme = getattr(tokens, name)
+    assert len(set(theme.decks)) == DECK_COLORS
+    assert not {theme.view_instructor, theme.info} & set(theme.decks)
 
 
 def test_closing_a_deck_closes_its_tabs_and_cancel_keeps_the_whole_deck_while_a_tab_without_a_deck_stays(window, monkeypatch):

@@ -5,7 +5,7 @@ order in which they were last used; and the strip that draws them.
 
 `CenterTabs` is the model and needs no window. Each open deck has one working tab (docs/plans/tab-contexts.md, E1): it
 shows that deck's focused slide, as the one slide tab did before; closing it closes the deck (E2), except the last one.
-A deck's tabs stay together, its working tab first, each tab carrying a stripe in the color of its deck (E7). A file
+A deck's tabs stay together, its working tab first, under one bar in the color of the deck that names it (E7). A file
 tab holds a file of its own, opened on purpose (a deck's
 source, SlideMage.bib, test-slides.tex, or a slide's file), until it is closed. Each tab remembers the mode (Preview,
 Source, ...) it was last shown in; a file tab of a file that is no slide shows the Source view alone, a slide's file
@@ -26,7 +26,7 @@ from typing import Callable, Optional
 
 from PySide6.QtCore import QObject, QTimer, Qt, Signal
 from PySide6.QtGui import QMouseEvent, QWheelEvent
-from PySide6.QtWidgets import QHBoxLayout, QScrollArea, QSizePolicy
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QScrollArea, QSizePolicy
 
 from ... import open_path
 from ..kit.tokens import SPACE
@@ -36,9 +36,10 @@ from .state import DeckWork
 
 DECK, FILE, PAGE = "deck", "file", "page"
 SLIDE = DECK            # the working tab was "the slide tab" before docs/plans/tab-contexts.md step 3b
-DECK_COLORS = 6        # the stripes of the decks' tabs: one of this many hues, none twice while enough are free
+DECK_COLORS = 6        # the decks' bars (Tokens.decks): one of this many hues, none twice while enough are free
 FOLLOW = "follow"       # a tab's context (docs/plans/tab-contexts.md): "whatever state.deck is"; a Path would name a deck, None no deck
-TAB_HEIGHT = 34
+TAB_HEIGHT = 31
+DECK_BAR_HEIGHT = 17    # the bar with the deck's name above its tabs
 TAB_MIN_WIDTH = 96      # narrower than their text they elide; with less room than this they scroll
 TAB_MAX_WIDTH = 260
 
@@ -78,7 +79,7 @@ class CenterTabs(QObject):
         self._tabs: list[CenterTab] = [slide]
         self._mru: list[CenterTab] = [slide]            # most recently used first
         self._active = slide
-        self._colors: dict[Path, int] = {}             # the stripes of the open decks
+        self._colors: dict[Path, int] = {}             # the bar colors of the open decks
         self._cycle: Optional[list[CenterTab]] = None   # the MRU order while Ctrl is held through a Ctrl+Tab series
         self._cycle_at = 0
 
@@ -114,8 +115,8 @@ class CenterTabs(QObject):
         return tab
 
     def deck_color(self, context) -> Optional[int]:
-        """The stripe of the deck `context`, 0 to DECK_COLORS - 1: the first one no other open deck has (with more decks
-        than stripes, the one the fewest have), kept until the deck is closed; None for a tab with no deck."""
+        """The bar color of the deck `context`, 0 to DECK_COLORS - 1: the first one no other open deck has (with more decks
+        than colors, the one the fewest have), kept until the deck is closed; None for a tab with no deck."""
         if not isinstance(context, Path):
             return None
         if context not in self._colors:
@@ -135,7 +136,7 @@ class CenterTabs(QObject):
         self.tabs_changed.emit()
 
     def retarget_deck(self, old: Path, new: Path) -> None:
-        """The deck's file was renamed or archived: its tabs and its stripe follow it."""
+        """The deck's file was renamed or archived: its tabs and its color follow it."""
         if old == new:
             return
         for tab in self._tabs:
@@ -297,6 +298,7 @@ class _TabButton(ClickFrame):
         row = QHBoxLayout(self)
         row.setContentsMargins(SPACE.xl, 0, SPACE.xs, 0)
         self.deck_name = ""
+        self.deck_color: Optional[int] = None
         row.setSpacing(SPACE.s_2xs)
         self.label = ElidedLabel()
         self.label.setObjectName(q.TAB_LABEL)
@@ -317,13 +319,8 @@ class _TabButton(ClickFrame):
             self.updateGeometry()
 
     def set_deck(self, color: Optional[int], name: str = "") -> None:
-        """The stripe of the deck the tab belongs to (None: no stripe) and its name, for the menu."""
-        self.deck_name = name
-        value = "" if color is None else str(color)
-        if self.property("deckColor") != value:
-            self.setProperty("deckColor", value)
-            self.style().unpolish(self)
-            self.style().polish(self)
+        """The color of the deck the tab belongs to (None: no deck) and its name, for the bar above and the menu."""
+        self.deck_color, self.deck_name = color, name
 
     def set_label(self, text: str, tooltip: str) -> None:
         self.label.set_full_text(text)
@@ -400,6 +397,92 @@ class _TabButton(ClickFrame):
         }[key].emit()
 
 
+class _DeckBar(QFrame):
+    """The bar above the tabs of one deck, in the deck's color, with its name (elided; the tooltip has all of it).
+    A click shows the tab below the pointer."""
+
+    def __init__(self, parent: "_TabRow") -> None:
+        super().__init__(parent)
+        self.setObjectName(q.DECK_BAR)
+        self.setProperty("deckColor", "")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.buttons: list[_TabButton] = []
+        row = QHBoxLayout(self)
+        row.setContentsMargins(SPACE.xl, 0, SPACE.xs, 0)        # the name starts where the tab's does
+        self.label = ElidedLabel()
+        self.label.setObjectName(q.DECK_BAR_LABEL)
+        row.addWidget(self.label, 1)
+
+    def show_deck(self, color: int, name: str, buttons: list[_TabButton]) -> None:
+        self.buttons = buttons
+        if self.label.full_text() != name:
+            self.label.set_full_text(name)
+            self.setToolTip(name)
+            self.setAccessibleName(name)
+        if self.property("deckColor") != str(color):
+            self.setProperty("deckColor", str(color))
+            self.style().unpolish(self)
+            self.style().polish(self)
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        event.accept()          # or the release would go to the row
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        pos = event.position().toPoint()
+        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(pos):
+            x = self.mapToParent(pos).x()
+            button = next((b for b in self.buttons if b.geometry().left() <= x <= b.geometry().right()), None)
+            if button is not None:
+                button.clicked.emit()
+        event.accept()
+
+
+class _TabRowLayout(QHBoxLayout):
+    """Places the decks' bars each time it has placed the tabs."""
+
+    def setGeometry(self, rect) -> None:
+        super().setGeometry(rect)
+        self.parentWidget().place_bars()
+
+
+class _TabRow(Surface):
+    """The tabs side by side and, above them, one bar for each run of tabs of the same deck."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.bars: list[_DeckBar] = []
+        self.row = _TabRowLayout(self)
+        self.row.setContentsMargins(0, DECK_BAR_HEIGHT, 0, 0)
+        self.row.setSpacing(SPACE.s_2xs)
+        self.row.addStretch(1)
+
+    def set_buttons(self, buttons: list[_TabButton]) -> None:
+        """Give each deck among `buttons` (in strip order) its bar; tabs of no deck have none."""
+        runs: list[list[_TabButton]] = []
+        for button in buttons:
+            if button.deck_color is None:
+                continue
+            if runs and runs[-1][0].tab.context == button.tab.context:
+                runs[-1].append(button)
+            else:
+                runs.append([button])
+        while len(self.bars) > len(runs):
+            bar = self.bars.pop()
+            bar.hide()
+            bar.deleteLater()
+        while len(self.bars) < len(runs):
+            self.bars.append(_DeckBar(self))
+        for bar, run in zip(self.bars, runs):
+            bar.show_deck(run[0].deck_color, run[0].deck_name, run)
+            bar.show()
+        self.place_bars()
+
+    def place_bars(self) -> None:
+        for bar in self.bars:
+            left, right = bar.buttons[0].geometry().left(), bar.buttons[-1].geometry().right()
+            bar.setGeometry(left, 0, right - left + 1, DECK_BAR_HEIGHT)
+
+
 class _TabScroll(QScrollArea):
     """The tabs' row: the wheel moves it sideways."""
 
@@ -440,16 +523,13 @@ class TabStrip(Surface):
         self._scroll.setWidgetResizable(True)
         self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self._scroll.setFixedHeight(TAB_HEIGHT)
-        inner = Surface()
-        self._row = QHBoxLayout(inner)
-        self._row.setContentsMargins(0, 0, 0, 0)
-        self._row.setSpacing(SPACE.s_2xs)
-        self._row.addStretch(1)
-        self._scroll.setWidget(inner)
-        outer.addWidget(self._left)
+        self._scroll.setFixedHeight(DECK_BAR_HEIGHT + TAB_HEIGHT)
+        self._inner = _TabRow()
+        self._row = self._inner.row
+        self._scroll.setWidget(self._inner)
+        outer.addWidget(self._left, 0, Qt.AlignmentFlag.AlignBottom)       # beside the tabs, not the decks' bars
         outer.addWidget(self._scroll, 1)
-        outer.addWidget(self._right)
+        outer.addWidget(self._right, 0, Qt.AlignmentFlag.AlignBottom)
         self._active: Optional[CenterTab] = None
         # Once the layout has the new sizes: the arrows, and the tab on show scrolled into view.
         self._settle = QTimer(self)
@@ -464,10 +544,14 @@ class TabStrip(Surface):
         """The tabs' widgets in strip order (tests, and the center's labels)."""
         return list(self._buttons.values())
 
+    def deck_bars(self) -> list[_DeckBar]:
+        """The bars naming the decks, in strip order."""
+        return list(self._inner.bars)
+
     def set_tabs(self, tabs: list[CenterTab], labels: Callable[[CenterTab], tuple[str, str]],
                  decks: Optional[Callable[[CenterTab], Optional[tuple[int, str]]]] = None) -> None:
         """Show exactly `tabs`, in this order; `labels(tab)` is (text, tooltip) for a tab that is new, `decks(tab)` the
-        (stripe, name) of the deck a tab belongs to, if any."""
+        (color, name) of the deck a tab belongs to, if any."""
         for tab in [t for t in self._buttons if t not in tabs]:
             button = self._buttons.pop(tab)
             self._row.removeWidget(button)
@@ -495,6 +579,7 @@ class TabStrip(Surface):
             button.set_closable(tab.closable)
             deck = decks(tab) if decks is not None else None
             button.set_deck(*(deck if deck is not None else (None, "")))
+        self._inner.set_buttons(list(self._buttons.values()))
         self.set_active(self._active)
         self._settle.start()
 

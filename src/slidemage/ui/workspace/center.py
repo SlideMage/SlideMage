@@ -1173,7 +1173,7 @@ class CenterColumn(QFrame):
         self.tab_strip.set_active(self.tabs.active)
 
     def _deck_style(self, tab: CenterTab) -> Optional[tuple[int, str]]:
-        """(stripe, deck name) of the deck a tab belongs to; None for a tab with no deck."""
+        """(bar color, deck name) of the deck a tab belongs to; None for a tab with no deck."""
         color = self.tabs.deck_color(tab.context)
         if color is None:
             return None
