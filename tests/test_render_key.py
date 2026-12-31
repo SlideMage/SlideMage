@@ -332,6 +332,76 @@ def test_a_render_depends_only_on_the_alt_texts_of_the_pictures_it_read(ctx, res
     assert resolver.manifest_current(entries) is not None     # matched by file name, whatever the case and folder
 
 
+@pytest.fixture
+def framework(ctx, monkeypatch):
+    folder = ctx.root.parent / "latex"
+    monkeypatch.setenv("SLIDEMAGE_LATEX", str(folder))          # conftest names the repository's
+
+    def write_base(version, rest="\\other\n", mtime=OLD):
+        return write(folder / render_key.APP_VERSION_FILE,
+                     f"% base\n\\newcommand{{\\SMAppVersion}}{{{version}}}\n{rest}", mtime)
+
+    return write_base
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_a_new_app_version_alone_leaves_a_render_current(ctx, resolver, store, framework, strict):
+    """2026-12-31: the release script writes the version into the framework file every render reads, so each update of
+    SlideMage made every preview render again."""
+    base = framework("1.5.0-beta.3")
+    unit = unit_for(ctx)
+    slide = write(unit.source_path, "\\begin{frame}A\\end{frame}")
+    key, meta = make_record(resolver, unit, [slide, base])
+    assert [kind for kind, rel, _sha in meta["manifest"] if rel == base.name] == [render_key.KIND_FRAMEWORK]
+    store_render(store, key, meta)
+    for n, version in enumerate(("1.5.0-beta.3", "1.5.0-beta.4", "1.5.0", "2.10.11"), 1):
+        framework(version, mtime=OLD + n)
+        assert resolver.lookup(unit, strict=strict).state is Freshness.FRESH, version
+    framework("2.10.11", rest="\\changed\n", mtime=OLD + 9)
+    assert resolver.lookup(unit, strict=strict).state is Freshness.STALE          # anything else in it still counts
+
+
+@pytest.mark.parametrize("slide_in_inputs", [True, False])
+@pytest.mark.parametrize("prints", [False, True])
+def test_a_render_made_with_v1_5_0_beta_2_stays_current_unless_it_prints_the_version(ctx, resolver, store, framework, prints,
+                                                                                     slide_in_inputs):
+    base = framework("1.5.0-beta.2")
+    unit = unit_for(ctx)
+    slide = write(unit.source_path, "\\titleframe{v\\SMAppVersion}" if prints else "\\begin{frame}A\\end{frame}")
+    key, meta = make_record(resolver, unit, [slide, base] if slide_in_inputs else [base])
+    entry = next(entry for entry in meta["manifest"] if entry[1] == base.name)
+    entry[2] = dep_hash.sha256_file(base)                       # as that version stored it: the file as it is
+    store_render(store, key, meta)
+    assert resolver.lookup(unit).state is Freshness.FRESH
+    framework("1.5.0-beta.3", mtime=OLD + 1)
+    assert resolver.lookup(unit).state is (Freshness.STALE if prints else Freshness.FRESH)
+
+
+@pytest.mark.parametrize("where", ["slide", "text", "macros"])
+def test_a_render_that_prints_the_app_version_follows_it(ctx, resolver, framework, where):
+    base = framework("1.5.0-beta.3")
+    prints = "\\titleframe{v\\SMAppVersion}"
+    slide = write(ctx.slides_dir / "aaa-EN-One-current.tex", prints if where == "slide" else "\\mytitle")
+    macros = write(ctx.root / "SlideMage_project_macros.tex", prints if where == "macros" else "%")
+    entries = resolver.build_manifest([str(slide), str(macros), str(base)], prints if where == "text" else "").entries
+    assert resolver.manifest_current(entries) is None
+    framework("1.5.0-beta.4", mtime=OLD + 1)
+    assert resolver.manifest_current(entries) == base.name
+
+
+def test_a_preamble_that_prints_the_app_version_puts_it_in_the_key(ctx, resolver, monkeypatch):
+    write(ctx.slides_dir / "aaa-EN-One-current.tex", "\\begin{frame}A\\end{frame}")
+    plain, printing = unit_for(ctx), unit_for(ctx, preamble="\\title{v\\SMAppVersion}\n\\begin{document}")
+    keys = resolver.fast_key(plain), resolver.fast_key(printing)
+    monkeypatch.setattr(render_key.version, "VERSION_NUMBER", "v99.0.0")
+    assert resolver.fast_key(plain) == keys[0] and resolver.fast_key(printing) != keys[1]
+
+
+def test_the_shipped_framework_has_one_version_line_the_render_key_knows():
+    data = (Path(__file__).resolve().parents[1] / "latex" / render_key.APP_VERSION_FILE).read_bytes()
+    assert len(render_key._APP_VERSION_RE.findall(data)) == 1
+
+
 @pytest.mark.parametrize("slide_in_inputs", [True, False])     # a deck compile's page, the Preview (maybe unsaved text)
 def test_a_render_depends_on_the_alt_texts_of_its_own_drawings(ctx, resolver, store, slide_in_inputs):
     # A tikzillustration has a row (tikz:ID) but no file: a source saved for it left the preview without the line.
