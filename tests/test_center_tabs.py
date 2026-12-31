@@ -155,7 +155,7 @@ def test_a_page_tab_opens_once_at_the_end_has_no_deck_and_closes_like_a_file_tab
     assert tabs.page_tab("images") is None
 
 
-def test_each_open_deck_has_a_stripe_of_its_own_and_a_closed_decks_is_free_again(tabs):
+def test_each_open_deck_has_a_color_of_its_own_and_a_closed_decks_is_free_again(tabs):
     decks = [Path(f"deck{i}.tex") for i in range(DECK_COLORS + 3)]
     tabs.slide_tab.context = decks[0]
     for deck in decks[1:3]:
@@ -170,5 +170,5 @@ def test_each_open_deck_has_a_stripe_of_its_own_and_a_closed_decks_is_free_again
         tabs.add_deck(deck)
         tabs.deck_color(deck)
     colors = [tabs.deck_color(t.context) for t in tabs.working_tabs]
-    assert set(colors) == set(range(DECK_COLORS)) and max(map(colors.count, colors)) == 2    # more decks than stripes
+    assert set(colors) == set(range(DECK_COLORS)) and max(map(colors.count, colors)) == 2    # more decks than colors
     assert tabs.deck_color(None) is None
