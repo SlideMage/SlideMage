@@ -6169,3 +6169,82 @@ NEW: The Background previews window shows the storage used as a bar and can keep
 - The bar shows how much of the storage limit stored previews and working files take up, and how much is free.
 - The text now explains that working files speed up rendering and are cleared by age or when the storage limit is reached.
 - While "Render now" is on, a new button "Render indefinitely" keeps it on until all previews have been rendered or SlideMage is restarted.
+
+v1.5.0-beta.1 (2026-12-31, release of 7 changes): Presenter is a version you can look at, compiling lets you choose decks, versions and chapters in one place, and each deck's tabs carry its name.
+
+New (direct request: expand the colored bar above the tabs and write the deck's name there): `TabStrip` (`center_tabs.py`) draws one `_DeckBar` above each run of tabs of the same deck, in the deck's color and with its
+name, instead of a 3px stripe on every tab. `_TabRowLayout` places the bars each time it has placed the tabs. A click on a bar
+shows the tab below the pointer. The colors are the new `Tokens.decks` (teal, green, violet, pink, amber, slate): blue is left
+out because it is the fill of the tab on show. Tests: `tests/test_side_panels_gui.py`, `tests/test_center_tabs.py`.
+
+Fixed (direct request: the storage bar named only the limit, not how much of it is used): The label at the right of the storage bar (`StorageBar.set_values`) says "Limit usage: 15.1 GB of 20 GB (75.5%)" instead of
+"Limit: 20.0 GB". The usage is the stored previews and the working files together; between two cleanups it can be over
+100%. Test: `test_the_status_window_shows_the_storage_as_a_bar_filled_by_previews_and_working_files`.
+
+Fixed (found while planning per-chapter PDFs for every version: one chapter could replace the whole deck's PDF): Where a deck names a PDF file for one version (`\deckoutputfolder[after-course]{.../Handout.pdf}`), a per-chapter job got
+that same name, so a run of a single chapter replaced the whole deck's PDF; with several chapters in a run all of them, and
+the whole deck's PDF, fell back to their default names. `compiler.resolve_output_location` now adds the chapter to the
+name (`Handout-02-Risk.pdf`). Tests in `tests/test_review_compiler.py`.
+
+Fixed (direct request: one dialog for several decks, versions and chapters, and per-chapter PDFs of every version): "Choose what to compile…" (`compile_actions.choose_and_compile`, `choose_compile.ChooseCompileSheet`) replaces "Multiple
+views…", "After course, one PDF per chapter…" and "Multiple decks…" (`multi_compile.py` is gone). At the left the decks, with
+the current one ticked; at the right, for the deck selected there, each version (instructor, during course, after course,
+presenter) as the whole deck, one PDF per chapter, or both, and the transcripts. Each version has its own chapters
+(`ChapterPicker`), all ticked when its box is ticked; unticking the last one unticks the box. "Use these versions for all
+ticked decks" copies the versions, not the chapters. What was chosen for a deck is remembered in the project (the
+`all_views_selection` setting, now for every deck), with the titles of the chapters left out, so that a new chapter starts
+ticked; a deck with nothing remembered starts with its
+instructor PDF.
+
+`compiler.build_jobs` takes "chapters:<view>" and "chapters:presenter", and `chapters` to restrict them; `order_jobs` puts the
+per-chapter PDFs after the whole decks, version by version; `deck_pdfs` finds them; `compile_passes.job_kind` counts a
+presenter chapter apart from the whole presenter PDF. Ticks in lists look like the other checkboxes (`kit_qss.py`): unticked
+ones could hardly be seen in dark mode. Tests in `tests/test_choose_compile.py` and `tests/test_job_order.py`.
+
+Fixed (direct request: the zoomed preview filled only the space of the unzoomed slide): While the mouse button is held on the preview's page, `PageView` (`preview_view.py`) paints the enlarged slide over the whole
+widget instead of into `page_rect()`. `_zoomed_rect` grows the page around the spot under the mouse and then moves it so that no
+room stays empty beside a part that is cut off; the review watermark goes on the part in view. Tests:
+`tests/test_preview_hold_zoom.py`.
+
+Fixed (direct request: after emptying the slide list's search box the selected slide was usually out of sight): Emptying the slide list's Find box (the "x", Escape, deleting the text) scrolls the focused slide to the middle of the list
+(`SlideList._on_find_changed`, `_center_current`) and opens its section if the user had closed it. Going to another slide
+with Enter or from elsewhere in the window empties the box through `_clear_find`, which leaves the slide focused until then
+alone. Test: `test_emptying_the_find_box_centers_the_selected_slide`.
+
+Fixed (direct request: make Presenter a proper deck version, in "View as" and everywhere else a version is chosen): The presenter version can be looked at like the other three. `deck_editor.VIEWS` stays the three versions a deck decides
+about; `SHOWN_VIEWS` adds "presenter", `content_view()` maps it to the instructor's slides and steps, and `shown_views(deck)`
+says what a deck offers (a deck without `\deckversionoverride`: Instructor and Presenter). "View as" (Ctrl+4), the slide
+list, the Preview, the reveal bar, the visibility panel, the AI tools' `view` and the plugins' `deck_slides` take it.
+
+`preview_target` renders the view with beamer's second screen (`slide_preview._presenter_mode_line`), also in batches
+(`batch_render`); the pages are stored at twice the width. The background sweep prepares it for the open deck and for a deck
+last looked at in it (`BackgroundRenderer.versions_for`), after the other versions. `compiler.job_for_view` is the deck job
+of a view; `build_jobs(deck, "all")` includes the presenter PDF. A "Theme per view" entry for it is optional and falls back
+to the instructor's (`view_themes`). A new view color, `view_presenter`, in the kit. A presenter PDF
+that would take the instructor's own file name (`\deckoutputfolder[instructor]{.../X.pdf}`) becomes `X-presenter.pdf`
+(`resolve_output_location`). Drawing tools are off on a presenter page. "View as" follows the open deck when its text gains or
+loses the versions (`WorkspaceState.versions_changed`). Tests in `tests/test_presenter_view.py`.
+
+NEW: Presenter is a version you can look at, compiling lets you choose decks, versions and chapters in one place, and each deck's tabs carry its name.
+- The tabs show which deck they belong to by name.
+- The colored line above the tabs is now a bar with the deck's name, one for all tabs of a deck.
+- The bars no longer use blue, so they are easy to tell from the selected tab.
+- The Background previews window says how much of the storage limit is used, in GB and percent.
+- The label next to the storage bar reads, for example, "Limit usage: 15.1 GB of 20 GB (75.5%)".
+- PDFs of single chapters no longer replace the PDF of the whole deck.
+- If a deck names the PDF file of a version, its chapters now get that name plus the chapter, for example "Handout-02-Risk.pdf".
+- "Choose what to compile…" makes any mix of decks, versions and chapters in one run.
+- It replaces "Multiple views…", "After course, one PDF per chapter…" and "Multiple decks…" in the Compile menu.
+- One PDF per chapter now works for every version, the presenter PDF included, and each version can have its own chapters.
+- Your choice is remembered for each deck, down to the chapters.
+- Checkboxes in lists are easier to see in dark mode.
+- Zooming into the preview uses all the space around the slide.
+- While you hold the mouse button on the preview, the enlarged slide fills the whole preview area, not only the place of the unzoomed slide.
+- After a search in the slide list, the selected slide stays in view.
+- Emptying the search box above the slide list scrolls the list to the selected slide and opens its section if it was closed.
+- Presenter is now a version like the others: your slides with the speaker notes beside them.
+- Choose Presenter under "View as" (or press Ctrl+4) to see each slide next to its notes page in the Preview.
+- It always has the same slides and steps as Instructor, so there is nothing to set up in your decks.
+- Its previews are prepared in the background for the deck you have open, and "All decks" now makes the presenter PDFs too.
+- A presenter PDF no longer overwrites an instructor PDF that has its own file name; it gets "-presenter" added.
+- It can have a theme of its own (Deck settings, Theme per view); without one it looks like Instructor.
