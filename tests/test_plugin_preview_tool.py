@@ -218,6 +218,9 @@ def test_the_page_says_when_it_cannot_be_drawn_on(tmp_path):
     assert preview_tools.page_of(fake_pane(tmp_path, live, partner=True), {}).reason == preview_tools.PARTNER
     deck_page = preview_tools.page_of(fake_pane(tmp_path, live, needs_context=("contents",)), {})
     assert not deck_page.editable and deck_page.reason == preview_tools.DECK_PAGE
+    notes = fake_pane(tmp_path, live)
+    notes.shown_page = lambda: ShownPage(live, "presenter", "EN", 0, 1, "TEXT", None, None)
+    assert preview_tools.page_of(notes, {}).reason == preview_tools.NOTES_PAGE
     # Not measured: SlideMage's page size; a stored PDF measured since: its size.
     assert preview_tools.page_of(fake_pane(tmp_path, live), {}).size_pt == preview_tools.DEFAULT_SIZE_PT
     pdf = tmp_path / "slide.pdf"

@@ -40,7 +40,7 @@ from PySide6.QtGui import QColor, QCursor, QImage, QKeySequence, QPainter, QPen,
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from ... import font_fix
-from ... import preview_requests
+from ... import background_renders, preview_requests
 from ...deck_editor import content_view
 from ... import (deck_context, deck_editor, deck_language, languages, latex_lint, render_key, render_lookup, reveal_steps, slide_preview, slide_snapshot, slide_source,
                  slide_versioning, timing)
@@ -1428,7 +1428,7 @@ class PreviewPane(Surface):
             key, revision, draft, scan = current
             # The foreground PDF already has the steps of an unrestricted standalone render.
             reuse = (job.spec.complete and job.spec.revision == revision and not job.spec.target.needs_context
-                     and (not scan.final_flag or job.view == reveal_steps.INSTRUCTOR))
+                     and (not scan.final_flag or content_view(job.view) == reveal_steps.INSTRUCTOR))
             self._request_steps(job.spec.target, key, revision, draft, FOREGROUND, job.request if reuse else None)
 
     def _request_steps(self, target: PreviewTarget, key: tuple, revision: SourceRevision, draft: bool,
@@ -1460,7 +1460,7 @@ class PreviewPane(Surface):
                 return found
             record = request.preview_result.record if request.preview_result is not None else None
             return _PageResult(ticket, spec, 'previous' if record is not None else 'rendered', record,
-                               tuple(reveal_steps.read_pages(pdf)))
+                               tuple(reveal_steps.read_pages(pdf, background_renders.page_width(spec.view))))
 
         self._steps.submit(key, priority, build)
 

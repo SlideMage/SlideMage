@@ -58,6 +58,7 @@ class DeckWork:
 class WorkspaceState(QObject):
     deck_changed = Signal(object)            # Deck | None
     focused_slide_changed = Signal(object)   # bare slide id | None
+    versions_changed = Signal()         # the open deck, the same file, now offers other versions (shown_views)
     view_changed = Signal(str)
     language_changed = Signal(str)
     languages_changed = Signal(object)       # tuple of the switch's codes, as languages()
@@ -114,8 +115,13 @@ class WorkspaceState(QObject):
         readers see the new text; it is not a switch and emits nothing.
         Returns whether it was a switch."""
         if deck is not None and self.deck is not None and deck.path == self.deck.path:
-            before = self._deck_language(self.deck)
+            before, offered = self._deck_language(self.deck), shown_views(self.deck)
             self.deck = deck
+            if shown_views(deck) != offered:            # its text gained or lost \deckversionoverride
+                if self.view not in shown_views(deck):
+                    self.view = VIEW_INSTRUCTOR
+                    self.view_changed.emit(self.view)
+                self.versions_changed.emit()
             if self._deck_language(deck) != before:     # its settings changed its language: the switch follows
                 self.refresh_languages()
                 self._show_language(self._deck_language(deck))

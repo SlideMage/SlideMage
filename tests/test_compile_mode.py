@@ -52,6 +52,16 @@ def test_a_file_name_for_all_outputs_gets_the_ending_of_each_version_and_the_pre
     assert compiler.resolve_output_location(ctx, compiler.CompileJob(own, "after-course", None))[1] == "Handout"
 
 
+def test_a_presenter_pdf_never_takes_the_instructor_pdfs_own_name(tmp_path):
+    ctx = ProjectContext.at(tmp_path)
+    text = DOC.replace("\\begin{document}", "\\deckversion[\\deckversionoverride]\n"
+                       "\\deckoutputfolder[instructor]{D:/Out/Handout.pdf}\n\\begin{document}")
+    deck = _deck(tmp_path, text)
+    dests = compiler._disambiguated_destinations(ctx, jobs := compiler.build_jobs(deck, "all"), lambda line: None)
+    stems = [dests[id(job)][1] for job in jobs]
+    assert stems[0] == "Handout" and stems[-1] == "Handout-presenter" and len(set(stems)) == 4
+
+
 def test_other_modes_leave_out_the_one_the_view_compiles_in(tmp_path):
     deck = _deck(tmp_path)
     ctx = ProjectContext.at(tmp_path)

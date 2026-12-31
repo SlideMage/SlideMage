@@ -81,8 +81,7 @@ class DisplayCache:
 
     def put(self, key: tuple, pixmap: QPixmap, mtime: int | None, content_hash: Optional[str], image_hash: str) -> QPixmap:
         """Keep `pixmap` at display size; the pixmap held (to show) is returned."""
-        if pixmap.width() > DISPLAY_WIDTH:
-            pixmap = pixmap.scaledToWidth(DISPLAY_WIDTH, Qt.TransformationMode.SmoothTransformation)
+        pixmap = display_pixmap(pixmap)
         self._items[key] = Shown(pixmap, mtime, content_hash, image_hash)
         self._items.move_to_end(key)
         while len(self._items) > 1 and (len(self._items) > DISPLAY_ENTRIES or self.bytes > DISPLAY_BYTES):
@@ -94,9 +93,10 @@ class DisplayCache:
 
 
 def display_pixmap(pixmap: QPixmap) -> QPixmap:
-    """`pixmap` at most DISPLAY_WIDTH wide."""
-    if pixmap.width() > DISPLAY_WIDTH:
-        pixmap = pixmap.scaledToWidth(DISPLAY_WIDTH, Qt.TransformationMode.SmoothTransformation)
+    """`pixmap` at most DISPLAY_WIDTH wide; twice that for a presenter page, a slide and its notes side by side."""
+    limit = DISPLAY_WIDTH * (2 if pixmap.width() > 2.5 * pixmap.height() else 1)
+    if pixmap.width() > limit:
+        pixmap = pixmap.scaledToWidth(limit, Qt.TransformationMode.SmoothTransformation)
     return pixmap
 
 

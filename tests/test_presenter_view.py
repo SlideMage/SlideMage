@@ -3,12 +3,19 @@
 """The presenter version as a version to look at: the instructor's slides, with their notes pages (deck_editor.SHOWN_VIEWS)."""
 from __future__ import annotations
 
-import pytest
+from dataclasses import replace
+from io import BytesIO
+from types import SimpleNamespace
 
-from slidemage import (batch_render, compiler, deck_context, deck_outline, deck_settings, preview_target, slide_preview,
-                       view_themes)
+import pytest
+from PIL import Image
+from PySide6.QtGui import QPixmap
+
+from slidemage import (batch_render, compiler, deck_context, deck_outline, deck_settings, preview_target, preview_thumbnails,
+                       slide_preview, view_themes)
 from slidemage.deck_editor import SHOWN_VIEWS, VIEWS, content_view, shown_views
 from slidemage.ui.workspace import compile_actions
+from slidemage.ui.workspace.preview_model import display_pixmap
 
 from test_preview_target import make_deck as target_deck
 from test_workspace_window import COURSE, MANUAL, WORK, qapp, topbar, window  # noqa: F401 -- fixtures
@@ -78,3 +85,34 @@ def test_the_top_bar_offers_presenter_and_only_the_versions_a_deck_has(topbar, w
     assert window.state.view != "after-course"
     window.state.set_deck(MANUAL)
     assert window.state.view == "presenter"           # remembered for the deck
+
+
+def test_the_top_bar_follows_the_open_deck_when_its_text_gains_or_loses_the_versions(topbar, window):  # noqa: F811
+    def offered():
+        return [key for key, button in topbar._views._buttons.items() if not button.isHidden()]
+
+    window.state.set_deck(COURSE)
+    window.state.set_view("after-course")
+    window.state.set_deck(replace(COURSE, supports_version=False))
+    assert offered() == ["instructor", "presenter"] and window.state.view == "instructor"
+    window.state.set_deck(replace(COURSE, supports_version=True))
+    assert offered() == list(SHOWN_VIEWS)
+
+
+def test_a_presenter_page_is_held_twice_as_wide_as_a_slide(qapp):  # noqa: F811
+    assert display_pixmap(QPixmap(3840, 1080)).width() == 3840
+    assert display_pixmap(QPixmap(3840, 2160)).width() == 1920
+
+
+def test_the_list_thumbnail_of_a_presenter_page_is_its_slide_half(ctx, tmp_path):
+    page = Image.new("RGB", (400, 112), "white")
+    page.paste("red", (0, 0, 200, 112))
+    data = BytesIO()
+    page.save(data, format="PNG")
+    context = SimpleNamespace(build_dir=tmp_path)
+    store = SimpleNamespace(page=lambda record, number: data.getvalue())
+    path = preview_thumbnails.slide_half(context, store, {"key": "k", "pages": 1})
+    with Image.open(path) as half:
+        assert half.convert("RGB").getcolors() == [(half.width * half.height, (255, 0, 0))]
+    gone = SimpleNamespace(page=lambda record, number: None)
+    assert preview_thumbnails.slide_half(context, gone, {"key": "other", "pages": 1}) is None

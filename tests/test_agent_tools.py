@@ -6,9 +6,11 @@ from __future__ import annotations
 import base64
 import os
 from dataclasses import replace
+from io import BytesIO
 import time
 
 import pytest
+from PIL import Image
 import pymupdf
 from agent_fakes import FakeWorkspace, call
 from conftest import SLIDE_TEXT
@@ -340,6 +342,9 @@ def test_render_preview_uses_the_buffer_selected_view_and_current_cache(box, roo
     state, record = render_lookup.select(dict(resolver=renderer.resolver, unit=spec.unit, spec=spec), strict=True)
     assert state == "current" and result.images == [renderer.store.page(record, record["pages"])]
     assert box.run("render_preview").images == result.images and len(seen) == 1
+    notes, = box.run("render_preview", view="presenter").images
+    with Image.open(BytesIO(notes)) as picture:
+        assert max(picture.size) <= 2560                  # stored wider than the models use
 
     fake_render(monkeypatch, root, fail="! Undefined control sequence.")
     box.ws.open(root / SLIDE, LF + "% another edit\n")

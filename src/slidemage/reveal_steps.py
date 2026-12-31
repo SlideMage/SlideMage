@@ -126,9 +126,9 @@ def plan_for(call: Optional[SlideCall], view: str, n: int, scan: SlideScan) -> S
     return StepPlan(n, everything, own_excluded, marked=bool(own_excluded), reliable=reliable)
 
 
-def read_pages(pdf: Path) -> list[bytes]:
-    """Every page of a rendered slide as 1920 px PNG bytes, read in the raster child process."""
-    return list(preview_raster_client.read_document(pdf, "pdf_images", 1, ALL_PAGES, width=PAGE_WIDTH)["images"])
+def read_pages(pdf: Path, width: int = PAGE_WIDTH) -> list[bytes]:
+    """Every page of a rendered slide as PNG bytes, `width` px wide, read in the raster child process."""
+    return list(preview_raster_client.read_document(pdf, "pdf_images", 1, ALL_PAGES, width=width)["images"])
 
 
 # -- the final-state flag that no deck needs any longer (docs/plans/reveal-step-slider.md, 4c.1) ------------

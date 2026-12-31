@@ -146,6 +146,7 @@ class TopBar(QWidget):
         self._set_tab_order()
 
         state.deck_changed.connect(self._on_deck_changed)
+        state.versions_changed.connect(self._on_versions_changed)
         state.view_changed.connect(self._on_view_changed)
         state.selection_changed.connect(lambda _ids: self.refresh_compile_menu())
         state.focused_slide_changed.connect(lambda _id: self.refresh_compile_menu())
@@ -280,6 +281,12 @@ class TopBar(QWidget):
     def _on_deck_changed(self, deck: Deck | None) -> None:
         self._views.show_only(shown_views(deck))
         self._update_deck_label()
+        self.refresh_compile_menu()
+        self._update_compile_label()
+        self._update_density()
+
+    def _on_versions_changed(self) -> None:
+        self._views.show_only(shown_views(self._state.deck))
         self.refresh_compile_menu()
         self._update_compile_label()
         self._update_density()

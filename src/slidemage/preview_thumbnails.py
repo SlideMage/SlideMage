@@ -6,6 +6,9 @@ from __future__ import annotations
 import os
 import time
 from dataclasses import replace
+from io import BytesIO
+
+from PIL import Image
 
 from . import deck_context, deck_editor, deck_language, preview_target, render_evidence, render_lookup, timing
 from .fileio import mark_used
@@ -44,9 +47,29 @@ def step_thumbnail(ctx, store, record, steps):
     return path, page, pages
 
 
+def slide_half(ctx, store, record):
+    """The list thumbnail of a presenter page: its left half, the slide without the notes. Made once per render and kept
+    with the step thumbnails; None when the page is gone."""
+    path = ctx.build_dir / 'step-thumbnails' / f"{record['key']}-slide.webp"
+    if path.is_file():
+        mark_used(path)
+        return path
+    data = store.page(record, record['pages'])
+    if data is None:
+        return None
+    with Image.open(BytesIO(data)) as picture:
+        half = BytesIO()
+        picture.crop((0, 0, picture.width // 2, picture.height)).save(half, format='PNG')
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_name(path.name + '.part')
+    part.write_bytes(render_evidence.webp(half.getvalue(), render_evidence.THUMBNAIL_MAX))
+    os.replace(part, path)
+    return path
+
+
 def for_outline(ctx, deck, outline, view, language, *, resolver, read_source=None, paths=None,
                 validation=None, revision_sink=None, resolution=None):
-    view = deck_editor.content_view(view)           # the presenter version's rows show the slides, without the notes beside them
+    shown, view = view, deck_editor.content_view(view)      # the presenter version's rows show the slides without the notes
     validation = validation or render_evidence.ValidationPass()
     if resolver is not None and resolution is None:
         resolution = deck_language.resolve(deck)
@@ -81,7 +104,16 @@ def for_outline(ctx, deck, outline, view, language, *, resolver, read_source=Non
             state, record = render_lookup.select(dict(resolver=resolver, unit=spec.unit, spec=spec,
                                                       validation=validation, whole_slide=step_row), strict=False)
             spent['select'] += time.perf_counter() - began
-            if record is not None and step_row:
+            if state != 'current' and shown == deck_editor.VIEW_PRESENTER and not step_row:
+                # The slide may be rendered in the presenter version only (an edit, then "Render slide").
+                spec = PreviewRequest(target, revision, shown, language)
+                own, notes = render_lookup.select(dict(resolver=resolver, unit=spec.unit, spec=spec, validation=validation,
+                                                       whole_slide=False), strict=False)
+                if own == 'current' and notes is not None:
+                    thumbnail = slide_half(ctx, resolver.store, notes)
+            if thumbnail is not None:
+                state = 'current'
+            elif record is not None and step_row:
                 thumbnail, page, pages = step_thumbnail(ctx, resolver.store, record, target.steps)
                 if thumbnail is not None:
                     step_note = f'{view}, {language}: step {page} of {pages} of the whole slide.'
