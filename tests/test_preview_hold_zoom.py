@@ -1,9 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Stefan Palan, Jürgen Fleiß
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Holding the mouse button on the Preview's page enlarges it; moving the mouse pans."""
+"""Holding the mouse button on the Preview's page enlarges it over the whole view; moving the mouse pans."""
 
 import pytest
-from PySide6.QtCore import QPoint, QPointF, Qt
+from PySide6.QtCore import QPoint, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPixmap, QWheelEvent
 from PySide6.QtTest import QTest
 
@@ -45,7 +45,7 @@ def test_holding_the_button_zooms_and_the_mouse_pans(page):
     QTest.mousePress(page, LEFT, pos=left)
     assert color(page, right.x(), right.y()) == red         # the red quarter fills the page
     QTest.mouseMove(page, QPoint(round(rect.right()) + 200, left.y()))     # past the edge: the far corner, no further
-    assert page._zoom_source(rect).right() == page.pixmap.width()
+    assert page._zoomed_rect(rect).right() == page.width()
     assert color(page, left.x() + 20, right.y()) == blue
 
     QTest.mouseRelease(page, LEFT, pos=right)
@@ -64,7 +64,7 @@ def test_the_wheel_sets_the_zoom_level_only_while_the_button_is_held(page):
     QTest.mousePress(page, LEFT, pos=center)
     wheel(page, 1)
     assert page._zoom_level == pytest.approx(HOLD_ZOOM * HOLD_ZOOM_NOTCH) and steps == []
-    assert page._zoom_source(page.page_rect()).width() == pytest.approx(page.pixmap.width() / page._zoom_level)
+    assert page._zoomed_rect(page.page_rect()).width() == pytest.approx(page.page_rect().width() * page._zoom_level)
     wheel(page, 50)
     assert page._zoom_level == HOLD_ZOOM_RANGE[1]
     wheel(page, -50)
@@ -78,9 +78,33 @@ def test_the_wheel_sets_the_zoom_level_only_while_the_button_is_held(page):
 def test_the_spot_under_the_mouse_stays_there(page):
     rect = page.page_rect()
     page._zoom_at = QPointF(rect.left() + rect.width() * 0.3, rect.top() + rect.height() * 0.8)
-    source = page._zoom_source(rect)
-    assert source.left() + 0.3 * source.width() == pytest.approx(0.3 * page.pixmap.width())
-    assert source.top() + 0.8 * source.height() == pytest.approx(0.8 * page.pixmap.height())
+    zoomed = page._zoomed_rect(rect)
+    assert zoomed.left() + 0.3 * zoomed.width() == pytest.approx(page._zoom_at.x())
+    assert zoomed.top() + 0.8 * zoomed.height() == pytest.approx(page._zoom_at.y())
+
+
+@pytest.mark.parametrize("size", [(656, 900), (1400, 408)])     # much room above and below the page, or beside it
+def test_the_zoomed_slide_uses_the_whole_view(page, size):
+    page.resize(*size)
+    rect, view = page.page_rect(), QRectF(page.rect())
+    for level in (HOLD_ZOOM_RANGE[0], HOLD_ZOOM, HOLD_ZOOM_RANGE[1]):
+        page._zoom_level = level
+        for at in (rect.topLeft(), rect.center(), rect.bottomRight(), QPointF(-50, -50)):
+            page._zoom_at = at
+            zoomed = page._zoomed_rect(rect)
+            shown = zoomed.intersected(view)
+            assert shown.width() == pytest.approx(min(zoomed.width(), view.width()))
+            assert shown.height() == pytest.approx(min(zoomed.height(), view.height()))
+
+
+def test_the_corner_of_the_view_shows_the_slide_only_while_zoomed(page):
+    page.resize(656, 700)
+    page._zoom_level = HOLD_ZOOM_RANGE[1]
+    assert color(page, 3, 3) != "#ff0000"
+    QTest.mousePress(page, LEFT, pos=page.page_rect().topLeft().toPoint() + QPoint(5, 5))
+    assert color(page, 3, 3) == color(page, 650, 690) == "#ff0000"
+    QTest.mouseRelease(page, LEFT)
+    assert color(page, 3, 3) != "#ff0000"
 
 
 def test_the_magnifying_glass_shows_only_where_a_press_zooms(page):
