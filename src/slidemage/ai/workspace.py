@@ -36,7 +36,7 @@ class WorkspaceContext:
     deck: Deck | None = None             # the open deck
     slide_id: str | None = None          # bare id of the focused slide
     path: Path | None = None             # the file the Source view shows (a slide, a deck, the .bib ...)
-    view: str = "instructor"             # "View as": instructor / during-course / after-course
+    view: str = "instructor"             # "View as": instructor / during-course / after-course / presenter
     language: str = "EN"                 # the language being edited
     occurrence_key: tuple | None = None  # focused logical deck occurrence
 

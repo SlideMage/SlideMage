@@ -6,9 +6,11 @@ from __future__ import annotations
 import base64
 import os
 from dataclasses import replace
+from io import BytesIO
 import time
 
 import pytest
+from PIL import Image
 import pymupdf
 from agent_fakes import FakeWorkspace, call
 from conftest import SLIDE_TEXT
@@ -340,6 +342,9 @@ def test_render_preview_uses_the_buffer_selected_view_and_current_cache(box, roo
     state, record = render_lookup.select(dict(resolver=renderer.resolver, unit=spec.unit, spec=spec), strict=True)
     assert state == "current" and result.images == [renderer.store.page(record, record["pages"])]
     assert box.run("render_preview").images == result.images and len(seen) == 1
+    notes, = box.run("render_preview", view="presenter").images
+    with Image.open(BytesIO(notes)) as picture:
+        assert max(picture.size) <= 2560                  # stored wider than the models use
 
     fake_render(monkeypatch, root, fail="! Undefined control sequence.")
     box.ws.open(root / SLIDE, LF + "% another edit\n")
@@ -549,9 +554,9 @@ def test_refresh_preview_uses_explicit_or_all_views_and_the_slides_language(box,
     assert seen[-1][:2] == ("abd-EN-Second", 2)
 
     out = box.ok("refresh_preview", slide=SLIDE)
-    views = {"instructor", "during-course", "after-course"}
+    views = {"instructor", "during-course", "after-course", "presenter"}
     assert all(f"{view}, EN" in out for view in views)
-    assert {row[2] for row in seen[-3:]} == views and box.ws.context().view == "after-course"
+    assert {row[2] for row in seen[-4:]} == views and box.ws.context().view == "after-course"
 
 
 def test_refresh_preview_reports_the_first_latex_error_and_other_problems(box, root, monkeypatch):

@@ -115,13 +115,13 @@ is [docs/SlideMage.md](docs/SlideMage.md), the SlideMage manual (`example/`) sho
 screenshots.
 
 - **Top bar:** deck switcher (decks grouped by their tag), *View as* Instructor / During
-  course / After course and EN / DE (what the Preview shows and the slide list marks as
-  hidden), the save state, **Preview | Split | Source | Details**, **Compile deck** (the arrow
+  course / After course / Presenter and EN / DE (what the Preview shows and the slide list marks as
+  hidden; Presenter is the instructor's slides with your speaker notes beside them), the save state, **Preview | Split | Source | Details**, **Compile deck** (the arrow
   offers every view, chapters, presenter, pages, several decks, transcripts, Stop and Build
   options). The **Local | Cloud** AI switch is at the top of the assistant (see below).
 - **Menu bar** above it: File, Edit, View, Project, Deck, Slide, Present, Build, AI and Help hold the commands people reach for (the palette, Ctrl+K, finds all of them), each
   with its shortcut (Help → *Keyboard shortcuts…* lists them all; on a Mac some differ, e.g. ⌘, for Settings and
-  ⌥⌘P to present). New in v8.57: `Ctrl+1/2/3` switch the view, `Ctrl+Shift+B` compiles the view shown, `F1`
+  ⌥⌘P to present). New in v8.57: `Ctrl+1/2/3` switch the view (`Ctrl+4`: Presenter), `Ctrl+Shift+B` compiles the view shown, `F1`
   opens the SlideMage manual. Snapshot, previews, slide versions, the .bib file, project compatibility, version
   history and the update check are also in Deck settings → General → Maintenance and Settings → Project / About.
 - **Left:** the slide list in sections (find, drag and drop, multi-select, *Call as*
@@ -1745,12 +1745,13 @@ slides of your decks in the background (never during a presentation; coming back
 stops it at once, so the app answers right away), with every reveal step, so they are ready when you open a deck. The
 decks go in the order you used them (the open deck first; with the CampusOnline plugin, a deck whose course session is
 coming up counts as used), within a deck the
-instructor version comes first, then During course and After course, and within a version
+instructor version comes first, then During course and After course (and Presenter, for the open deck and decks last
+looked at in it), and within a version
 the slides start where you last looked. A deck whose files did not change is not rendered
 again. Whatever you do stops it: a render you ask for, a compile or an AI task goes first, and
 the slider's renders never wait for it. A small dial at the bottom of the center column shows how much of all your decks' previews is up to date (hover for
 details); clicking it, or the status text next to it, opens the same *Background previews* window: a large dial, every deck
-with its three versions and what is outstanding, a bar that shows how much of the disk limit the stored previews and
+with its versions and what is outstanding, a bar that shows how much of the disk limit the stored previews and
 the working files take, a tick per deck that turns
 its background previews on or off, and **Pause**, **Render now** and **Try failed slides again**. **Render now** ignores the idle
 rules for an hour; **Render indefinitely**, which appears once it is on, keeps it on until all previews have been rendered
@@ -1786,11 +1787,11 @@ the editor's undo, or restoring a version in the Versions panel.
 ## Preview views and reuse
 
 The Preview's **Render** button renders the focused slide in the selected
-**Instructor**, **During course** or **After course** view. Its arrow menu adds
+**Instructor**, **During course**, **After course** or **Presenter** view. Its arrow menu adds
 **Render all views** for the focused slide and a forced rerender for checking
 changed dependencies or troubleshooting. Saved-file and editor-buffer renders
 are separate actions that share work when their captured text and context match. All-view rendering currently supports full-slide previews;
-presenter, region, element and explicit-overlay previews keep separate results.
+region, element and explicit-overlay previews keep separate results.
 
 Each view resolves its own slide call, pinned version, translation, visibility,
 frame number and reveal steps. A hidden slide is reported as hidden. Rendering
@@ -1821,7 +1822,7 @@ An unchanged refresh avoids compilation.
 Claude Code and chat can call `render_preview(view="during-course")` or
 `render_preview(view="all")` to inspect labeled images and per-view outcomes.
 Omitting `view` uses the selected view. `refresh_preview` accepts the same
-choices and defaults to **all three views** (v8.21.2); it refreshes saved-source
+choices and defaults to **all views**, the presenter one included; it refreshes saved-source
 artifacts rather than providing visual inspection. Tool renders update the
 visible pane only while its slide, view, language and source still match;
 otherwise the result is cached for its own view without changing your selection.
@@ -3064,7 +3065,10 @@ Always instructor-version content, regardless of the view chosen at the top
 or other versions compiled in the same run: full `\pause` reveals
 and every authored note only make sense against the instructor's own
 content, so there's no During-course/After-course Presenter variant to
-choose.
+choose. Choose **Presenter** under *View as* to see each slide beside its notes page in the
+Preview; which slides and steps it has always follows Instructor, so there is nothing to set
+for it in a deck (its theme, Deck settings → Theme per view, is the instructor's unless you
+choose another one).
 
 A genuinely very long `\note{}` can still run past the bottom of its own
 panel and get silently cut off (LaTeX doesn't reflow a note page onto a
@@ -3630,8 +3634,8 @@ see them, both reading the same cache:
 - The **Preview** view (and the right half of **Split**) shows the cached page at once,
   with chips for what it is not showing (a pinned version, another language, a missing
   translation, a view that does not typeset the slide) and a **Render** button that makes
-  a fresh one in the View as / language chosen at the top. (The cache holds the instructor
-  view only; the other views render on demand.)
+  a fresh one in the View as / language chosen at the top. (Every view has previews of its
+  own.)
 
 The old deck editor's hover tooltip, Thumbnail and Grid views, and chapter dropdown are
 gone: the slide list's sections and its **Find slide** field replace the dropdown.

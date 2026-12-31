@@ -189,7 +189,7 @@ def test_a_missing_template_turns_the_chip_red_and_the_status_window_says_why(wi
     dialog = StatusDialog(controller, window)
     row = next(dialog.tree.topLevelItem(i) for i in range(dialog.tree.topLevelItemCount())
                if dialog.tree.topLevelItem(i).text(0) == "t-Uni-IA2")
-    assert row.text(4) == "theme not found"
+    assert row.text(5) == "theme not found"
     assert "SlideMage_template_uni-graz.tex" in dialog.note.text() and "Settings → Plugins → Themes" in dialog.note.text()
     dialog.reject()
     controller.renderer.progress = Progress([DeckProgress("t-Uni-IA2", total=8, blocked=8)], scanned_at=1.0,
@@ -352,10 +352,10 @@ def test_the_status_window_lists_deck_progress_and_running_renders(window, monke
     dialog = StatusDialog(controller, window)
     rows = [dialog.tree.topLevelItem(i) for i in range(dialog.tree.topLevelItemCount())]
     assert [row.text(0) for row in rows] == ["ready", "todo", "other", "broken", "aside"]
-    assert [rows[0].text(col) for col in range(1, 5)] == ["2 / 2", "2 / 2", "2 / 2", "up to date"]
-    assert all("rendering" in row.text(4) for row in rows[1:3])
-    assert rows[3].text(1) == "1 / 2  (1 failed)" and rows[3].text(4) == "1 failed"
-    assert rows[4].text(4) == "left out"
+    assert [rows[0].text(col) for col in range(1, 6)] == ["2 / 2", "2 / 2", "2 / 2", "–", "up to date"]
+    assert all("rendering" in row.text(5) for row in rows[1:3])
+    assert rows[3].text(1) == "1 / 2  (1 failed)" and rows[3].text(5) == "1 failed"
+    assert rows[4].text(5) == "left out"
     assert dialog.overall.value() == int(100 * 10 / 16)
     assert dialog.running.topLevelItemCount() == 2
     assert [dialog.running.topLevelItem(1).text(col) for col in range(6)] == [

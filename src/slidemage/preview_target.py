@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Optional
 
 from . import deck_context, deck_language, project, slide_language, slide_preview, slide_templates, view_themes
-from .deck_editor import VIEW_INSTRUCTOR, VIEWS, SlideCall
+from .deck_editor import SHOWN_VIEWS, VIEW_INSTRUCTOR, VIEW_PRESENTER, SlideCall, content_view
 from .deck_scan import DECKTAGS_RE, OPEN_PDF_RE, OUTPUT_FOLDER_RE, REVIEW_TEXT_RE, Deck
 from .fileio import text_sha256
 
@@ -132,9 +132,9 @@ def for_call(ctx: project.ProjectContext, deck: Deck, call: SlideCall, position:
 def requested_views(view: str | None, selected_view: str = VIEW_INSTRUCTOR) -> tuple[str, ...]:
     requested = selected_view if view is None else view
     if requested == "all":
-        return VIEWS
-    if requested not in VIEWS:
-        raise ValueError(f"Invalid preview view: {requested!r}; expected {', '.join((*VIEWS, 'all'))}")
+        return SHOWN_VIEWS
+    if requested not in SHOWN_VIEWS:
+        raise ValueError(f"Invalid preview view: {requested!r}; expected {', '.join((*SHOWN_VIEWS, 'all'))}")
     return (requested,)
 
 
@@ -172,7 +172,7 @@ def render(target: PreviewTarget, view: str, language: str, *, log,
             context = dict(context_before=around.before, context_after=around.after)
     return slide_preview.render_slide_to_pdf(
         target.context, target.macro, target.id_slug, target.version, target.conditions,
-        deck_version=view, deck_language=language.lower(),
+        deck_version=content_view(view), presenter=view == VIEW_PRESENTER, deck_language=language.lower(),
         preamble_text=view_themes.preamble_for_view(target.preamble_text, view), frame_number=target.frame_number,
         log=log, steps=target.steps, cancel=cancel,
         all_steps=all_steps, **context,
@@ -186,12 +186,15 @@ def render_text(
 ) -> Path:
     """Compile `text` (the editor's buffer, saved or not) in place of the slide's
     file.
-    A presenter render is the instructor version with beamer's second screen. A whole slide that needs its deck gets
+    A presenter render (the view, or `presenter` for a PDF to open: a hidden slide too) is the instructor version with
+    beamer's second screen. A whole slide that needs its deck gets
     the deck's sections and agenda records around it (deck_context.skeleton)."""
     if target.hidden and not presenter:
         raise ValueError(f"Slide {target.id_slug} is hidden in {view}")
     context = {}
-    if (target.deck is not None and not presenter and target.position is not None
+    context_wanted = not presenter
+    presenter = presenter or view == VIEW_PRESENTER
+    if (target.deck is not None and context_wanted and target.position is not None
             and deck_context.reasons(text)):
         around = deck_context.skeleton(target.context, target.deck, target.position, target.id_slug, view,
                                        language, deck_context.aux_titles_for(target.context, target.deck, view, language))
@@ -200,7 +203,7 @@ def render_text(
     return slide_preview.render_slide_text_to_pdf(
         target.context, target.id_slug, text,
         deck_version=VIEW_INSTRUCTOR if presenter else view, deck_language=language.lower(),
-        presenter=presenter, preamble_text=view_themes.preamble_for_view(target.preamble_text, VIEW_INSTRUCTOR if presenter else view),
+        presenter=presenter, preamble_text=view_themes.preamble_for_view(target.preamble_text, VIEW_PRESENTER if presenter else view),
         frame_number=(target.presenter_frame_number if presenter and target.presenter_frame_number is not None
                       else target.frame_number), log=log,
         steps=target.steps, final=target.macro == "slidefinal", slide_version=target.version,

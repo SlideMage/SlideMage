@@ -63,10 +63,10 @@ def test_view_resolution_preserves_hidden_counters_but_skips_absent_steps(ctx):
             "\\slide{ddd-EN-Four}\n")
     deck = make_deck(body)
     resolved = batch_render.plan_slide(ctx, deck, ctx.slides_dir / 'ddd-EN-Four-current.tex', 'all', 'EN')
-    assert [r.view for r in resolved] == ['instructor', 'during-course', 'after-course']
-    assert [r.target.frame_number for r in resolved] == [4, 3, 3]
+    assert [r.view for r in resolved] == ['instructor', 'during-course', 'after-course', 'presenter']
+    assert [r.target.frame_number for r in resolved] == [4, 3, 3, 4]
     hidden = batch_render.plan_slide(ctx, deck, ctx.slides_dir / 'aaa-EN-One-current.tex', 'all', 'EN')
-    assert [r.target.hidden for r in hidden] == [False, True, True]
+    assert [r.target.hidden for r in hidden] == [False, True, True, False]
     with pytest.raises(ValueError, match='hidden'):
         preview_target.render(hidden[1].target, 'during-course', 'EN', log=print)
 

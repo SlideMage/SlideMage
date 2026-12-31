@@ -13,7 +13,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton
 
-from ....deck_editor import VISIBILITY_MACROS, SlideCall, set_calls_visibility
+from ....deck_editor import VIEW_PRESENTER, VISIBILITY_MACROS, SlideCall, content_view, set_calls_visibility
 from .... import deck_language, deck_scan
 from ...kit.tokens import SPACE
 from ...kit import kit_qss as q
@@ -31,7 +31,8 @@ class Visibility(SidePanel):
     title = "Visibility"
 
     def suffix(self) -> str:
-        return f"{VIEW_LABELS[self.state.view]} highlighted"
+        return ("Presenter shows what Instructor shows" if self.state.view == VIEW_PRESENTER
+                else f"{VIEW_LABELS[self.state.view]} highlighted")
 
     def build(self, id_slug: str) -> None:
         calls = self.deck_calls()
@@ -48,7 +49,7 @@ class Visibility(SidePanel):
             head = QLabel(HEADS[view])
             head.setObjectName(q.MATRIX_HEAD)
             head.setProperty("view", VIEW_TONES[view])
-            head.setProperty("current", view == self.state.view)
+            head.setProperty("current", view == content_view(self.state.view))
             head.setAlignment(Qt.AlignmentFlag.AlignCenter)
             head.setMinimumWidth(64)
             grid.addWidget(head, 0, column)
@@ -72,7 +73,7 @@ class Visibility(SidePanel):
     def _cell(self, call: SlideCall, view: str) -> QFrame:
         slot = QFrame()
         slot.setObjectName(q.MATRIX_SLOT)
-        slot.setProperty("current", view == self.state.view)
+        slot.setProperty("current", view == content_view(self.state.view))
         layout = QHBoxLayout(slot)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)

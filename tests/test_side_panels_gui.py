@@ -31,7 +31,7 @@ from slidemage.ui.workspace.slide_list import SlideList
 from slidemage.ui.workspace.state import WorkspaceState
 
 
-HEAD = "\\documentclass{beamer}\n\\begin{document}\n"
+HEAD = "\\documentclass{beamer}\n\\deckversion[\\deckversionoverride]\n\\begin{document}\n"
 FRAME = "\\begin{standardframe}{Demo}\nText\n\\end{standardframe}\n"
 
 

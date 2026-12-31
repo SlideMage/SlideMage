@@ -71,7 +71,7 @@ def env(ctx, window, monkeypatch):  # noqa: F811
 
 
 def build(env, kind="all"):
-    jobs = compiler.build_jobs(COURSE, kind)
+    jobs = [job for job in compiler.build_jobs(COURSE, kind) if not job.presenter]
     compile_actions.compile_jobs(env.window, jobs)
     return jobs
 
@@ -244,7 +244,7 @@ def test_the_caret_compiles_the_selected_slides_and_every_active_deck(env, monke
     monkeypatch.setattr(compile_actions, "compile_jobs", lambda window, batch: jobs.extend(batch))
     window.topbar.command.emit("compile:everything")
     assert sorted({job.deck.name for job in jobs}) == ["#workdeck", "course", "slidemage-manual"]   # not the archive
-    assert len(jobs) == 1 + 3 + 3
+    assert len(jobs) == 2 + 4 + 4                                 # the presenter PDF of each too
 
 
 def test_current_deck_compile_and_selected_pages_take_the_workspace_language(env, monkeypatch):

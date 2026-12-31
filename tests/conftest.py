@@ -420,7 +420,8 @@ SLIDE_TEXT = (
     "\t\t\\item Second point\r\n\t\\end{itemize}\r\n\t\\vbox to 0pt{\\vss\\hbox{overlay}}\r\n"
     "\\end{standardframe}\r\n")
 DECK_TEXT = (
-    "\\documentclass{beamer}\r\n\\begin{document}\r\n\\section{Intro}\r\n\\slide{abc-EN-Hello}\r\n"
+    "\\documentclass{beamer}\r\n\\deckversion[\\deckversionoverride]\r\n\\begin{document}\r\n"
+    "\\section{Intro}\r\n\\slide{abc-EN-Hello}\r\n"
     "\\section{Main}\r\n\\slide{abd-EN-Second}\r\n\\end{document}\r\n")
 BIB_TEXT = "@book{old2000,\n\tauthor = {Old, Ann},\n\ttitle = {Older},\n\tyear = {2000},\n}\n"
 

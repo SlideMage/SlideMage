@@ -29,6 +29,7 @@ from ... import (
     latex_lint,
     preview_target,
     qr_code,
+    render_evidence,
     render_lookup,
     slide_add,
     slide_ids,
@@ -36,7 +37,7 @@ from ... import (
     slide_versioning,
     timing,
 )
-from ...deck_editor import VIEWS
+from ...deck_editor import SHOWN_VIEWS, VIEW_PRESENTER
 from ...deck_scan import Deck
 from ...slide_protection import protected_problem, slide_kind
 from .. import guides
@@ -213,13 +214,15 @@ def lint(ctx: ToolContext, args: dict) -> str:
             + "\n".join(latex_lint.format_issue(i) for i in issues))
 
 
-PREVIEW_VIEW = {"type": "string", "enum": [*VIEWS, "all"],
-                "description": "instructor, during-course, after-course, or all (in that order)."}
+PREVIEW_VIEW = {"type": "string", "enum": [*SHOWN_VIEWS, "all"],
+                "description": "instructor, during-course, after-course, presenter (the instructor's slide beside "
+                               "its notes page), or all (in that order)."}
+IMAGE_MAX = (2560, 2560)     # px; a stored presenter page is wider than the models use, and a chat with many images may refuse it
 
 
 @tool("render_preview",
       "Typeset a slide and return labeled images for visual inspection: check layout, overflow and overlaps. "
-      "view may be instructor, during-course, after-course, or all. Omitted view uses the selected workspace "
+      "view may be instructor, during-course, after-course, presenter, or all. Omitted view uses the selected workspace "
       "view. Includes unsaved editor source. Hidden views have no image; successful views survive partial "
       "failures. Publishes the current view when still current, without changing slide/view selection.",
       {"slide": {"type": "string", "description": "A slide id (1y8) or a path; default the slide in focus."},
@@ -271,7 +274,7 @@ def preview_batch_output(ctx: ToolContext, path: Path, view: str | None, *, save
             if state == 'current':
                 image = renderer.store.page(record, record['pages']) or image
         if not saved and image is not None:
-            images.append(image)
+            images.append(render_evidence.webp(image, IMAGE_MAX) if spec.view == VIEW_PRESENTER else image)
             detail += f"; image #{len(images)} = {spec.view}, {spec.language}"
         elif not saved:
             detail += '; no image available'
@@ -734,7 +737,7 @@ def make_qr_code(ctx: ToolContext, args: dict) -> str:
       "Typeset a whole deck to PDF with LaTeX (slow: minutes for a big deck). Reports success per PDF, "
       "or the LaTeX errors with file and line. For a look at one slide use render_preview.",
       {"deck": {"type": "string", "description": "Deck name; default the open deck."},
-       "view": {"type": "string", "enum": [*VIEWS, "all"], "description": "Default: the viewed deck version."}})
+       "view": {"type": "string", "enum": [*SHOWN_VIEWS, "all"], "description": "Default: the viewed deck version."}})
 def compile_deck(ctx: ToolContext, args: dict) -> str:
     deck = open_deck(ctx, args.get("deck"))
     kind = args.get("view") or ctx.workspace.context().view

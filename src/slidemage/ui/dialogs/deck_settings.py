@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QFileDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QVBoxLayout, QWidget)
 
 from ... import deck_settings, languages, project
-from ...deck_editor import VIEWS
+from ...deck_editor import SHOWN_VIEWS, VIEW_PRESENTER
 from ...deck_groups import DEFAULT_GROUPS, DeckGroup
 from ...deck_scan import OPEN_PDF_CHOICES, Deck
 from ...deck_settings import DeckSettings
@@ -364,9 +364,9 @@ class DeckSettingsSheet(ModalSheet):
         grid_box = QWidget()
         grid = QGridLayout(grid_box)
         grid.setContentsMargins(0, 0, 0, 0)
-        for row, view in enumerate(VIEWS):
+        for row, view in enumerate(SHOWN_VIEWS):
             combo = QComboBox()
-            combo.addItem("Same as the deck", "")
+            combo.addItem("Same as Instructor" if view == VIEW_PRESENTER else "Same as the deck", "")
             known = {key for key, _ in entries}
             chosen = self.original.view_themes.get(view, ("", ""))[0]
             for key, label in entries + ([(chosen, f"{chosen} (not found in this project)")] if chosen and chosen not in known else []):

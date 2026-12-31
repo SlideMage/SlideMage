@@ -53,7 +53,7 @@ from .preview_view import PreviewPane
 from .source_file import NEW_SLIDE, OVERWRITE, RELOADED, autosave_on, prompt_version_level
 from .source_view import SourcePane
 from . import versions_dialog
-from ...deck_editor import VIEW_INSTRUCTOR, VIEWS
+from ...deck_editor import SHOWN_VIEWS, VIEW_INSTRUCTOR
 from .state import MODES, DeckWork, WorkspaceState
 
 
@@ -139,7 +139,7 @@ def _work_from_json(data) -> Optional[DeckWork]:
     return DeckWork(
         focused_slide=focus if isinstance(focus, str) else None,
         focused_occurrence=_freeze(occurrence) if isinstance(occurrence, list) else None,
-        view=data["view"] if data.get("view") in VIEWS else VIEW_INSTRUCTOR,
+        view=data["view"] if data.get("view") in SHOWN_VIEWS else VIEW_INSTRUCTOR,
         language=data["language"] if isinstance(data.get("language"), str) else None,
         list_scroll=scroll if isinstance(scroll, int) and not isinstance(scroll, bool) else 0,
         collapsed=tuple(c for c in collapsed if isinstance(c, str)) if isinstance(collapsed, list) else (),
@@ -959,7 +959,7 @@ class CenterColumn(QFrame):
     def _deck_jobs(self):
         from ...compiler import CompileJob
         deck = self.state.deck
-        return [CompileJob(deck, self.state.view, None, language=self.state.language)] if deck else []
+        return [CompileJob(deck, deck_editor.content_view(self.state.view), None, language=self.state.language)] if deck else []
 
     def update_deck_versions(self) -> None:
         if jobs := self._deck_jobs():

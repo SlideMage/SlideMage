@@ -68,6 +68,21 @@ VIEW_DURING = "during-course"
 VIEW_AFTER = "after-course"
 VIEWS = (VIEW_INSTRUCTOR, VIEW_DURING, VIEW_AFTER)
 DEFAULT_CONDITIONS = list(VIEWS)
+# The presenter version shows the instructor's slides with their speaker notes beside them. VIEWS are the versions a deck
+# decides about (which slides and steps are in); SHOWN_VIEWS are those one can look at, render and compile.
+VIEW_PRESENTER = "presenter"
+SHOWN_VIEWS = (*VIEWS, VIEW_PRESENTER)
+
+
+def content_view(view: Optional[str]) -> Optional[str]:
+    """The one of VIEWS whose slides and steps `view` has: the instructor's for the presenter version."""
+    return VIEW_INSTRUCTOR if view == VIEW_PRESENTER else view
+
+
+def shown_views(deck) -> tuple[str, ...]:
+    """The versions `deck` can be looked at in; without \\deckversionoverride it has one content, with or without notes."""
+    return SHOWN_VIEWS if deck is None or deck.supports_version else (VIEW_INSTRUCTOR, VIEW_PRESENTER)
+
 
 # Display order for the GUI's variant pickers (slide_list.py,
 # add_slide_dialog.py) -- the four macros with no separate version file.
@@ -151,8 +166,7 @@ class SlideCall:
         """Whether the deck version `version` (one of DEFAULT_CONDITIONS) typesets
         this slide: \\omitslide is instructor-only, the conditional macros
         follow their list, everything else is always in."""
-        if version in (None, "presenter"):
-            version = DEFAULT_CONDITIONS[0]
+        version = content_view(version) or VIEW_INSTRUCTOR
         if self.macro in OMIT_MACROS:
             return version == DEFAULT_CONDITIONS[0]
         if self.macro in CONDITIONAL_MACROS:

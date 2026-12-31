@@ -26,7 +26,8 @@ from ..kit import kit_qss as q
 from ..kit.fonts import FONT_DIR
 from ..kit.widgets import DropdownButton, IconButton, SegmentedControl, SplitButton, _repolish
 from .menus import VIEW_LABELS, build_compile_menu, build_deck_menu, deck_key
-from .state import MODES, VIEWS
+from ...deck_editor import SHOWN_VIEWS, VIEW_PRESENTER, shown_views
+from .state import MODES
 
 LOGO_PATH = FONT_DIR.parent / "icon.svg"
 # Its dark front card would vanish on the dark theme's bar; this variant has a light front card.
@@ -41,9 +42,11 @@ DECK_MAX_WIDTH = max(DECK_MAX_WIDTHS.values())
 # The narrowest bar each density is for, when its content fits: below 1400 px the labels shorten, and tighter
 # below 1100 px. (Until v8.61.0 the AI switch was in the bar too, which then needed 1500 and 1320 px.)
 DENSITIES = (("full", 1400), ("narrow", 1100), ("tight", 0), ("tiny", 0))
-# The kit names the view colors "instructor", "during" and "after".
-VIEW_TONES = {"instructor": "instructor", "during-course": "during", "after-course": "after"}
-SHORT_VIEWS = {"instructor": "Instr.", "during-course": "During", "after-course": "After"}
+# The kit names the view colors "instructor", "during", "after" and "presenter".
+VIEW_TONES = {"instructor": "instructor", "during-course": "during", "after-course": "after", "presenter": "presenter"}
+SHORT_VIEWS = {"instructor": "Instr.", "during-course": "During", "after-course": "After", "presenter": "Pres."}
+TIGHT_VIEWS = {"instructor": "Inst", "during-course": "Dur", "after-course": "Aft", "presenter": "Pres"}
+TINY_VIEWS = {view: label[0] for view, label in VIEW_LABELS.items()}      # I, D, A, P: the tooltips name them
 MODE_LABELS = {mode: mode.capitalize() for mode in MODES}
 SHORT_MODES = {"preview": "Prev.", "split": "Split", "source": "Src.", "details": "Info"}
 SOURCE_ONLY_TIP = ("This tab shows a file that is no slide, so it has only the Source view. "
@@ -108,7 +111,7 @@ class TopBar(QWidget):
         self._view_as.setObjectName(q.TOPBAR_LABEL)
         add(self._view_as)
         self._views = SegmentedControl(
-            [(view, VIEW_LABELS[view]) for view in VIEWS], current=state.view, tones=VIEW_TONES, roving=True)
+            [(view, VIEW_LABELS[view]) for view in SHOWN_VIEWS], current=state.view, tones=VIEW_TONES, roving=True)
         self._views.changed.connect(state.set_view)
         add(self._views)
         self._languages = self._language_switch()
@@ -143,6 +146,7 @@ class TopBar(QWidget):
         self._set_tab_order()
 
         state.deck_changed.connect(self._on_deck_changed)
+        state.versions_changed.connect(self._on_versions_changed)
         state.view_changed.connect(self._on_view_changed)
         state.selection_changed.connect(lambda _ids: self.refresh_compile_menu())
         state.focused_slide_changed.connect(lambda _id: self.refresh_compile_menu())
@@ -212,7 +216,7 @@ class TopBar(QWidget):
         self._row_layout.setSpacing(SPACE.xs if tiny else SPACE.md if tight else SPACE.xl)
         self._view_as.setVisible(full)
         self._views.setToolTip("View as")
-        self._views.set_labels(VIEW_LABELS if full else SHORT_VIEWS, tooltips=VIEW_LABELS, compact=not full)
+        self._views.set_labels(VIEW_LABELS if full else TINY_VIEWS if tiny else TIGHT_VIEWS if tight else SHORT_VIEWS, tooltips=VIEW_LABELS, compact=not full)
         self._languages.set_labels({code: code for code in self._state.languages()}, compact=not full)
         self._modes.set_labels(MODE_LABELS if full else SHORT_MODES, tooltips=MODE_LABELS, compact=not full)
         if self._autosave is not None:
@@ -275,7 +279,14 @@ class TopBar(QWidget):
     # -- reacting to the state ---------------------------------------------
 
     def _on_deck_changed(self, deck: Deck | None) -> None:
+        self._views.show_only(shown_views(deck))
         self._update_deck_label()
+        self.refresh_compile_menu()
+        self._update_compile_label()
+        self._update_density()
+
+    def _on_versions_changed(self) -> None:
+        self._views.show_only(shown_views(self._state.deck))
         self.refresh_compile_menu()
         self._update_compile_label()
         self._update_density()
@@ -319,11 +330,11 @@ class TopBar(QWidget):
     def _update_compile_label(self) -> None:
         deck = self._state.deck
         label = "Compile deck"
-        if deck is not None and deck.supports_version:
+        shown = deck is not None and (deck.supports_version or self._state.view == VIEW_PRESENTER)
+        if shown:
             label += " · " + VIEW_LABELS[self._state.view].replace(" course", "")
         self._compile.set_text(label if self._density == "full" else "Compile")
-        versioned = deck is not None and deck.supports_version
-        self._compile.setToolTip("Compile deck" + (" · " + VIEW_LABELS[self._state.view] if versioned else ""))
+        self._compile.setToolTip("Compile deck" + (" · " + VIEW_LABELS[self._state.view] if shown else ""))
         self._compile.setEnabled(deck is not None)
 
     def refresh_compile_menu(self) -> None:

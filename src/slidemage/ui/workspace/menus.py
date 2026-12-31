@@ -30,6 +30,7 @@ VIEW_LABELS = {
     "instructor": "Instructor",
     "during-course": "During course",
     "after-course": "After course",
+    "presenter": "Presenter",
 }
 
 # The section of the decks whose tags name no group of the project's list (and that has no fallback group).

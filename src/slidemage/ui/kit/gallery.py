@@ -53,7 +53,7 @@ from .widgets import (
     ToggleChip,
 )
 
-VIEW_TONES = {"instructor": "instructor", "during": "during", "after": "after"}
+VIEW_TONES = {"instructor": "instructor", "during": "during", "after": "after", "presenter": "presenter"}
 
 
 class KitGallery(QWidget):
@@ -113,7 +113,8 @@ class KitGallery(QWidget):
 
     def _segmented(self) -> QWidget:
         view = SegmentedControl(
-            [("instructor", "Instructor"), ("during", "During course"), ("after", "After course")],
+            [("instructor", "Instructor"), ("during", "During course"), ("after", "After course"),
+             ("presenter", "Presenter")],
             tones=VIEW_TONES, current="during")
         lang = SegmentedControl([("en", "EN"), ("de", "DE")], mono=True)
         mode = SegmentedControl([("p", "Preview"), ("s", "Split"), ("c", "Source"), ("d", "Details")])

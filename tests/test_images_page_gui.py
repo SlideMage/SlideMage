@@ -158,7 +158,7 @@ def test_leaving_rescanning_and_switching_decks_save_pending_drafts(make_page):
     page.reload()
     assert page.store[CHART].short == "rescanned" and not page.dirty
     type_into(page, "short", "switched")
-    page.state.set_deck(SimpleNamespace(path=Path("other.tex"), name="other", text="", is_test_deck=True))
+    page.state.set_deck(SimpleNamespace(path=Path("other.tex"), name="other", text="", is_test_deck=True, supports_version=True))
     assert page.store[CHART].short == "switched" and not page.dirty
 
 
@@ -541,7 +541,7 @@ def test_filter_order_and_deck_keep_translation_but_find_and_rescan_ask(make_pag
     page.nav._on_filter(str(image_review.FILTER_ALL))
 
     monkeypatch.setattr(image_review, "sort_order", lambda deck: {"two": 0, "one": 1})
-    page.state.set_deck(SimpleNamespace(path=Path("deck.tex"), name="deck", text="", is_test_deck=False))
+    page.state.set_deck(SimpleNamespace(path=Path("deck.tex"), name="deck", text="", is_test_deck=False, supports_version=True))
     page.nav.orders.set_current("files")
     page.nav.orders.changed.emit("files")
     assert page.nav.slide_list.currentRow() == 0

@@ -170,14 +170,14 @@ def test_a_stale_deck_pdf_is_not_compiled_silently_and_compile_first_checks_it_a
     monkeypatch.setattr(type(env.window.compile), "running", property(lambda _self: bool(compiles)))
     env.window.commands.run("deck:readability", env.window)
     finished(env)
-    assert compiles == [] and "test has not been compiled yet" in env.panel.summary.text()
+    assert compiles == [] and "test-instructor has not been compiled yet" in env.panel.summary.text()
     assert env.panel.summary.property("tone") == "warning" and env.panel.compile_button.text() == "Compile the deck first"
     env.panel.compile_button.click()
     assert compiles == ["instructor"] and "Compiling the deck" in env.panel.summary.text()
     # an unrelated run ending does not start it; the run it started does
     env.area.readability._compile_settled(types.SimpleNamespace(rows={"other": types.SimpleNamespace(state=DONE)}))
     assert env.panel.report is None
-    env.area.readability._compile_settled(types.SimpleNamespace(rows={"test": types.SimpleNamespace(state=DONE)}))
+    env.area.readability._compile_settled(types.SimpleNamespace(rows={"test-instructor": types.SimpleNamespace(state=DONE)}))
     finished(env)
     assert env.panel.summary.text() == "1 slide checked · 1 with errors · 0 with warnings."
 
@@ -188,7 +188,7 @@ def test_a_compile_that_fails_ends_the_wait_with_a_message(env, monkeypatch):
     env.window.commands.run("deck:readability", env.window)
     finished(env)
     env.panel.compile_button.click()
-    env.area.readability._compile_settled(types.SimpleNamespace(rows={"test": types.SimpleNamespace(state=FAILED)}))
+    env.area.readability._compile_settled(types.SimpleNamespace(rows={"test-instructor": types.SimpleNamespace(state=FAILED)}))
     assert env.panel.summary.text() == "The compile did not finish, so the deck was not checked."
     assert env.panel.again is not None
 

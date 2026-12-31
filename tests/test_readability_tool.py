@@ -79,7 +79,7 @@ def test_a_clean_slide_says_there_is_nothing_to_report(box, rendered):
 
 def test_a_stale_deck_pdf_is_reported_and_never_compiled(box, root, rendered):
     out = box.ok("check_readability", deck="open")                                    # no compile on record
-    assert "not current: test has not been compiled yet" in out and "Compile the deck first" in out
+    assert "not current: test-instructor has not been compiled yet" in out and "Compile the deck first" in out
     deck_record(box, root, lambda page: (footer(page, "abc"), title(page), body(page, 2.8)),
                 lambda page: (footer(page, "abd"), title(page), body(page, 4.0)))
     out = box.ok("check_readability", deck="open")

@@ -603,7 +603,7 @@ def test_refreshing_a_decks_previews_runs_on_the_compile_slot_and_returns_its_re
     (service, requests), = given
     assert service is env.window.center.preview._renders
     assert all(spec.target.deck.name == 'test' and not spec.options.force for spec in requests)
-    assert {spec.view for spec in requests} == set(batch_render.VIEWS)
+    assert {spec.view for spec in requests} == set(batch_render.SHOWN_VIEWS)
     row, = env.window.compile.run.rows.values()
     assert row.state == 'failed'
     assert not env.window.compile.running

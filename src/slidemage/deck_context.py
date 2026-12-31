@@ -29,7 +29,8 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from . import compile_records, deck_language, partial_compile
-from .compiler import CancelToken, CompileJob
+from .compiler import CancelToken, job_for_view
+from .deck_editor import content_view
 from .deck_scan import Deck
 from .project import ProjectContext
 from .tex_source import is_commented
@@ -259,8 +260,7 @@ def render_in_deck(ctx: ProjectContext, deck: Deck, view: str, slide_id: str, id
     changed before the slide, the slide is not in that compile)."""
     from . import slide_preview
 
-    job = CompileJob(deck, view if deck.supports_version else None, None,
-                     language=language)
+    job = job_for_view(deck, view, language=language)
     try:
         frames = partial_compile.frames_for_slides(ctx, job, [slide_id])
         if not frames:
@@ -293,7 +293,7 @@ def in_deck_ready(ctx: ProjectContext, deck: Deck, view: str, language: Optional
     """Whether render_in_deck can typeset slides of `deck` in `view` now: a whole-deck compile of that version is on
     record and the deck file has not changed since (what the background previews wait for before they render the
     slides that need their deck)."""
-    job = CompileJob(deck, view if deck.supports_version else None, None, language=language)
+    job = job_for_view(deck, view, language=language)
     try:
         return partial_compile._full_compile(ctx, job).deck_changed_at is None
     except partial_compile.PartialError:
@@ -334,5 +334,5 @@ def read_inputs(pdf: Path) -> Optional[list[str]]:
 
 
 def aux_titles_for(ctx: ProjectContext, deck: Deck, view: str, language: Optional[str] = None) -> dict[str, str]:
-    job = CompileJob(deck, view if deck.supports_version else None, None, language=language)
+    job = job_for_view(deck, content_view(view), language=language)      # the presenter version has the same titles
     return aux_titles(compile_records.aux_dir(ctx.build_dir, job.jobname), job.jobname)

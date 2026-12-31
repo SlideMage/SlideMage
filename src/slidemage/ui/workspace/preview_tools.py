@@ -21,6 +21,7 @@ from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QHBoxLayout, QWidget
 
 from ... import page_images, page_words, preview_raster_client, theme_colors
+from ...deck_editor import VIEW_PRESENTER
 from ...plugin_api import PageImage, PageWord, PreviewPage
 from ...plugins import session
 from ...slide_protection import manual_reason, slide_kind
@@ -35,6 +36,7 @@ DEFAULT_SIZE_PT = (160 * MM, 90 * MM)     # SlideMage's page, until the render o
 PINNED = "A pinned version cannot be drawn on: open the live slide."
 PARTNER = "This is the slide in the other language: switch the language to draw on it."
 DECK_PAGE = "This slide is typeset from the deck's contents and cannot be drawn on."
+NOTES_PAGE = "This page shows the slide beside its notes: switch View as to Instructor to draw on it."
 
 
 def page_colors(pane, view: str) -> dict[str, str]:
@@ -79,6 +81,8 @@ def page_of(pane, sizes: dict[Path, tuple], colors: Callable[[str], dict[str, st
         reason = PARTNER
     elif target.needs_context:
         reason = DECK_PAGE
+    elif shown.view == VIEW_PRESENTER:
+        reason = NOTES_PAGE
     else:
         reason = ""
     step = shown.index + 1 if shown.count > 1 else None

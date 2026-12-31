@@ -14,6 +14,7 @@ import weakref
 
 from . import diagnostics
 from . import busy, compiler, deck_context, preview_build, preview_raster_client, preview_target, render_key, render_lookup, render_store, slide_snapshot, timing
+from .deck_editor import VIEW_PRESENTER
 from .fileio import text_sha256
 from .preview_metrics import PreviewMetrics
 
@@ -374,15 +375,17 @@ class RenderService:
                 preview_build.check_cancel(cancel)
                 with request._start_lock:
                     raw = any(request._consumers.values())
+                # A presenter page is a slide and its notes side by side: twice as wide for the same sharpness.
+                full = slide_snapshot.FULL_SIZE[0] * (2 if view == VIEW_PRESENTER else 1)
                 if presenter:
                     displays, images = (None, None), ()
                 elif raw:
                     with timing.span('preview.raw'):
                         displays, images = slide_snapshot.prepare_preview_images(
-                            pdf, False, (slide_snapshot.FULL_SIZE[0],), raw=True)
+                            pdf, False, (full,), raw=True)
                 else:
                     displays, images = slide_snapshot.prepare_preview_images(
-                        pdf, False, (slide_snapshot.FULL_SIZE[0], 1280))
+                        pdf, False, (full, 1280))
                 if self.measure_pages and not presenter:
                     request.page_size, request.page_words, request.page_images = _last_page_layout(pdf)
                 artifact = pdf, displays[0], images, None if raw else displays[1]
@@ -405,7 +408,8 @@ class RenderService:
                     manifest.entries.sort()
                     try:
                         with timing.span('preview.pages'):
-                            pages = renderer.rasterize(pdf, cancel)
+                            pages = (renderer.rasterize(pdf, cancel, full)
+                                     if view == VIEW_PRESENTER else renderer.rasterize(pdf, cancel))
                         if not pages:
                             raise RuntimeError('Render failed: the render has no pages (the slide is not typeset in this view)')
                         key = renderer.store_render(unit, pdf, pages, manifest, evidence)
@@ -421,7 +425,7 @@ class RenderService:
                 if raw:
                     with timing.span('preview.png'):
                         displays, images = slide_snapshot.prepare_preview_images(
-                            pdf, False, (1280,) if pages else (slide_snapshot.FULL_SIZE[0], 1280))
+                            pdf, False, (1280,) if pages else (full, 1280))
                     if pages:
                         displays = (pages[-1], *displays)
                 elif pages:

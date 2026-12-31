@@ -103,7 +103,7 @@ def test_the_menus_in_order_with_their_separators_and_only_items_under_a_heading
 def test_view_has_radio_groups_and_the_deck_submenu_checks_the_current_deck_and_switches(window):
     view = menu_actions(filled_menu(window, "View"))
     radios = [k for k, a in view.items() if a.isCheckable()]
-    assert radios == ["view:instructor", "view:during-course", "view:after-course", "language:EN", "language:DE",
+    assert radios == ["view:instructor", "view:during-course", "view:after-course", "view:presenter", "language:EN", "language:DE",
                       "mode:preview", "mode:split", "mode:source", "mode:details"]
     assert all(view[k].actionGroup() is not None and view[k].actionGroup().isExclusive() for k in radios)
     window.state.set_mode("source")

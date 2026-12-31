@@ -35,6 +35,7 @@ from ...ai.focus_scope import DECK as DECK_SCOPE, SLIDE as SLIDE_SCOPE
 from .selection_tasks import REWRITE_CHOICES
 from .source_file import REPLACE_KEY, autosave_on
 from .task_bubbles import DECK_TASKS, SLIDE_TASKS, selection_of
+from ...deck_editor import SHOWN_VIEWS, shown_views
 from .state import MODES, VIEWS
 
 VIEW_AND_BUILD, SLIDE, SECTION, DECK, PROJECT = "View & build", "Slide", "Section", "Deck", "Project"
@@ -236,10 +237,10 @@ def build_registry(mac: bool = sys.platform == "darwin") -> CommandRegistry:
         add(f"column:{side}",
             lambda w, s=side, text=label: f"{'Show' if getattr(w, s + '_column_hidden') else 'Hide'} {text}",
             VIEW_AND_BUILD, lambda w, s=side: w._toggle_column(s), icon="view_sidebar", shortcut=shortcut)
-    for number, view in enumerate(VIEWS, 1):
+    for number, view in enumerate(SHOWN_VIEWS, 1):
         add(f"view:{view}", f"View as {VIEW_LABELS[view]}", VIEW_AND_BUILD,
             lambda w, v=view: w.state.set_view(v), icon="visibility", meta=lambda w, v=view: _current(w.state.view == v),
-            shortcut=f"Ctrl+{number}")
+            shortcut=f"Ctrl+{number}", visible=lambda w, v=view: v in shown_views(w.state.deck))
     # One command per known language; the palette and the menu show those on the switch (state.languages()).
     for language in (entry.code.upper() for entry in languages.TABLE):
         add(f"language:{language}", f"Show {languages.name(language)} ({language})", VIEW_AND_BUILD,
@@ -256,7 +257,7 @@ def build_registry(mac: bool = sys.platform == "darwin") -> CommandRegistry:
             visible=lambda w, v=view: v == VIEWS[0] or _versioned(w))
     # The Compile button's own command: the PDF of the view shown (the instructor one where a deck has no versions).
     add("compile:current", "Compile PDF · current view", VIEW_AND_BUILD,
-        lambda w: w.commands.run(f"compile:{w.state.view if _versioned(w) else VIEWS[0]}", w), icon="picture_as_pdf",
+        lambda w: w.commands.run(f"compile:{compile_actions.shown_view(w)}", w), icon="picture_as_pdf",
         shortcut="Ctrl+Shift+B", enabled=_has_deck)
     add("compile:choose", "Choose what to compile…", VIEW_AND_BUILD, compile_actions.choose_and_compile,
         meta="decks, versions, chapters",

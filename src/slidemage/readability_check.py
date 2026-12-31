@@ -23,6 +23,7 @@ from typing import Optional
 from PIL import Image
 
 from . import alt_blocks, compile_records, compiler, preview_raster_client, readability, slide_language, slide_snapshot
+from .deck_editor import content_view
 from .deck_scan import Deck
 from .preview_requests import RenderService
 from .project import ProjectContext
@@ -41,7 +42,7 @@ class StalePdf(Exception):
 
 def deck_job(deck: Deck, view: str, language: str) -> compiler.CompileJob:
     """The whole-deck compile of `view` in `language`, as the Compile menu builds it."""
-    job = compiler.build_jobs(deck, view)[0]
+    job = compiler.build_jobs(deck, content_view(view))[0]      # the presenter version is judged by its slides
     job.language = language
     return job
 
@@ -98,7 +99,7 @@ def check_slide(ctx: ProjectContext, target, text: str, view: str, language: str
                 renders: Optional[RenderService] = None, log=lambda _line: None) -> readability.Report:
     """Render `text` as the slide `target` (a preview_target.PreviewTarget) and check the draft. RuntimeError when
     it does not compile or `cancel` is set."""
-    request = (renders or RenderService()).request(target, text, view, language, log)
+    request = (renders or RenderService()).request(target, text, content_view(view), language, log)
     pdf = request.wait(cancel)[0]
     return check_pdf(ctx, pdf, target.bare_id, text=text)
 

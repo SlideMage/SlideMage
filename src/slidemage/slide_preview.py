@@ -384,6 +384,7 @@ def render_slide_to_pdf(
     context_after: str = "",
     force_build: bool = False,
     workspace: Optional[Path] = None,
+    presenter: bool = False,
 ) -> Path:
     """Compile one \\macro{id_slug}[{version}] call to a standalone PDF in
     a fresh OS temp directory (never pdf/ -- this is a scratch preview, not
@@ -403,6 +404,7 @@ def render_slide_to_pdf(
     instead of always "1" (see _frame_number_line).
 
     reuse_build retains dependency-checked auxiliary state between requests.
+    `presenter`: with the notes page beside the slide (_presenter_mode_line).
     """
     log = log or (lambda line: None)
     preamble = default_preamble(ctx) if preamble_text is None else preamble_text
@@ -411,7 +413,7 @@ def render_slide_to_pdf(
     preamble = auto_bibliography.ensure(
         preamble, [context_before, context_after, *auto_bibliography.read_texts([slide])])
     wrapper_text = _wrapper_text(
-        ctx, preamble, deck_version, deck_language, [(frame_number, _slide_call(macro, id_slug, version, conditions, steps))],
+        ctx, f"{_presenter_mode_line(presenter)}{preamble}", deck_version, deck_language, [(frame_number, _slide_call(macro, id_slug, version, conditions, steps))],
         all_steps=all_steps, context_before=context_before, context_after=context_after)
     return _with_context(compile_and_extract(
         ctx, wrapper_text, id_slug, log,
@@ -428,7 +430,7 @@ def render_slide_texts_to_pdf(
     preamble_text: Optional[str],
     log: Optional[LogCallback] = None,
     cancel=None,
-    *, all_steps: bool = False, workspace: Optional[Path] = None,
+    *, all_steps: bool = False, workspace: Optional[Path] = None, presenter: bool = False,
 ) -> Path:
     """Compile several slides of one deck, view and language in ONE document, each as render_slide_text_to_pdf
     typesets it (a whole slide, every overlay a page), and return its PDF: the pages of the slides follow one another
@@ -439,7 +441,7 @@ def render_slide_texts_to_pdf(
     contents or agenda slide shows its links only in a document that holds them)."""
     preamble = auto_bibliography.ensure(default_preamble(ctx) if preamble_text is None else preamble_text,
                                         [slide[1] for slide in slides])
-    wrapper_text = _text_wrapper(ctx, preamble,
+    wrapper_text = _text_wrapper(ctx, f"{_presenter_mode_line(presenter)}{preamble}",
                                  deck_version, deck_language, "".join(_text_slide(*slide) for slide in slides),
                                  all_steps=all_steps)
     # A short job name: the slide ids in it would make the file name too long.

@@ -18,6 +18,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMessageB
 
 from ... import app_settings, compile_log, compile_progress, compiler, deck_snapshot, latex_export, latex_lint, open_path, partial_compile
 from ... import background_renders, batch_render, slide_language, slide_versioning, timing
+from ...deck_editor import shown_views
 from ...compile_status import job_title
 from ...compiler import PDF_MOVE_RETRY_TOTAL_SECONDS, CompileJob, order_jobs, resolve_output_location, run_job, run_jobs
 from ...deck_scan import Deck, appendix_toc_for
@@ -122,8 +123,8 @@ def choose_and_compile(window) -> None:
 
 def shown_view(window) -> Optional[str]:
     """The view a current-view compile builds: the one shown, the instructor one where the deck has no versions."""
-    deck = window.state.deck
-    return window.state.view if deck is not None and deck.supports_version else "instructor"
+    deck, view = window.state.deck, window.state.view
+    return view if deck is not None and view in shown_views(deck) else "instructor"
 
 
 def other_modes(window) -> list[tuple[str, str]]:

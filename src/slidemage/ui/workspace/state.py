@@ -5,7 +5,7 @@
 One object that the top bar, the slide list, the center column and the side
 panels all read and write, instead of reaching into each other: the current
 deck, the focused slide, the view being edited (Instructor / During-course /
-After-course), the language on show (one of the project's), the selected slides, what the center shows
+After-course / Presenter), the language on show (one of the project's), the selected slides, what the center shows
 (Preview / Split / Source / Details) and whether any source has unsaved edits.
 The AI route (the assistant's Local | Cloud switch and the cloud connection) lives in ai/ai_profile.py; the state
 only mirrors it for the Qt side and tells everything that shows a model, a picker or a conversation when the route
@@ -27,7 +27,7 @@ from PySide6.QtCore import QObject, Signal
 
 from ... import app_settings, deck_outline, deck_settings, languages
 from ...ai import ai_profile
-from ...deck_editor import VIEW_INSTRUCTOR, VIEWS
+from ...deck_editor import VIEW_INSTRUCTOR, VIEWS, shown_views  # noqa: F401 -- VIEWS is read from here
 from ...deck_scan import Deck
 from ...project import ProjectContext
 
@@ -58,6 +58,7 @@ class DeckWork:
 class WorkspaceState(QObject):
     deck_changed = Signal(object)            # Deck | None
     focused_slide_changed = Signal(object)   # bare slide id | None
+    versions_changed = Signal()         # the open deck, the same file, now offers other versions (shown_views)
     view_changed = Signal(str)
     language_changed = Signal(str)
     languages_changed = Signal(object)       # tuple of the switch's codes, as languages()
@@ -114,8 +115,13 @@ class WorkspaceState(QObject):
         readers see the new text; it is not a switch and emits nothing.
         Returns whether it was a switch."""
         if deck is not None and self.deck is not None and deck.path == self.deck.path:
-            before = self._deck_language(self.deck)
+            before, offered = self._deck_language(self.deck), shown_views(self.deck)
             self.deck = deck
+            if shown_views(deck) != offered:            # its text gained or lost \deckversionoverride
+                if self.view not in shown_views(deck):
+                    self.view = VIEW_INSTRUCTOR
+                    self.view_changed.emit(self.view)
+                self.versions_changed.emit()
             if self._deck_language(deck) != before:     # its settings changed its language: the switch follows
                 self.refresh_languages()
                 self._show_language(self._deck_language(deck))
@@ -131,11 +137,11 @@ class WorkspaceState(QObject):
         self._forget_language(deck, remembered)
         self.focused_slide, self.selection = None, ()
         self.focused_occurrence = None
-        self.view = remembered["view"] if remembered.get("view") in VIEWS else VIEW_INSTRUCTOR
+        self.view = remembered["view"] if remembered.get("view") in shown_views(deck) else VIEW_INSTRUCTOR
         self.language = self._deck_language(deck) or self.languages()[0]
         if work is not None and deck is not None:
             self.focused_slide, self.focused_occurrence, self.selection = work.focused_slide, work.focused_occurrence, work.selection
-            if work.view in VIEWS:
+            if work.view in shown_views(deck):
                 self.view = work.view
             if work.language in self.languages():
                 self.language = work.language
@@ -199,7 +205,7 @@ class WorkspaceState(QObject):
             self.focused_slide_changed.emit(slide_id)
 
     def set_view(self, view: str) -> None:
-        if view in VIEWS and view != self.view:
+        if view in shown_views(self.deck) and view != self.view:
             self.view = view
             self._remember("view", view)
             self.view_changed.emit(view)

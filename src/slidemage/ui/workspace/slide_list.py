@@ -42,7 +42,7 @@ from PySide6.QtWidgets import (
 from ... import timing
 from ... import ai_review, deck_editor, deck_language, deck_outline, deck_scan, preview_thumbnails, reveal_steps, slide_language, topic_blocks
 from ... import slide_add, slide_protection
-from ...deck_editor import BASE_MACROS, DeckUndo, StaleFileError, VERSIONED_MACROS
+from ...deck_editor import BASE_MACROS, DeckUndo, StaleFileError, VERSIONED_MACROS, content_view
 from ...deck_outline import SectionRow, SlideRow
 from ...deck_scan import Chapter, Deck
 from ...fileio import PartialWriteError, read_text_exact, text_sha256, write_texts
@@ -767,7 +767,7 @@ class SlideList(QWidget):
         self.state.set_selection(tuple(r.call.id for r in rows))
         self.bulk_bar.setVisible(len(rows) >= 2)
         self.bulk_label.setText(f"{len(rows)} slides selected")
-        view = self.state.view
+        view = content_view(self.state.view)
         hide = all(r.call.included_in(view) for r in rows)
         self.bulk_visibility_button.setText(f"{'Hide' if hide else 'Show'} in {VIEW_LABELS[view]}")
 
@@ -1394,7 +1394,7 @@ class SlideList(QWidget):
 
     def _bulk_toggle_visibility(self) -> None:
         rows = self.tree.selected_rows()
-        view = self.state.view
+        view = content_view(self.state.view)
         self._set_visibility(rows, view, not all(r.call.included_in(view) for r in rows))
 
     def _calls(self) -> list:

@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from PIL import Image
 import pytest
 
-from slidemage import dep_hash, preview_target, render_evidence, render_key, render_store
+from slidemage import dep_hash, preview_target, preview_thumbnails, render_evidence, render_key, render_store
 from test_slide_list_gui import item_of, make_list  # noqa: F401 -- fixture
 
 
@@ -85,3 +85,14 @@ def test_a_slidestep_row_shows_the_page_of_its_last_step_from_the_whole_slides_r
     with Image.open(step2.thumbnail) as shown:
         red, green, _ = shown.convert('RGB').getpixel((shown.width // 2, shown.height // 2))
         assert green > 100 > red
+
+
+def test_a_slide_rendered_only_in_the_presenter_version_shows_its_slide_half(thumbnails):
+    listing, resolver = thumbnails('One', 'Text', '\\slide{abc-EN-One}\n')
+    listing.state.set_view('presenter')
+    row = listing._outline[0].rows[0]
+    publish(listing, resolver, row, ['blue'])
+    [section] = preview_thumbnails.for_outline(resolver.ctx, listing.deck, listing._outline[:1], 'presenter', listing.state.language,
+                                               resolver=resolver)
+    shown = section.rows[0]
+    assert shown.thumbnail is not None and shown.thumbnail.name.endswith('-slide.webp') and shown.thumbnail_verified

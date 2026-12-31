@@ -559,6 +559,7 @@ def test_the_slide_lists_slides_are_compiled_as_the_frames_they_have_in_the_last
     from slidemage import partial_compile
     monkeypatch.setattr(partial_compile, "frames_for_slides",
                         lambda ctx, job, ids: asked.append(ids) or [4, 7])
+    window.state.set_deck(COURSE)
     window.state.set_view("during-course")
     compile_actions.compile_slides(window, ["1ab", "1cd"])
     assert asked == [["1ab", "1cd"]] and seen == [("during-course", [4, 7], True)]

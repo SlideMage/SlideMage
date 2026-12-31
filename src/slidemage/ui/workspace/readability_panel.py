@@ -30,6 +30,7 @@ from ... import deck_outline, readability, readability_check, slide_language
 from ...compile_status import DONE
 from ...deck_scan import Deck
 from ...readability_check import StalePdf
+from ...deck_editor import content_view
 from .. import background
 from ..kit.tokens import SPACE
 from ..kit import kit_qss as q
@@ -250,8 +251,8 @@ class ReadabilityCheck(QObject):
         if state.deck is None:
             self.app.toast.show_message("Open a deck first.")
             return
-        self._begin(_Request(f"Readability · {state.deck.name} · {VIEW_LABELS[state.view]} · {state.language}",
-                             deck=state.deck, view=state.view, language=state.language))
+        self._begin(_Request(f"Readability · {state.deck.name} · {VIEW_LABELS[content_view(state.view)]} · {state.language}",
+                             deck=state.deck, view=content_view(state.view), language=state.language))
 
     def again(self) -> None:
         if self._request is not None:
