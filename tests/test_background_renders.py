@@ -168,7 +168,7 @@ def test_the_sweep_starts_with_the_view_and_slides_on_screen(project, store, ras
     bare = background_renders.deck_units(project, manual, "after-course", "EN")[10].id_slug.split("-")[0]
     store.touch_deck(manual.name, opened=True, slide=bare, view="after-course", language="en")
     plan = r.scan()
-    assert list(dict.fromkeys(u.view for _, u in plan)) == ["after-course", "instructor", "during-course"]
+    assert list(dict.fromkeys(u.view for _, u in plan)) == ["after-course", "instructor", "during-course", "presenter"]
     expected = background_renders.deck_units(project, manual, "after-course", "EN", bare, window=4)
     assert [u.id_slug for _, u in plan if u.view == "after-course"] == [u.id_slug for u in expected]
     assert background_renders._first(["EN", "DE"], "de") == ["DE", "EN"]
@@ -229,23 +229,23 @@ def test_inserting_a_slide_plans_only_the_new_numbers_and_units(project, store, 
     r.test_decks[:] = [deck_scan.read_deck(deck.path)]
     for _, unit in r.scan():
         render_unit(r, unit)
-    assert r.scan() == [] and r.progress.fresh == 3
+    assert r.scan() == [] and r.progress.fresh == len(SHOWN_VIEWS) == 4
 
     inserted = "zzz-EN-Inserted"
     (project.slides_dir / f"{inserted}-current.tex").write_text("\\begin{frame}New\\end{frame}\n", encoding="utf-8")
     deck.path.write_text(deck.preamble_text + f"\n\\slide{{{inserted}}}\n" + body, encoding="utf-8")
     r.test_decks[:] = [deck_scan.read_deck(deck.path)]
     plan = r.scan()
-    assert len(plan) == 3 and {u.id_slug for _, u in plan} == {inserted}
-    assert r.progress.total == 6 and r.progress.fresh == r.progress.left == 3
+    assert len(plan) == 4 and {u.id_slug for _, u in plan} == {inserted}
+    assert r.progress.total == 8 and r.progress.fresh == r.progress.left == 4
     moved = next(u for u in manual_units(project, r) if u.id_slug != inserted)
     assert r.resolver.lookup(moved).state is Freshness.FRESH_NUMBERING_DIFFERS
     r._count_fresh(moved)
-    assert r.progress.fresh == 3
-    r._count_fresh(plan[0][1])
     assert r.progress.fresh == 4
+    r._count_fresh(plan[0][1])
+    assert r.progress.fresh == 5
     render_unit(r, moved)
-    assert r.resolver.lookup(moved).state is Freshness.FRESH and len(tex.calls) == 4 and store.count() == 3
+    assert r.resolver.lookup(moved).state is Freshness.FRESH and len(tex.calls) == 5 and store.count() == 4
 
 
 def test_new_project_names_only_stale_renders_they_can_affect(project, store, raster):
