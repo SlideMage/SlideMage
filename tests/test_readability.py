@@ -408,7 +408,7 @@ def test_the_deck_pdf_is_used_only_while_nothing_it_was_made_from_changed(projec
     deck = next(d for d in scan_decks(project) if d.name == "test")
     pdf = pdf_of(root, slide(pct=4.0), name="test.pdf")
     inputs = [deck.path, root / "slides" / "abc-EN-Hello-current.tex"]
-    with pytest.raises(readability_check.StalePdf, match="test has not been compiled yet"):
+    with pytest.raises(readability_check.StalePdf, match="test-instructor has not been compiled yet"):
         readability_check.deck_pdf(project, deck, "instructor", "EN")
     record_for(project, deck, pdf, inputs)
     assert readability_check.deck_pdf(project, deck, "instructor", "EN") == pdf
