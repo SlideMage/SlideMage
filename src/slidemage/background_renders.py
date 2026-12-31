@@ -270,7 +270,7 @@ class BackgroundRenderer:
         self._plan_lock = threading.RLock()
         self._planned_at = 0.0
         self._tidied_at: Optional[float] = None
-        self.work_bytes = 0                             # the work folder's size at the last look (_evict)
+        self.work_bytes: Optional[int] = None           # the work folder's size at the last look (_evict); None before the first
         self._scan_counts = None
         self._replan = threading.Event()
         self._open_seen: Optional[tuple] = None         # (name, mtime) of the open deck's file at the last planner step
@@ -475,12 +475,8 @@ class BackgroundRenderer:
         return sorted(decks, key=order)
 
     def versions_for(self, deck: Deck) -> list[str]:
-        """The versions prepared for `deck`. The presenter one, a render more of every slide, is for a deck that is open
-        or was last looked at in it."""
-        open_deck = self._open_deck()
-        used = next((u.get("last_view") for u in self.store.deck_usage() if u["deck"] == deck.name), None)
-        presenter = used == VIEW_PRESENTER or open_deck is not None and open_deck.name == deck.name
-        return [view for view in shown_views(deck) if view != VIEW_PRESENTER or presenter]
+        """The versions prepared for `deck`: every one it can be looked at in, the presenter one last."""
+        return list(shown_views(deck))
 
     def languages_for(self, deck: Deck) -> list[str]:
         found = [deck_language_code(self.ctx, deck)]
@@ -830,7 +826,7 @@ class BackgroundRenderer:
         """What the stored renders may use of the disk limit, which holds for them and the work folder together: all
         that the work folder does not use, of which a quarter of the limit counts at most (see _evict)."""
         limit = self.limit_bytes()
-        return limit - min(self.work_bytes, limit // 4)
+        return limit - min(self.work_bytes or 0, limit // 4)
 
     def _store_full(self) -> bool:
         """Whether one more render of the average size would take the store past its limit."""

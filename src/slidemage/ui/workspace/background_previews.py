@@ -179,16 +179,21 @@ class StorageBar(QWidget):
         tokens = self._tokens()
         return tokens.steps[1], tokens.steps[2]
 
-    def set_values(self, previews: int, working: int, limit: int) -> None:
-        """All in bytes."""
+    def set_values(self, previews: int, working: Optional[int], limit: int, *, measuring: bool = True) -> None:
+        """All in bytes. `working` is None until the working files were first measured, which reads every folder of
+        them: the legend says so instead of claiming 0 GB. `measuring`: whether that is going to happen."""
+        unknown = None if working is not None else "calculating…" if measuring else "not calculated"
+        working = working or 0
         self.previews, self.working, self.limit = previews, working, limit
         previews_color, working_color = self.colors()
         previews_text = f"Stored previews: {previews / 1024 ** 3:.2f} GB"
-        working_text = (f"Working files that speed up rendering: {working / 1024 ** 3:.2f} GB "
+        working_text = (f"Working files that speed up rendering: {unknown or f'{working / 1024 ** 3:.2f} GB'} "
                         "(cleared by age or when storage limit reached)")
         used = previews + working
         limit_text = f"Limit usage: {used / 1024 ** 3:.1f} GB of {round(limit / 1024 ** 3, 1):g} GB"
-        if limit > 0:
+        if unknown:
+            limit_text += " without working files"
+        elif limit > 0:
             limit_text += f" ({used / limit:.1%})"
         self.legend.setText(f'<span style="color:{previews_color}">■</span> {previews_text}<br>'
                             f'<span style="color:{working_color}">■</span> {working_text}')
@@ -244,6 +249,10 @@ class StatusDialog(QDialog):
         layout.addLayout(top)
         self.overall = QProgressBar()
         self.overall.setRange(0, 100)
+        for widget in (self.dial, self.overall):        # hidden until the first count: the window must not jump then
+            policy = widget.sizePolicy()
+            policy.setRetainSizeWhenHidden(True)
+            widget.setSizePolicy(policy)
         layout.addWidget(self.overall)
         self.tree = QTreeWidget()
         self.tree.setRootIsDecorated(False)
@@ -349,9 +358,11 @@ class StatusDialog(QDialog):
         self.summary.setText(controller.hover_text())
         self.storage.show()
         self.storage.set_values(controller.store.total_bytes() if controller.store else 0, renderer.work_bytes,
-                                renderer.limit_bytes())
+                                renderer.limit_bytes(), measuring=renderer.enabled)
         self.dial.set_value(progress.percent, controller.dial_state())
         self.overall.setValue(int(progress.percent))
+        for widget in (self.dial, self.overall):        # nothing counted yet would read as 100 %
+            widget.setVisible(bool(progress.scanned_at))
         off = renderer.decks_off()          # the setting, not the plan: a tick holds before the next plan
         # every deck a render runs for now (several run at once), not only the first of them
         rendering = {entry["deck"] for entry in renderer.running() if entry["deck"]}
@@ -375,7 +386,7 @@ class StatusDialog(QDialog):
             item = QTreeWidgetItem([deck.deck, *[self.cell(deck.views.get(view)) for view, _label in VIEW_COLUMNS], status])
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(0, Qt.CheckState.Unchecked if deck.deck in off else Qt.CheckState.Checked)
-            for column in range(1, 4):
+            for column in range(1, len(VIEW_COLUMNS) + 1):
                 item.setTextAlignment(column, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             self.tree.addTopLevelItem(item)
         self.tree.blockSignals(False)
