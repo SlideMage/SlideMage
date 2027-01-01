@@ -1767,7 +1767,8 @@ once the deck has been compiled, in the background too.
 
 A prepared render is only used while everything it was made from is unchanged: the slide,
 the deck's preamble, the template files, the images and the bibliography it reads, and the TeX
-engine. It is never shown as current otherwise, and a slide that fails to render is tried again
+engine. An update of SlideMage that changes only the version number leaves it current, except for a slide that prints that
+number (`\SMAppVersion`). It is never shown as current otherwise, and a slide that fails to render is tried again
 only after you changed something, except that failed slides get one more try on their own once everything else is
 rendered. A new alt text only makes the previews of the slides that show that picture out of date. The renders are kept on this computer, outside the project folder (your user cache folder, so a synced project
 never carries them) up to

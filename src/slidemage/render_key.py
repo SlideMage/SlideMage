@@ -18,11 +18,13 @@ Free of Qt; the TeX run itself is in background_renders.py.
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import logging
 import json
 import os
 import platform
+import re
 import time
 from dataclasses import dataclass, field
 from enum import Enum
@@ -30,7 +32,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from . import (alt_blocks, citations, compiler, compile_records, deck_language, render_evidence, slide_templates,
-               view_themes)
+               version, view_themes)
 from .dep_hash import HashCache, norm
 from .fileio import text_sha256
 from .preview_target import PreviewTarget, preamble_sha
@@ -47,6 +49,15 @@ KIND_FRAMEWORK = "framework"    # under a LaTeX framework folder (slide_template
 KIND_ALT_TEXT = "alt-text"      # a project alt-text file: the hash of its rows for the render's pictures (v8.69.0)
 KIND_DRAWING = "alt-text of "   # + "tikz:ID": the hash of the alt-text.csv rows of a drawing (tikzillustration)
 KIND_MISSING_INPUT = "missing-input"   # a failed run's missing file: retry when it appears in a search folder
+
+# Every release writes its number into the framework's \SMAppVersion line (packaging/make_release.py). A render that does
+# not print it looks the same without it, so its manifest hashes that file as if the line said APP_VERSION_HASHED; else
+# each release made every render stale. The value is the one v1.5.0-beta.2 shipped with, never to be changed: the
+# renders made with that version, which hashed the file as it was, stay current that way.
+APP_VERSION_FILE = "SlideMage_base.tex"
+APP_VERSION_MACRO = "\\SMAppVersion"
+APP_VERSION_HASHED = b"1.5.0-beta.2"
+_APP_VERSION_RE = re.compile(rb"^(\\newcommand\{\\SMAppVersion\}\{)[^}\r\n]*(?=\})", re.MULTILINE)
 
 _SKIPPED_PARTS = ("luatex-cache", ".build", "slidemage_preview_", "_slidemage_")
 EVERY_RENDER_READS = ("alt-text.csv", "alt-text.json")      # media files every render reads, whatever its slide names
@@ -171,6 +182,8 @@ class Resolver:
         self._engine_fp = engine_fp or default_engine_fp
         self._engine_cache: Optional[str] = None
         self._alt_memo: dict[str, tuple[Optional[str], tuple[dict, dict]]] = {}
+        self._versionless: dict[str, str] = {}              # APP_VERSION_FILE's hash -> its hash without the version
+        self._prints_memo: dict[tuple[str, str], bool] = {}     # (file, hash) -> whether it names the version macro
 
     @property
     def engine_fp(self) -> str:
@@ -194,6 +207,7 @@ class Resolver:
             "preamble": preamble_sha(unit.preamble_text),
             "engine": self.engine_fp, "configuration": configuration,
             **({"context": unit.context} if unit.context else {}),
+            **({"app_version": version.VERSION_NUMBER} if APP_VERSION_MACRO in (unit.preamble_text or "") else {}),
             # What the wrapper tells TeX about the project's languages.
             "languages": deck_language.language_lines(self.ctx, unit.language),
         })
@@ -279,6 +293,10 @@ class Resolver:
                 manifest.stable = False
                 continue
             manifest.entries.append([where[0], where[1], digest])
+        if not self._prints_version(manifest.entries, text):
+            for entry in manifest.entries:
+                if entry[:2] == [KIND_FRAMEWORK, APP_VERSION_FILE]:
+                    entry[2] = self._versionless_digest(self._resolve(*entry[:2]), entry[2])
         # Another picture's alt text must leave this render current (v8.69.0).
         for entry in manifest.entries:
             kind, rel, _sha = entry
@@ -306,8 +324,45 @@ class Resolver:
         state = [[str(path), self.hashes.hash(path)] for path in sorted(paths)]
         return [KIND_MISSING_INPUT, name, _json_hash(state)]
 
-    def manifest_current(self, entries: list, *, strict=False, frameworks=None) -> Optional[str]:
-        """The first changed manifest path, or None when every entry is current."""
+    # -- the app's version in the framework ----------------------------------------------
+
+    def _versionless_digest(self, path: Optional[Path], sha: Optional[str]) -> Optional[str]:
+        """The hash of APP_VERSION_FILE, whose own hash is `sha`, with APP_VERSION_HASHED for its version. `sha` when it
+        cannot be read as that content now."""
+        if path is None or sha is None:
+            return sha
+        if sha not in self._versionless:
+            try:
+                data = path.read_bytes()
+            except OSError:
+                return sha
+            if hashlib.sha256(data).hexdigest() != sha:
+                return sha
+            self._versionless[sha] = hashlib.sha256(
+                _APP_VERSION_RE.sub(lambda found: found[1] + APP_VERSION_HASHED, data)).hexdigest()
+        return self._versionless[sha]
+
+    def _prints_version(self, entries: list, text: str = "") -> bool:
+        """Whether the slide's `text` or a project .tex file of `entries` names the version macro, as the manual's title
+        slide does. Each content is read once."""
+        if APP_VERSION_MACRO in text:
+            return True
+        for kind, rel, sha in entries:
+            if kind != KIND_PROJECT or not rel.lower().endswith(".tex"):
+                continue
+            if (rel, sha) not in self._prints_memo:
+                try:
+                    found = APP_VERSION_MACRO.encode() in (self.ctx.root / rel).read_bytes()
+                except OSError:
+                    continue            # the file is gone: its own entry says so
+                self._prints_memo[rel, sha] = found
+            if self._prints_memo[rel, sha]:
+                return True
+        return False
+
+    def manifest_current(self, entries: list, *, strict=False, frameworks=None, read: Optional[list] = None) -> Optional[str]:
+        """The first changed manifest path, or None when every entry is current. `read`: every file the render read, for a
+        caller that leaves entries out."""
         for kind, rel, sha in entries:
             if kind == KIND_MISSING_INPUT:
                 if self.missing_input_entry(rel)[2] != sha:
@@ -322,8 +377,12 @@ class Resolver:
             elif kind.startswith(KIND_DRAWING):
                 if self._drawing_digest(path, kind.removeprefix(KIND_DRAWING), strict=strict) != sha:
                     return rel
-            elif self.hashes.hash(path, verify=strict) != sha:
-                return rel
+            else:
+                current = self.hashes.hash(path, verify=strict)
+                if current != sha and not (
+                        (kind, rel) == (KIND_FRAMEWORK, APP_VERSION_FILE) and self._versionless_digest(path, current) == sha
+                        and not self._prints_version(entries if read is None else read)):
+                    return rel
         return None
 
     # -- the alt-text files ----------------------------------------------------------
@@ -426,7 +485,8 @@ class Resolver:
             paths = [unit.source_path, *[rel for _kind, rel, _sha in record["manifest"]], *tex]
             # The key already covers the requested source text, which can be an unsaved buffer.
             entries = [entry for entry in record["manifest"] if self._resolve(*entry[:2], frameworks) != unit.source_path]
-            changed = self.manifest_current(entries, strict=strict, frameworks=frameworks)
+            changed = self.manifest_current(entries, strict=strict, frameworks=frameworks,
+                                            read=[*record["manifest"], [KIND_PROJECT, str(unit.source_path), key]])
             if changed is not None:
                 why = f"file {changed}"
             elif not self.tex_current(record, validation):
