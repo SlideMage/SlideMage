@@ -207,7 +207,7 @@ class Resolver:
             "preamble": preamble_sha(unit.preamble_text),
             "engine": self.engine_fp, "configuration": configuration,
             **({"context": unit.context} if unit.context else {}),
-            **({"app_version": version.VERSION_NUMBER} if APP_VERSION_MACRO in unit.preamble_text else {}),
+            **({"app_version": version.VERSION_NUMBER} if APP_VERSION_MACRO in (unit.preamble_text or "") else {}),
             # What the wrapper tells TeX about the project's languages.
             "languages": deck_language.language_lines(self.ctx, unit.language),
         })

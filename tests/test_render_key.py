@@ -392,6 +392,7 @@ def test_a_render_that_prints_the_app_version_follows_it(ctx, resolver, framewor
 def test_a_preamble_that_prints_the_app_version_puts_it_in_the_key(ctx, resolver, monkeypatch):
     write(ctx.slides_dir / "aaa-EN-One-current.tex", "\\begin{frame}A\\end{frame}")
     plain, printing = unit_for(ctx), unit_for(ctx, preamble="\\title{v\\SMAppVersion}\n\\begin{document}")
+    assert resolver.fast_key(unit_for(ctx, preamble=None))               # a slide shown without a deck
     keys = resolver.fast_key(plain), resolver.fast_key(printing)
     monkeypatch.setattr(render_key.version, "VERSION_NUMBER", "v99.0.0")
     assert resolver.fast_key(plain) == keys[0] and resolver.fast_key(printing) != keys[1]
