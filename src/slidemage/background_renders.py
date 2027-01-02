@@ -36,6 +36,7 @@ from .preview_raster_client import RasterClient
 from .project import ProjectContext
 from .render_scheduler import P_IDLE, Job, RenderScheduler
 from .render_store import RenderStore
+from .slide_protection import is_manual_deck_text
 
 STORE_WIDTH = 1920      # as wide as the Preview's own image (slide_snapshot.FULL_SIZE)
 RASTER_CHUNK = 4                # pages per raster request, so another reader of a raster child never waits long
@@ -454,7 +455,7 @@ class BackgroundRenderer:
 
     def ordered_decks(self) -> list[Deck]:
         """The decks to prepare, most important first: the open deck, those a plugin says are needed soon, the
-        decks opened on this machine by recency, then the rest by the newest change to their file."""
+        SlideMage manual, the decks opened on this machine by recency, then the rest by the newest change to their file."""
         usage = {u["deck"]: u for u in self.store.deck_usage()}
         off = self.decks_off()
         decks = [d for d in self._decks() if not d.archived and not d.is_test_deck and d.name not in off and d.preamble_end is not None]
@@ -470,6 +471,7 @@ class BackgroundRenderer:
             opened = usage.get(deck.name, {}).get("last_opened")
             return (0 if open_deck is not None and deck.name == open_deck.name else 1,
                     0 if self._soon(deck) else 1,
+                    0 if is_manual_deck_text(deck.text) else 1,
                     0 if opened else 1, -(opened or 0), -mtime(deck))
 
         return sorted(decks, key=order)
