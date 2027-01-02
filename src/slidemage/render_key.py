@@ -166,6 +166,18 @@ def _json_hash(data) -> str:
     return text_sha256(json.dumps(data, sort_keys=True))
 
 
+def _plain_text(row: str) -> str:
+    """The strings of an alt-text row (_alt_rows), without JSON's escapes. A "%" there begins no comment."""
+    found, pending = [], [json.loads(row)] if row.startswith(("[", "{")) else [row]
+    while pending:
+        value = pending.pop()
+        if isinstance(value, str):
+            found.append(value.replace("%", " "))
+        elif isinstance(value, (list, dict)):
+            pending += value.values() if isinstance(value, dict) else value
+    return "\n".join(found)
+
+
 @dataclass
 class Manifest:
     entries: list = field(default_factory=list)     # [kind, rel, sha256]
@@ -302,14 +314,14 @@ class Resolver:
             for entry in manifest.entries:
                 if entry[:2] == [KIND_FRAMEWORK, APP_VERSION_FILE]:
                     entry[2] = self._versionless_digest(self._resolve(*entry[:2]), entry[2])
-        if not failed:
-            self._narrow_bibliographies(manifest.entries, [text, preamble])
         # Another picture's alt text must leave this render current (v8.69.0).
         for entry in manifest.entries:
             kind, rel, _sha = entry
             if kind == KIND_PROJECT and Path(rel).name in EVERY_RENDER_READS:
                 entry[:] = [KIND_ALT_TEXT, rel, self._alt_digest(self.ctx.root / rel, manifest.entries)]
         manifest.entries += self._drawing_entries(manifest.entries, text)
+        if not failed:
+            self._narrow_bibliographies(manifest.entries, [text, preamble])     # after the alt texts: their sources cite
         manifest.entries.sort()
         tex.sort()
         manifest.tex_files = tex
@@ -384,10 +396,13 @@ class Resolver:
         return self._bibs[sha]
 
     def _cited(self, entries: list, texts: list[str], bib_sha: str, *, verify=False) -> Optional[list[str]]:
-        """The keys that `texts` and the project .tex files of `entries` cite; None when the whole .bib file counts.
+        """The keys that `texts`, the project .tex files of `entries` and the alt-text rows of its pictures and drawings
+        (their sources, which the page prints) cite; None when the whole .bib file counts.
         `verify`: also when one of those files is not what the entry says. Each content is read once."""
         bib = self._bibs[bib_sha]
-        found = [bib_evidence.cited_keys(texts, bib)]
+        rows = [row for kind, rel, _sha in entries if kind == KIND_ALT_TEXT or kind.startswith(KIND_DRAWING)
+                for row in self._alt_picks(self.ctx.root / rel, entries, kind)]
+        found = [bib_evidence.cited_keys(texts, bib), bib_evidence.cited_keys(map(_plain_text, rows), bib)]
         for kind, rel, sha in entries:
             if kind != KIND_PROJECT or not rel.lower().endswith(".tex"):
                 continue
@@ -484,6 +499,12 @@ class Resolver:
     def _alt_digest(self, path: Path, entries: list, *, strict=False) -> str:
         """The hash of the rows of the alt-text file `path` for the files in `entries`, matched as Slidemaster_alt.lua
         matches a picture: by its lower-case file name, or by the name without its extension."""
+        return text_sha256("\n".join(sorted(self._alt_picks(path, entries, strict=strict))))
+
+    def _alt_picks(self, path: Path, entries: list, kind: str = KIND_ALT_TEXT, *, strict=False) -> set[str]:
+        """The rows behind _alt_digest, or those of the one drawing that `kind` names."""
+        if kind != KIND_ALT_TEXT:
+            return set(self._alt_rows(path, strict=strict)[0].get(kind.removeprefix(KIND_DRAWING), ()))
         names, stems = set(), set()
         for _kind, rel, _sha in entries:
             name = Path(rel).name.lower()
@@ -492,8 +513,7 @@ class Resolver:
                 stems.add(Path(name).stem)
         by_name, by_stem = self._alt_rows(path, strict=strict)
         rows = {row for name in names for row in by_name.get(name, ())}
-        rows |= {row for stem in stems for row in by_stem.get(stem, ())}
-        return text_sha256("\n".join(sorted(rows)))
+        return rows | {row for stem in stems for row in by_stem.get(stem, ())}
 
     def _drawing_entries(self, entries: list, text: str) -> list:
         """One entry for each tikzillustration in `text` and in the .tex files of `entries`. Its row in alt-text.csv

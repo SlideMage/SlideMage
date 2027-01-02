@@ -463,6 +463,30 @@ def test_a_changed_entry_outdates_the_slides_that_cite_it(ctx, resolver, store, 
     assert (found.state, found.why) == (Freshness.STALE, "file SlideMage.bib")
 
 
+@pytest.mark.parametrize("text, image", [("\\includegraphics{media/a}", "media/a.png"),
+                                         ("\\begin{tikzillustration}{aaa-tikz}\\end{tikzillustration}", "tikz:aaa-tikz")])
+@pytest.mark.parametrize("whole", [False, True])         # recorded by an earlier version
+def test_a_source_citation_in_the_alt_texts_counts(ctx, resolver, store, text, image, whole):
+    """The page prints the source of a picture, which cites; the slide's text names no key."""
+    header = "image,role,status_en,short_alt_en,source_en,status_de,short_alt_de,source_de\n"
+    alt = write(ctx.media_dir / "alt-text.csv", header + f"{image},informative,auto,A,50% of \\textcite{{one2001}},auto,,\n"
+                "media/b.png,informative,auto,B,\\textcite{two2002},auto,,\n")
+    unit = unit_for(ctx)
+    slide, bib = write(unit.source_path, text), write(ctx.root / "SlideMage.bib", BIB)
+    picture = write(ctx.media_dir / "a.png", "png")
+    key, meta = make_record(resolver, unit, [slide, bib, alt, picture])
+    assert f"{render_key.KIND_BIBLIOGRAPHY}one2001" in [kind for kind, _rel, _sha in meta["manifest"]]
+    if whole:
+        meta["manifest"] = [[render_key.KIND_PROJECT, rel, resolver.hashes.hash(bib)] if rel == bib.name
+                            else [kind, rel, sha] for kind, rel, sha in meta["manifest"]]
+    store_render(store, key, meta)
+    assert resolver.lookup(unit).state is Freshness.FRESH
+    write(bib, BIB.replace("{Two}", "{Two, changed}") + NEW_ENTRY, OLD + 10)
+    assert resolver.lookup(unit).state is Freshness.FRESH
+    write(bib, BIB.replace("{One}", "{One, changed}"), OLD + 20)
+    assert resolver.lookup(unit).state is Freshness.STALE
+
+
 def test_an_entry_added_for_a_citation_that_had_none_outdates_its_slide(ctx, resolver, store):
     unit, bib = render_citing(ctx, resolver, store, "\\fullcite{three2003}")
     write(bib, BIB + NEW_ENTRY, OLD + 10)
