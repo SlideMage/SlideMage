@@ -113,18 +113,18 @@ def test_going_back_with_unsaved_edits_keeps_them_first_and_follows_the_level(ce
     assert (versioned_slide / f"{SLUG}-v1-1-4.tex").exists()
 
 
-def test_restore_requires_the_author_to_save_edits_first(center, versioned_slide, monkeypatch):
+def test_restore_saves_the_edits_still_waiting_and_archives_them(center, versioned_slide, monkeypatch):
     current = versioned_slide / CURRENT
     center.open_file(current)
     center.source.current.editor.moveCursor(QTextCursor.MoveOperation.End)
-    center.source.current.editor.insertPlainText("x")
-    warned = []
-    monkeypatch.setattr(QMessageBox, "warning", lambda *args: warned.append(args[2]))
-    before = snapshot(versioned_slide)
-    center.revise("restore", [versioned_slide / SELECTED])
-    assert warned and current.name in warned[0]
-    assert before == snapshot(versioned_slide)
-    assert center.source.current.dirty and center.source.current.editor.text().endswith("x")
+    center.source.current.editor.insertPlainText("% just typed\n")
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a: pytest.fail(f"Refused: {a[2]}"))
+    monkeypatch.setattr(QMessageBox, "question", lambda *a: QMessageBox.StandardButton.Yes)
+    before = set(versioned_slide.glob("*-v*.tex"))
+    assert center.revise("restore", [versioned_slide / SELECTED])
+    assert "Text of 1-0-0" in current.read_text(encoding="utf-8")
+    added = set(versioned_slide.glob("*-v*.tex")) - before
+    assert any("% just typed" in p.read_text(encoding="utf-8") for p in added)
 
 
 def test_making_a_version_current_is_refused_while_the_edits_cannot_be_saved(center, versioned_slide, monkeypatch):
@@ -316,18 +316,53 @@ def test_update_version_can_save_the_changes_as_a_new_slide(ctx, branch_center, 
         assert not app.undo and "0 decks switched" in app.messages[-1]
 
 
-@pytest.mark.parametrize("external", [False, True])
-def test_preview_save_as_new_waits_for_dirty_edits(branch_center, branchable, monkeypatch, external):
-    layout_settings.set(source_file.AUTOSAVE_KEY, False)
-
-    center = branch_center
-    current = branchable / CURRENT
-    center.open_file(current)
+def type_at_end(center, path, text):
+    center.open_file(path)
     editor = center.source.current.editor
     editor.moveCursor(QTextCursor.MoveOperation.End)
-    editor.insertPlainText("% unsaved edit\n")
-    if external:
-        current.write_bytes(current.read_bytes() + b"% external edit\n")
+    editor.insertPlainText(text)
+    assert center.is_dirty(path)
+    return editor
+
+
+@pytest.mark.parametrize("autosave", [True, False])
+def test_update_version_saves_the_edits_still_waiting(branch_center, branchable, monkeypatch, autosave):
+    layout_settings.set(source_file.AUTOSAVE_KEY, autosave)
+    center = branch_center
+    current = branchable / CURRENT
+    type_at_end(center, current, "% just typed\n")
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a: pytest.fail(f"Refused: {a[2]}"))
+    monkeypatch.setattr(center_module, "prompt_version_level", lambda *a: "minor")
+
+    assert center.revise("update", [current])
+
+    assert "\\setSlideVersion{1-3-0}" in current.read_text(encoding="utf-8")
+    for path in (current, branchable / f"{SLUG}-v1-3-0.tex"):
+        assert "% just typed" in path.read_text(encoding="utf-8")
+    assert not center.is_dirty(current)
+
+
+def test_update_version_saves_a_deck_that_uses_the_slide_and_reads_it_again(ctx, branch_center, branchable, monkeypatch):
+    layout_settings.set(source_file.AUTOSAVE_KEY, False)
+    center = branch_center
+    talk = ctx.decks_dir / "talk.tex"
+    type_at_end(center, talk, "% deck edit\n")
+    for name in ("warning", "question"):        # no refusal, and no "The inputs have changed. Reopen?"
+        monkeypatch.setattr(QMessageBox, name, lambda *a: pytest.fail(f"Asked: {a[2]}"))
+    monkeypatch.setattr(center_module, "prompt_version_level", lambda *a: "minor")
+
+    assert center.revise("update", [branchable / CURRENT])
+
+    assert "% deck edit" in talk.read_text(encoding="utf-8")
+    assert (branchable / f"{SLUG}-v1-3-0.tex").exists()
+
+
+def test_preview_save_as_new_refuses_edits_in_conflict_with_the_disk(branch_center, branchable, monkeypatch):
+    layout_settings.set(source_file.AUTOSAVE_KEY, False)
+    center = branch_center
+    current = branchable / CURRENT
+    editor = type_at_end(center, current, "% unsaved edit\n")
+    current.write_bytes(current.read_bytes() + b"% external edit\n")
     on_disk = current.read_bytes()
     warned = []
     monkeypatch.setattr(QMessageBox, "warning", lambda _parent, title, _message: warned.append(title))
@@ -549,11 +584,13 @@ def test_assistant_edits_a_deck_while_the_revision_dialog_is_open(ctx, qapp, sec
     def confirm(*_args):
         assert workspace.apply_to_buffer(deck, raw, raw + "% assistant edit") is None
         return True
-    warned = []
+    asked = []
     monkeypatch.setattr(center_module, "ask_overwrite", confirm)
-    monkeypatch.setattr(QMessageBox, "warning", lambda *a: warned.append(a[2]))
+    monkeypatch.setattr(QMessageBox, "question",
+                        lambda *a: asked.append(a[2]) or QMessageBox.StandardButton.Cancel)
     assert not center.revise("overwrite", [current])
-    assert deck.name in warned[0] and deck.read_text() == raw
+    assert len(asked) == 1 and deck.name in asked[0] and "Reopen" in asked[0]
+    assert deck.read_text() == raw                 # not confirmed with it, so not written
     assert center.source.file_for(deck).editor.text() == raw + "% assistant edit"
     assert current.read_bytes() == before
 
