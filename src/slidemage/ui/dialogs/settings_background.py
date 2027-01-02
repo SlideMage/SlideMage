@@ -3,10 +3,11 @@
 """The Background rendering tab of the Settings sheet: everything that decides which previews SlideMage prepares while
 it is idle, and how (background_renders.py). On or off, only on mains power, the project's other languages, speed, the
 order of the decks (DeckOrderList: drag the entries, or Move up / Move down), the disk limit, clearing the stored
-previews. Which decks are left out is set in the Background previews window, which a button opens."""
+previews. Which decks are left out is set in the Background previews window, which a button opens over the sheet. At the
+bottom, the bar of that window that shows how much of the disk limit is used."""
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 
 import shiboken6
 from PySide6.QtCore import Qt, Signal
@@ -16,6 +17,8 @@ from ... import app_settings, preview_build
 from ... import background_renders as bg
 from .. import background
 from ..kit.widgets import BusyIndicator, Button, Field, Page, action_row, caption, columns, row
+from ..polling import PollTimer
+from ..workspace.background_previews import REFRESH_MS, StorageBar
 
 KIND = Qt.ItemDataRole.UserRole
 DECK_KINDS = {      # background_renders.DECK_ORDER -> (name, what it means)
@@ -86,9 +89,9 @@ class DeckOrderList(QListWidget):
 
 
 class BackgroundTab(Page):
-    """`app` is the window; `leave` closes the sheet, then runs what it is given."""
+    """`app` is the window."""
 
-    def __init__(self, app, leave: Callable[[Callable[[], None]], None]) -> None:
+    def __init__(self, app) -> None:
         super().__init__()
         self.app = app
         project, layout = app.project, self.body
@@ -150,7 +153,7 @@ class BackgroundTab(Page):
 
         self.decks_button = Button("Show decks…", compact=True)
         self.decks_button.setEnabled(hasattr(self._controller(), "show_status"))
-        self.decks_button.clicked.connect(lambda: leave(self._controller().show_status))
+        self.decks_button.clicked.connect(self._show_decks)
         layout.addWidget(action_row("Decks and progress", "What is ready and what is outstanding. Untick a deck there to "
                                     "leave it out.", self.decks_button))
         self.bg_clear = Button("Clear…", compact=True)
@@ -159,10 +162,13 @@ class BackgroundTab(Page):
                                     "folder, so a sync never carries them.", self.bg_clear))
         self.bg_busy = BusyIndicator()
         layout.addWidget(self.bg_busy)
-        self.bg_caption = caption("")
-        layout.addWidget(self.bg_caption)
         layout.addStretch(1)
-        self._show_size()
+        self.storage = StorageBar(tokens=lambda: app.theme.tokens)
+        layout.addWidget(self.storage)
+        self._show_use()
+        self._timer = PollTimer(self, REFRESH_MS)       # only while the tab shows
+        self._timer.timeout.connect(self._show_use)
+        self._timer.start()
         self._sync_buttons()
 
     def _controller(self):
@@ -173,6 +179,11 @@ class BackgroundTab(Page):
         controller = self._controller()
         if controller is not None:
             controller.settings_changed()
+        self._show_use()
+
+    def _show_decks(self) -> None:
+        self._controller().show_status(over=self.window())
+        self._show_use()
 
     def _on_order(self, order: list[str]) -> None:
         self._save(bg.DECK_ORDER_KEY, order)
@@ -188,12 +199,8 @@ class BackgroundTab(Page):
         self.down_button.setEnabled(0 <= index < self.order_list.count() - 1)
         self.restore_button.setEnabled(self.order_list.order() != list(bg.DECK_ORDER))
 
-    def _show_size(self) -> None:
-        controller = self._controller()
-        store = getattr(controller, "store", None)
-        renderer = getattr(controller, "renderer", None)
-        counting = " Counting…" if getattr(renderer, "rescanning", False) else ""       # the store's rescan is still at work
-        self.bg_caption.setText("" if store is None else f"{store.count()} renders stored, {store.total_bytes() / 1024 ** 2:.0f} MB.{counting}")
+    def _show_use(self) -> None:
+        self.storage.show_use(self._controller())
 
     def _clear(self) -> None:
         controller = self._controller()
@@ -204,7 +211,7 @@ class BackgroundTab(Page):
             return
         store, renderer = controller.store, controller.renderer
         store.clear()
-        self._show_size()
+        self._show_use()
         self.bg_clear.setEnabled(False)
         self.bg_busy.start("Clearing background previews…")
         workspace = store.work_dir
