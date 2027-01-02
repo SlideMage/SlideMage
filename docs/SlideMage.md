@@ -197,7 +197,9 @@ deck switcher offers the rest). From top to bottom and left to right:
   of the disk limit that stored previews and working files take, a tick per deck that turns its background previews on or off, Pause, Render now (for an
   hour, or with Render indefinitely until everything is rendered or SlideMage is restarted) and Try failed slides again; "Preview rendering paused" while paused; failed slides get one more try once everything else is
   done; "All previews are up to date." is plain green text (v8.67, which also renders contents, agenda and section
-  slides on selection and in the background). A deck whose template key is not among
+  slides on selection and in the background). Its settings are the Background rendering tab
+  (`ui/dialogs/settings_background.py`), with the order of the kinds of decks (`background_renders.deck_order`, app setting
+  `bg_previews_deck_order`), which `BackgroundRenderer.ordered_decks` follows. A deck whose template key is not among
   `slide_templates.available_templates()` (no installed theme, no copy in the project) is held back by
   `BackgroundRenderer.scan` (`DeckProgress.blocked`, `Progress.missing_templates`) instead of failing every render;
   the status text turns red and the window explains it, and a failure stored for want of the template is forgotten

@@ -729,7 +729,7 @@ class BackgroundPreviews(QObject):
         """What the dial's tooltip and the status window's first lines say."""
         renderer = self.renderer
         if renderer is None or not renderer.enabled:
-            return "Background previews are switched off (Settings → General)."
+            return "Background previews are switched off (Settings → Background rendering)."
         progress = renderer.progress
         if not progress.scanned_at:
             if renderer.rescanning:
@@ -738,7 +738,7 @@ class BackgroundPreviews(QObject):
         lines = [f"{progress.percent:.0f} % of the previews of your decks are up to date: "
                  f"{progress.fresh} of {progress.total} renders, {progress.decks_up_to_date} of {progress.decks_counted} decks complete."]
         if progress.left:
-            lines.append(f"{progress.left} outstanding, most recently used decks first, instructor version first.")
+            lines.append(f"{progress.left} outstanding, in the order of Settings → Background rendering.")
         if progress.failures:
             lines.append(f"{progress.failures} slide{'s' if progress.failures != 1 else ''} cannot be rendered.")
         if progress.missing_templates:

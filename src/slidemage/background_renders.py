@@ -61,6 +61,11 @@ PROFILE_KEY = "bg_previews_profile"
 DECKS_OFF_KEY = "bg_previews_decks_off"
 SECOND_LANGUAGE_KEY = "bg_previews_second_language"
 BATCH_SIZE_KEY = "bg_previews_batch_size"
+DECK_ORDER_KEY = "bg_previews_deck_order"
+# The kinds of decks, in the order they are prepared unless the user changed it (Settings -> Background rendering). A deck
+# is of every kind it fits, and each is ORDER_RECENT or ORDER_OTHER; the highest one counts (ordered_decks).
+ORDER_OPEN, ORDER_SOON, ORDER_MANUAL, ORDER_RECENT, ORDER_OTHER = "open", "soon", "manual", "recent", "other"
+DECK_ORDER = (ORDER_OPEN, ORDER_SOON, ORDER_MANUAL, ORDER_RECENT, ORDER_OTHER)
 DEFAULT_LIMIT_GB = 2.0
 DEFAULT_BATCH_SIZE = 16         # slides rendered in one document (docs/findings.md, plan 5); 1: one document each
 # (processes at most, rest / job time). LaTeX runs on one core: "normal" may use a quarter of the cores, "fast" half
@@ -91,6 +96,17 @@ def batch_size(ctx: ProjectContext) -> int:
         return max(1, int(setting(ctx, BATCH_SIZE_KEY, DEFAULT_BATCH_SIZE)))
     except (TypeError, ValueError):
         return DEFAULT_BATCH_SIZE
+
+
+def deck_order(ctx: ProjectContext) -> list[str]:
+    """Every kind of DECK_ORDER once, in the user's order. A kind the setting lacks (a newer SlideMage's) comes after the
+    one it follows by default; an unknown one is left out."""
+    saved = setting(ctx, DECK_ORDER_KEY, None)
+    order = [kind for kind in dict.fromkeys(k for k in saved if isinstance(k, str)) if kind in DECK_ORDER] if isinstance(saved, list) else []
+    for i, kind in enumerate(DECK_ORDER):
+        if kind not in order:
+            order.insert(order.index(DECK_ORDER[i - 1]) + 1 if i else 0, kind)
+    return order
 
 
 def deck_language_code(ctx: ProjectContext, deck: Deck) -> str:
@@ -454,12 +470,14 @@ class BackgroundRenderer:
     # -- what is outstanding ---------------------------------------------------------------
 
     def ordered_decks(self) -> list[Deck]:
-        """The decks to prepare, most important first: the open deck, those a plugin says are needed soon, the
-        SlideMage manual, the decks opened on this machine by recency, then the rest by the newest change to their file."""
+        """The decks to prepare, most important first: by the user's order of the kinds of decks (deck_order; by default
+        the open deck, those a plugin says are needed soon, the SlideMage manual, those opened on this machine, the
+        rest), within a kind by when they were opened, then by the newest change to their file."""
         usage = {u["deck"]: u for u in self.store.deck_usage()}
         off = self.decks_off()
         decks = [d for d in self._decks() if not d.archived and not d.is_test_deck and d.name not in off and d.preamble_end is not None]
         open_deck = self._open_deck()
+        rank = {kind: i for i, kind in enumerate(deck_order(self.ctx))}
 
         def mtime(deck: Deck) -> float:
             try:
@@ -469,10 +487,14 @@ class BackgroundRenderer:
 
         def order(deck: Deck):
             opened = usage.get(deck.name, {}).get("last_opened")
-            return (0 if open_deck is not None and deck.name == open_deck.name else 1,
-                    0 if self._soon(deck) else 1,
-                    0 if is_manual_deck_text(deck.text) else 1,
-                    0 if opened else 1, -(opened or 0), -mtime(deck))
+            kinds = [ORDER_RECENT if opened else ORDER_OTHER]
+            if open_deck is not None and deck.name == open_deck.name:
+                kinds.append(ORDER_OPEN)
+            if self._soon(deck):
+                kinds.append(ORDER_SOON)
+            if is_manual_deck_text(deck.text):
+                kinds.append(ORDER_MANUAL)
+            return min(rank[kind] for kind in kinds), -(opened or 0), -mtime(deck)
 
         return sorted(decks, key=order)
 
