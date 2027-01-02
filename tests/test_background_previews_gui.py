@@ -390,8 +390,9 @@ def test_the_decks_window_opens_over_the_settings_and_closing_it_leads_back(wind
     controller._status_dialog.reject()
 
 
-def test_the_settings_show_the_storage_use_at_the_bottom(window):
+def test_the_settings_show_the_storage_use_at_the_bottom(window, monkeypatch):
     controller = window.background
+    monkeypatch.setattr(controller, "settings_changed", lambda: None)       # it would start the real renderer, which outlives the test
     controller.renderer.work_bytes = 1024 ** 3
     sheet = SettingsSheet(window, BACKGROUND)
     sheet.show()
