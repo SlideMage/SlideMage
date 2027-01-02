@@ -424,6 +424,124 @@ def test_a_render_depends_on_the_alt_texts_of_its_own_drawings(ctx, resolver, st
     assert (found.state, found.why) == (Freshness.STALE, "file media/alt-text.csv")
 
 
+BIB = "% A comment with an @ in it, and @book{not2000, title = {x}}\n@book{one2001,\n\ttitle = {One},\n}\n\n@article{two2002,\n\ttitle = {Two},\n}\n"
+NEW_ENTRY = "\n@book{three2003,\n\ttitle = {Three},\n}\n"
+
+
+def render_citing(ctx, resolver, store, text, preamble=None, bib=BIB, macros=""):
+    """A stored render of a slide with `text`, as the Preview stores it; returns its unit and the .bib file."""
+    unit = unit_for(ctx) if preamble is None else unit_for(ctx, preamble=preamble)
+    slide, bib_path = write(unit.source_path, text), write(ctx.root / "SlideMage.bib", bib)
+    macro_path = write(ctx.root / "SlideMage_project_macros.tex", macros)
+    key, meta = make_record(resolver, unit, [slide, bib_path, macro_path])
+    manifest = resolver.build_manifest([str(bib_path), str(macro_path)], text, unit.preamble_text).entries
+    meta["manifest"] = sorted([*manifest, [render_key.KIND_PROJECT, f"slides/{slide.name}", resolver.hashes.hash(slide)]])
+    store_render(store, key, meta)
+    assert resolver.lookup(unit).state is Freshness.FRESH
+    return unit, bib_path
+
+
+@pytest.mark.parametrize("text", ["No citation", "\\fullcite{one2001}", "\\textcites[see][5]{one2001}[7]{two2002}"])
+@pytest.mark.parametrize("strict", [False, True])
+def test_a_new_bibliography_entry_leaves_the_slides_that_do_not_cite_it_current(ctx, resolver, store, text, strict):
+    """2027-01-02: one new entry in SlideMage.bib made 7354 of 9808 previews render again."""
+    unit, bib = render_citing(ctx, resolver, store, text)
+    write(bib, BIB.replace("\t", "    ").replace("\n", "\r\n") + NEW_ENTRY, OLD + 10)
+    assert resolver.lookup(unit, strict=strict).state is Freshness.FRESH
+
+
+@pytest.mark.parametrize("text, preamble, macros", [
+    ("\\fullcite{one2001}", None, ""), ("\\parencite[see]{two2002, one2001}", None, ""),
+    ("\\oursource{one2001}", None, ""),                                        # a macro under any name
+    ("\\theone", None, "\\newcommand{\\theone}{\\fullcite{one2001}}"),          # cited in a file the slide reads
+    ("\\theone", "\\newcommand{\\theone}{\\fullcite{one2001}}", ""),            # or in the deck's preamble
+    ("\\nocite{*}", None, ""), ("\\printbibliography", None, "")])
+def test_a_changed_entry_outdates_the_slides_that_cite_it(ctx, resolver, store, text, preamble, macros):
+    unit, bib = render_citing(ctx, resolver, store, text, preamble, macros=macros)
+    write(bib, BIB.replace("{One}", "{One, second edition}"), OLD + 10)
+    found = resolver.lookup(unit)
+    assert (found.state, found.why) == (Freshness.STALE, "file SlideMage.bib")
+
+
+@pytest.mark.parametrize("text, image", [("\\includegraphics{media/a}", "media/a.png"),
+                                         ("\\begin{tikzillustration}{aaa-tikz}\\end{tikzillustration}", "tikz:aaa-tikz")])
+@pytest.mark.parametrize("whole", [False, True])         # recorded by an earlier version
+def test_a_source_citation_in_the_alt_texts_counts(ctx, resolver, store, text, image, whole):
+    """The page prints the source of a picture, which cites; the slide's text names no key."""
+    header = "image,role,status_en,short_alt_en,source_en,status_de,short_alt_de,source_de\n"
+    alt = write(ctx.media_dir / "alt-text.csv", header + f"{image},informative,auto,A,50% of \\textcite{{one2001}},auto,,\n"
+                "media/b.png,informative,auto,B,\\textcite{two2002},auto,,\n")
+    unit = unit_for(ctx)
+    slide, bib = write(unit.source_path, text), write(ctx.root / "SlideMage.bib", BIB)
+    picture = write(ctx.media_dir / "a.png", "png")
+    key, meta = make_record(resolver, unit, [slide, bib, alt, picture])
+    assert f"{render_key.KIND_BIBLIOGRAPHY}one2001" in [kind for kind, _rel, _sha in meta["manifest"]]
+    if whole:
+        meta["manifest"] = [[render_key.KIND_PROJECT, rel, resolver.hashes.hash(bib)] if rel == bib.name
+                            else [kind, rel, sha] for kind, rel, sha in meta["manifest"]]
+    store_render(store, key, meta)
+    assert resolver.lookup(unit).state is Freshness.FRESH
+    write(bib, BIB.replace("{Two}", "{Two, changed}") + NEW_ENTRY, OLD + 10)
+    assert resolver.lookup(unit).state is Freshness.FRESH
+    write(bib, BIB.replace("{One}", "{One, changed}"), OLD + 20)
+    assert resolver.lookup(unit).state is Freshness.STALE
+
+
+def test_an_entry_added_for_a_citation_that_had_none_outdates_its_slide(ctx, resolver, store):
+    unit, bib = render_citing(ctx, resolver, store, "\\fullcite{three2003}")
+    write(bib, BIB + NEW_ENTRY, OLD + 10)
+    assert resolver.lookup(unit).state is Freshness.STALE
+
+
+@pytest.mark.parametrize("entry", [
+    "@incollection{ch2005, crossref = {one2001}, title = {C}}", "@book{ch2005, xdata = {two2002, one2001}, title = {C}}",
+    "@book{real2005, ids = {ch2005}, title = {One}}", "@book(ch2005, title = {One})"])
+def test_a_citation_depends_on_what_its_entry_refers_to(ctx, resolver, store, entry):
+    unit, bib = render_citing(ctx, resolver, store, "\\fullcite{ch2005}", bib=BIB + entry)
+    write(bib, BIB + entry + NEW_ENTRY, OLD + 10)
+    assert resolver.lookup(unit).state is Freshness.FRESH
+    write(bib, (BIB + entry).replace("{One}", "{Changed}"), OLD + 20)
+    assert resolver.lookup(unit).state is Freshness.STALE
+
+
+def test_a_string_definition_counts_for_every_citation(ctx, resolver, store):
+    unit, bib = render_citing(ctx, resolver, store, "\\fullcite{one2001}", bib="@string{pub = {A}}\n" + BIB)
+    write(bib, "@string{pub = {B}}\n" + BIB, OLD + 10)
+    assert resolver.lookup(unit).state is Freshness.STALE
+
+
+def test_a_bibliography_with_unmatched_braces_counts_as_a_whole(ctx, resolver, store):
+    unit, bib = render_citing(ctx, resolver, store, "\\fullcite{one2001}", bib=BIB + "@book{bad2004,\n title = {Bad,\n}\n")
+    write(bib, BIB + "@book{bad2004,\n title = {Bad},\n}\n", OLD + 10)
+    assert resolver.lookup(unit).state is Freshness.STALE
+
+
+def test_a_failed_render_is_tried_again_after_any_change_of_the_bibliography(ctx, resolver):
+    bib = write(ctx.root / "SlideMage.bib", BIB)
+    entries = resolver.build_manifest([str(bib)], "No citation", failed=True).entries
+    assert resolver.manifest_current(entries) is None
+    write(bib, BIB + NEW_ENTRY, OLD + 10)
+    assert resolver.manifest_current(entries) == "SlideMage.bib"
+
+
+@pytest.mark.parametrize("seen, change, state", [
+    (True, NEW_ENTRY, Freshness.FRESH), (True, "@book{one2001, title = {Again}}", Freshness.STALE),
+    (False, NEW_ENTRY, Freshness.STALE)])        # what the file held is not known
+def test_a_render_that_recorded_the_whole_bibliography_stays_current_too(ctx, resolver, store, seen, change, state):
+    """Renders made by v1.5.0-beta.2 and before, once a scan of this version found them current."""
+    unit = unit_for(ctx)
+    slide, bib = write(unit.source_path, "\\fullcite{one2001}"), write(ctx.root / "SlideMage.bib", BIB)
+    key, meta = make_record(resolver, unit, [slide, bib])
+    meta["manifest"] = [[render_key.KIND_PROJECT, rel, resolver.hashes.hash(ctx.root / rel)]
+                        for rel in ("SlideMage.bib", f"slides/{slide.name}")]
+    store_render(store, key, meta)
+    if seen:
+        assert resolver.lookup(unit).state is Freshness.FRESH
+    write(bib, BIB + change, OLD + 10)
+    later = render_key.Resolver(ctx, resolver.hashes, store, engine_fp=lambda: resolver.engine_fp)     # a new start
+    assert later.lookup(unit).state is state
+
+
 def test_put_writes_a_thumbnail_of_the_last_page_within_the_preview_cache_size_and_lists_it(ctx, resolver, store):
     unit = unit_for(ctx)
     write(unit.source_path, "slide")

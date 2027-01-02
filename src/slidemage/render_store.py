@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS deck_usage (
     deck TEXT PRIMARY KEY, last_opened REAL NOT NULL, open_count INTEGER NOT NULL,
     last_slide TEXT, last_view TEXT, last_language TEXT);
 CREATE TABLE IF NOT EXISTS store_flags (name TEXT PRIMARY KEY, done_at REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS bibliographies (sha256 TEXT PRIMARY KEY, text TEXT NOT NULL);
 """
 
 DETERMINISTIC = "deterministic"
@@ -275,6 +276,17 @@ class RenderStore:
         with self.lock:
             row = self.db.execute("SELECT files FROM texsets WHERE digest=?", (digest,)).fetchone()
         return json.loads(row[0]) if row else None
+
+    def bibliography(self, sha: str) -> Optional[str]:
+        """The .bib file with the hash `sha` that keep_bibliography() kept (render_key.Resolver._cites_the_same)."""
+        with self.lock:
+            row = self.db.execute("SELECT text FROM bibliographies WHERE sha256=?", (sha,)).fetchone()
+        return row[0] if row else None
+
+    def keep_bibliography(self, sha: str, text: str) -> None:
+        with self.lock:
+            self.db.execute("INSERT OR IGNORE INTO bibliographies VALUES (?,?)", (sha, text))
+            self.db.commit()
 
     def link_decks(self, key: str, decks: Iterable[str]) -> None:
         decks = set(decks)

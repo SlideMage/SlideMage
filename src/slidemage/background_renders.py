@@ -967,7 +967,7 @@ class BackgroundRenderer:
             except OSError:
                 skipped["a file it reads cannot be read"] += 1
                 continue
-            manifest = self.resolver.build_manifest([str(path) for path in paths])
+            manifest = self.resolver.build_manifest([str(path) for path in paths], preamble=unit.preamble_text or "")
             response = raster.read_document(pdf, "pdf_images", pages[0] + 1, len(pages), width=STORE_WIDTH)
             if len(response["images"]) != len(pages):
                 skipped["its pages could not be rasterized"] += 1
