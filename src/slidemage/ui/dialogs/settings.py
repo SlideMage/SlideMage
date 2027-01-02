@@ -393,7 +393,7 @@ class SettingsSheet(ModalSheet):
         self._loader: QThread | None = None
         self._reload_pending = False
         self.general = GeneralTab(app)
-        self.background = BackgroundTab(app, self.close_then)
+        self.background = BackgroundTab(app)
         self.has_ai = bool(routes.all())            # the AI tab is only there when some AI route is registered
         plugin_sections = [(plugin.manifest.name, section) for plugin in session.active()
                            for section in plugin.contributions.settings_sections if section.page == "ai"]

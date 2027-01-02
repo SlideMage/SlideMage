@@ -1750,7 +1750,8 @@ change the order, or select it and use **Move up** and **Move down**. A deck tha
 highest one. Within a deck the version you last looked at comes first, then Instructor, During course, After course and
 Presenter, and within a version the slides start where you last looked. The same tab holds the other settings of
 background rendering: on or off, only when plugged in, the project's other languages too, the speed, the disk limit, and
-**Clear…** for the stored previews. A deck whose files did not change is not rendered
+**Clear…** for the stored previews. **Show decks…** opens the *Background previews* window over Settings, and the bar
+at the bottom shows how much of the disk limit is used. A deck whose files did not change is not rendered
 again. Whatever you do stops it: a render you ask for, a compile or an AI task goes first, and
 the slider's renders never wait for it. A small dial at the bottom of the center column shows how much of all your decks' previews is up to date (hover for
 details); clicking it, or the status text next to it, opens the same *Background previews* window: a large dial, every deck

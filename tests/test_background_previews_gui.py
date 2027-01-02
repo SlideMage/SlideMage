@@ -9,7 +9,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRect, Qt
+from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRect, QTimer, Qt
 from PySide6.QtGui import QDropEvent, QImage, QKeyEvent, QMouseEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QLineEdit
@@ -310,7 +310,7 @@ def order_tab(monkeypatch, shown=None):
     monkeypatch.setattr(app_settings, "set", lambda _ctx, key, value: saved.__setitem__(key, value))
     app = FakeApp()
     app.background = type("C", (), {"store": None, "settings_changed": lambda self: told.append(1),
-                                    "show_status": lambda self: shown.append(1)})()
+                                    "show_status": lambda self, *, over: shown.append(over)})()
     sheet = SettingsSheet(app, BACKGROUND)
     sheet.app = app
     return sheet, sheet.background, saved, told
@@ -361,8 +361,48 @@ def test_the_order_of_the_decks_is_changed_and_restored_with_the_buttons(qapp, m
     tab.restore_button.click()
     assert saved[background_renders.DECK_ORDER_KEY] == list(background_renders.DECK_ORDER) == tab.order_list.order()
     tab.decks_button.click()
-    sheet.after()                       # the window runs it once the sheet has closed
-    assert shown == [1]
+    assert shown == [sheet] and sheet.after is None         # over the sheet, which stays open
+
+
+def test_the_decks_window_opens_over_the_settings_and_closing_it_leads_back(window):
+    """Also with the window already open over the main window, and its messages stand over it."""
+    controller = window.background
+    window.show()
+    controller.show_status()
+    earlier = controller._status_dialog
+    sheet = SettingsSheet(window, BACKGROUND)
+    sheet.open()
+    seen = []
+
+    def look():
+        dialog = controller._status_dialog
+        seen.append((dialog is not earlier, earlier.isVisible(), dialog.parent() is sheet, dialog.isModal(), sheet.isVisible(),
+                     controller._message_parent() is dialog))
+        dialog.reject()
+
+    QTimer.singleShot(0, look)
+    sheet.background.decks_button.click()
+    assert seen == [(True, False, True, True, True, True)]
+    assert sheet.isVisible() and sheet.current_tab() == BACKGROUND and controller._message_parent() is window
+    sheet.close()
+    controller.show_status()                    # from the dial again: over the main window, which stays usable
+    assert controller._status_dialog.parent() is window and not controller._status_dialog.isModal()
+    controller._status_dialog.reject()
+
+
+def test_the_settings_show_the_storage_use_at_the_bottom(window):
+    controller = window.background
+    controller.renderer.work_bytes = 1024 ** 3
+    sheet = SettingsSheet(window, BACKGROUND)
+    sheet.show()
+    QApplication.processEvents()
+    tab, bar = sheet.background, sheet.background.storage
+    assert bar.isVisible() and tab.body.itemAt(tab.body.count() - 1).widget() is bar
+    assert bar.working == 1024 ** 3 and bar.limit == controller.renderer.limit_bytes()
+    tab.bg_limit.setValue(8.0)
+    tab.bg_limit.editingFinished.emit()
+    assert bar.limit == 8 * 1024 ** 3                       # follows a new limit at once
+    sheet.close()
 
 
 def rendering(renderer, on: bool) -> None:

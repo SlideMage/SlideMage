@@ -201,6 +201,14 @@ class StorageBar(QWidget):
         self.setAccessibleName(f"{previews_text}. {working_text}. {limit_text}.")
         self.update()
 
+    def show_use(self, controller) -> None:
+        """What the previews of `controller` (BackgroundPreviews) take now; hidden when there are none to speak of."""
+        renderer, store = getattr(controller, "renderer", None), getattr(controller, "store", None)
+        self.setVisible(renderer is not None)
+        if renderer is not None:
+            self.set_values(store.total_bytes() if store else 0, renderer.work_bytes, renderer.limit_bytes(),
+                            measuring=renderer.enabled)
+
     def bar_rect(self) -> QRectF:
         return QRectF(0, self.height() - self.layout().contentsMargins().bottom() - self.HEIGHT, self.width(), self.HEIGHT)
 
@@ -350,15 +358,12 @@ class StatusDialog(QDialog):
     def refresh(self) -> None:
         controller = self.controller
         renderer = controller.renderer
+        self.storage.show_use(controller)
         if renderer is None:
             self.summary.setText("Background previews are not available.")
-            self.storage.hide()
             return
         progress = renderer.progress
         self.summary.setText(controller.hover_text())
-        self.storage.show()
-        self.storage.set_values(controller.store.total_bytes() if controller.store else 0, renderer.work_bytes,
-                                renderer.limit_bytes(), measuring=renderer.enabled)
         self.dial.set_value(progress.percent, controller.dial_state())
         self.overall.setValue(int(progress.percent))
         for widget in (self.dial, self.overall):        # nothing counted yet would read as 100 %
@@ -812,9 +817,18 @@ class BackgroundPreviews(QObject):
         self.dial.move(x, y)
         self.chip.move(x + self.dial.width() + 8, y + max(0, (self.dial.height() - self.chip.height()) // 2))
 
-    def show_status(self) -> None:
-        """The window with every deck's state: opened from the dial and from the chip."""
+    def show_status(self, *, over: Optional[QWidget] = None) -> None:
+        """The window with every deck's state: opened from the dial and from the chip. With `over` (the Settings sheet,
+        which is modal) it opens on top of that window, and closing it, which this waits for, leads back there."""
         if self.renderer is None:
+            return
+        if over is not None:
+            if self._status_dialog is not None:
+                self._status_dialog.close()         # one left open over the main window takes no input now
+            self._status_dialog = StatusDialog(self, over)
+            self._status_dialog.exec()
+            self._status_dialog.deleteLater()
+            self._status_dialog = None              # it goes with `over`
             return
         if self._status_dialog is None or not self._status_dialog.isVisible():
             self._status_dialog = StatusDialog(self, self.window)
@@ -861,13 +875,18 @@ class BackgroundPreviews(QObject):
             self.renderer.scheduler.cancel_group(name)
         self.renderer.replan()
 
+    def _message_parent(self) -> QWidget:
+        """The status window while it is open, so that a message stands over it and closing that leads back to it."""
+        dialog = self._status_dialog
+        return dialog if dialog is not None and dialog.isVisible() else self.window
+
     def show_failures(self) -> None:
         lines = [f"{f['error'].strip().splitlines()[0] if f['error'].strip() else f['kind']}" for f in self.renderer.current_failures()[:20]]
-        QMessageBox.information(self.window, "Slides that cannot be rendered", "\n".join(lines) or "None.")
+        QMessageBox.information(self._message_parent(), "Slides that cannot be rendered", "\n".join(lines) or "None.")
 
     def retry_failed(self) -> None:
         count = self.renderer.failed_slide_count()      # before they are forgotten
         self.store.forget_failure()
         self.renderer.replan()
-        QMessageBox.information(self.window, "Try failed slides again", f"{count} failed slides added to the render queue.",
-                                QMessageBox.StandardButton.Ok)
+        QMessageBox.information(self._message_parent(), "Try failed slides again",
+                                f"{count} failed slides added to the render queue.", QMessageBox.StandardButton.Ok)
