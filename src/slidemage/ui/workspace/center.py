@@ -712,10 +712,20 @@ class CenterColumn(QFrame):
         return self.state.project.slides_dir / slide_language.current_name(slug)
 
     def require_clean(self, paths) -> bool:
-        dirty = [str(p) for p in paths if self.is_dirty(p)]
-        if dirty:
-            QMessageBox.warning(self.app, "Edits not saved", "Save your edits before revising:\n" + "\n".join(dirty))
-        return not dirty
+        """Write the edits the Source view still holds of `paths` (the user need not wait for the autosave, nor save
+        by hand with AutoSave off). False, after saying which, when some cannot be saved (`unsaved`)."""
+        blocked = [str(p) for p in paths if self.unsaved(p)]
+        if blocked:
+            QMessageBox.warning(self.app, "Edits not saved",
+                                "These files have edits that cannot be saved now. Open them in the Source view to see why:\n"
+                                + "\n".join(blocked))
+        return not blocked
+
+    def _require_unedited(self, paths) -> None:
+        """Edits made while a revision's dialog was open were not part of what the user confirmed: they are not
+        written for it, the user is asked to reopen the revision (which writes them first)."""
+        if edited := [p.name for p in paths if self.is_dirty(p)]:
+            raise fileio.StaleFileError(f"Edited in the meantime: {', '.join(edited)}.")
 
     def revise(self, action: str, paths, *, jobs=(), title="Update version", label="") -> bool:
         project = self.state.project
@@ -732,8 +742,10 @@ class CenterColumn(QFrame):
         while self.require_clean(dict.fromkeys((*paths, *(job.deck.path for job in jobs)))):
             try:
                 cap = slide_versioning.capture(project, action, paths, jobs=jobs)
-                if not self.require_clean(cap.inputs):
-                    return False
+                if any(self.is_dirty(p) for p in cap.inputs):      # a deck that uses the slide, say
+                    if not self.require_clean(cap.inputs):
+                        return False
+                    continue                                       # captured before they were written: capture again
                 targets = paths or cap.changed
                 if not targets:
                     QMessageBox.information(self.app, title, f"No slide {label} has changes since its last version.")
@@ -751,8 +763,7 @@ class CenterColumn(QFrame):
                     raise fileio.StaleFileError(f"Could not recheck the approved inputs: {exc}") from exc
                 if not proposal.same_inputs(fresh):
                     raise fileio.StaleFileError("The inputs to this revision have changed.")
-                if not self.require_clean(proposal.inputs.keys() | proposal.edits.keys()):
-                    return False
+                self._require_unedited(proposal.inputs.keys() | proposal.edits.keys())
                 if kind == "revert":
                     path, = targets
                     before, after = proposal.edits[path]
@@ -891,8 +902,7 @@ class CenterColumn(QFrame):
     def _confirm_branch(self, cap, current, slug, base):
         if cap.created is None:
             cap = slide_branch.capture_identity(self.state.project, cap, current)
-            if not self.require_clean(cap.inputs):
-                return None
+            self._require_unedited(cap.inputs)
         default = cap.created.id_slug.split("-", 2)[2]
         registry = self.state.project.slide_ids_csv
         root = self.state.project.root
