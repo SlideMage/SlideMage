@@ -7,6 +7,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QPushButton
 
+from slidemage.project import ProjectContext
 from slidemage.ui.kit.theme import ThemeManager
 from slidemage.ui.workspace.source_editor import FindBar, LatexPlainTextEdit
 from slidemage.ui.workspace.source_file import SourceFile
@@ -103,3 +104,43 @@ def test_replace_controls_and_ctrl_h_are_available(tmp_path, qapp):
     assert file.find_bar.isVisible()
     QTest.keyClick(file.find_bar.find_entry, Qt.Key.Key_Escape)
     assert not file.find_bar.isVisible()
+
+
+@pytest.mark.parametrize("name", ["SlideMage.bib", "deck.tex"])
+def test_enter_shows_a_match_in_the_folded_header_comment(tmp_path, qapp, name):
+    """Enter selected a match in the folded lines: nothing moved and nothing said so, as if it did not search."""
+    path = tmp_path / name
+    path.write_text("% Keys: surname + year, like brealey2023.\n% Sorted by key.\n\n" + "% filler\n\n" * 200
+                    + "@book{brealey2023,\n}\n", encoding="utf-8")
+    project = ProjectContext.at(tmp_path)
+    file = SourceFile(type("App", (), {"theme": ThemeManager(), "project": project})(), path)
+    assert file.is_bib == (name == "SlideMage.bib")
+    file.resize(700, 500)
+    file.show()
+    file.find_bar.show_find()
+    qapp.processEvents()
+    editor, entry = file.editor, file.find_bar.find_entry
+    assert editor.is_header_folded() and file.fold_button.text().startswith("▸ Show")
+
+    def match_in_sight():
+        qapp.processEvents()
+        return (editor.selected_text() == "brealey" and editor.textCursor().block().isVisible()
+                and editor.viewport().rect().contains(editor.cursorRect()))
+
+    QTest.keyClicks(entry, "brealey")
+    QTest.keyClick(entry, Qt.Key.Key_Return)
+    assert match_in_sight() and editor.textCursor().blockNumber() == 0
+    assert file.fold_button.text().startswith("▾ Hide")
+    QTest.keyClick(entry, Qt.Key.Key_Return)
+    assert match_in_sight() and editor.textCursor().blockNumber() == 403
+    file.toggle_header_fold()
+    assert file.fold_button.text().startswith("▸ Show")
+    QTest.keyClick(entry, Qt.Key.Key_Return)                             # wraps around, into the folded header again
+    assert match_in_sight() and editor.textCursor().blockNumber() == 0
+
+
+def test_a_match_outside_the_header_comment_leaves_it_folded(qapp):
+    editor, bar = make_editor("% a header\n\nalpha\n")
+    bar.find_entry.setText("alpha")
+    QTest.keyClick(bar.find_entry, Qt.Key.Key_Return)
+    assert editor.selected_text() == "alpha" and editor.is_header_folded()

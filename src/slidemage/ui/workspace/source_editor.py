@@ -241,6 +241,7 @@ class LatexPlainTextEdit(QPlainTextEdit):
     modified_changed = Signal(bool)
     text_changed = Signal()
     escape_pressed = Signal()
+    header_fold_changed = Signal()       # the header comment was folded or unfolded, also by a search
     # Ctrl+. : the spelling menu for the word at the text cursor (character offset, global position for it).
     spelling_menu_requested = Signal(int, QPoint)
 
@@ -503,6 +504,7 @@ class LatexPlainTextEdit(QPlainTextEdit):
         # visible blocks changes: without this, unfolding left the viewport on the
         # same (now wrong) blocks instead of the newly revealed top.
         self.verticalScrollBar().setValue(0)
+        self.header_fold_changed.emit()
 
     # -- search ------------------------------------------------------------------------
 
@@ -511,12 +513,17 @@ class LatexPlainTextEdit(QPlainTextEdit):
         # once it comes up empty gives the usual wrap-around without looping
         # forever on a query that is not there.
         flags = QTextDocument.FindFlag.FindBackward if backward else QTextDocument.FindFlag(0)
-        if self.find(query, flags):
-            return True
-        cursor = self.textCursor()
-        cursor.movePosition(QTextCursor.MoveOperation.End if backward else QTextCursor.MoveOperation.Start)
-        self.setTextCursor(cursor)
-        return self.find(query, flags)
+        found = self.find(query, flags)
+        if not found:
+            cursor = self.textCursor()
+            cursor.movePosition(QTextCursor.MoveOperation.End if backward else QTextCursor.MoveOperation.Start)
+            self.setTextCursor(cursor)
+            found = self.find(query, flags)
+        # A match in the folded header comment would be selected out of sight, as if the search did nothing.
+        if found and self._header_folded and self.textCursor().blockNumber() < self._header_lines:
+            self.set_header_folded(False)
+            self.ensureCursorVisible()
+        return found
 
     def replace_all(self, query: str, replacement: str) -> int:
         document = self.document()
