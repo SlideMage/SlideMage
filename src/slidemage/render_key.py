@@ -31,7 +31,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Callable, Optional
 
-from . import (alt_blocks, citations, compiler, compile_records, deck_language, render_evidence, slide_templates,
+from . import (alt_blocks, bib_evidence, citations, compiler, compile_records, deck_language, render_evidence, slide_templates,
                version, view_themes)
 from .dep_hash import HashCache, norm
 from .fileio import text_sha256
@@ -48,6 +48,7 @@ KIND_PROJECT = "project"        # under the project folder: rel path from the ro
 KIND_FRAMEWORK = "framework"    # under a LaTeX framework folder (slide_templates.framework_dirs): rel path from it
 KIND_ALT_TEXT = "alt-text"      # a project alt-text file: the hash of its rows for the render's pictures (v8.69.0)
 KIND_DRAWING = "alt-text of "   # + "tikz:ID": the hash of the alt-text.csv rows of a drawing (tikzillustration)
+KIND_BIBLIOGRAPHY = "bibliography of "  # + the cited keys, comma-separated: the hash of their entries in a project .bib
 KIND_MISSING_INPUT = "missing-input"   # a failed run's missing file: retry when it appears in a search folder
 
 # Every release writes its number into the framework's \SMAppVersion line (packaging/make_release.py). A render that does
@@ -183,6 +184,9 @@ class Resolver:
         self._engine_cache: Optional[str] = None
         self._alt_memo: dict[str, tuple[Optional[str], tuple[dict, dict]]] = {}
         self._versionless: dict[str, str] = {}              # APP_VERSION_FILE's hash -> its hash without the version
+        self._bibs: dict[str, bib_evidence.Bibliography] = {}      # a .bib file's hash -> what it holds
+        self._kept_bibs: set[str] = set()                  # hashes of .bib files the store keeps (_keep_bibliography)
+        self._cited_memo: dict[tuple, Optional[list]] = {}          # (.bib hash, tex file, its hash) -> the keys it cites, or None
         self._prints_memo: dict[tuple[str, str], bool] = {}     # (file, hash) -> whether it names the version macro
 
     @property
@@ -259,9 +263,10 @@ class Resolver:
 
     # -- manifests ---------------------------------------------------------------
 
-    def build_manifest(self, inputs: list[str], text: str = "") -> Manifest:
+    def build_manifest(self, inputs: list[str], text: str = "", preamble: str = "", *, failed: bool = False) -> Manifest:
         """The manifest of a finished render from the inputs it recorded (absolute paths). `text`: the slide's text as
-        rendered, for a caller whose `inputs` leave the slide's file out (it can be an unsaved buffer)."""
+        rendered, for a caller whose `inputs` leave the slide's file out (it can be an unsaved buffer). `preamble`: the
+        deck's, whose macros may cite. `failed`: of a failed render, which any entry of a .bib file can have caused."""
         manifest = Manifest()
         seen: set[str] = set()
         tex = []
@@ -297,6 +302,8 @@ class Resolver:
             for entry in manifest.entries:
                 if entry[:2] == [KIND_FRAMEWORK, APP_VERSION_FILE]:
                     entry[2] = self._versionless_digest(self._resolve(*entry[:2]), entry[2])
+        if not failed:
+            self._narrow_bibliographies(manifest.entries, [text, preamble])
         # Another picture's alt text must leave this render current (v8.69.0).
         for entry in manifest.entries:
             kind, rel, _sha = entry
@@ -310,7 +317,7 @@ class Resolver:
         return manifest
 
     def _resolve(self, kind: str, rel: str, frameworks=None) -> Optional[Path]:
-        if kind in (KIND_PROJECT, KIND_ALT_TEXT) or kind.startswith(KIND_DRAWING):
+        if kind in (KIND_PROJECT, KIND_ALT_TEXT) or kind.startswith((KIND_DRAWING, KIND_BIBLIOGRAPHY)):
             return self.ctx.root / rel
         for folder in slide_templates.framework_dirs(self.ctx.root) if frameworks is None else frameworks:
             if (folder / rel).is_file():
@@ -360,9 +367,88 @@ class Resolver:
                 return True
         return False
 
-    def manifest_current(self, entries: list, *, strict=False, frameworks=None, read: Optional[list] = None) -> Optional[str]:
+    # -- the bibliography ------------------------------------------------------------
+
+    def _bibliography(self, path: Path, sha: Optional[str]) -> Optional[bib_evidence.Bibliography]:
+        """The .bib file `path`, whose hash is `sha`; None when it cannot be read as that content now."""
+        if sha is None:
+            return None
+        if sha not in self._bibs:
+            try:
+                data = path.read_bytes()
+            except OSError:
+                return None
+            if hashlib.sha256(data).hexdigest() != sha:
+                return None
+            self._bibs[sha] = bib_evidence.parse(data.decode("utf-8", errors="replace"))
+        return self._bibs[sha]
+
+    def _cited(self, entries: list, texts: list[str], bib_sha: str, *, verify=False) -> Optional[list[str]]:
+        """The keys that `texts` and the project .tex files of `entries` cite; None when the whole .bib file counts.
+        `verify`: also when one of those files is not what the entry says. Each content is read once."""
+        bib = self._bibs[bib_sha]
+        found = [bib_evidence.cited_keys(texts, bib)]
+        for kind, rel, sha in entries:
+            if kind != KIND_PROJECT or not rel.lower().endswith(".tex"):
+                continue
+            if verify and self.hashes.hash(self.ctx.root / rel) != sha:
+                return None
+            if (bib_sha, rel, sha) not in self._cited_memo:
+                try:
+                    text = (self.ctx.root / rel).read_text(encoding="utf-8", errors="replace")
+                except OSError:
+                    return None
+                self._cited_memo[bib_sha, rel, sha] = bib_evidence.cited_keys([text], bib)
+            found.append(self._cited_memo[bib_sha, rel, sha])
+        return None if None in found else sorted({key for keys in found for key in keys})
+
+    def _narrow_bibliographies(self, entries: list, texts: list[str]) -> None:
+        """Have each project .bib file of `entries` count with the cited entries only, where they can be told."""
+        for entry in entries:
+            kind, rel, sha = entry
+            if kind != KIND_PROJECT or not rel.lower().endswith(".bib"):
+                continue
+            bib = self._bibliography(self.ctx.root / rel, sha)
+            keys = self._cited(entries, texts, sha) if bib is not None else None
+            if keys is not None:
+                entry[:] = [KIND_BIBLIOGRAPHY + ",".join(keys), rel, bib.digest(keys)]
+
+    def _bibliography_digest(self, kind: str, path: Path, *, strict=False) -> Optional[str]:
+        bib = self._bibliography(path, self.hashes.hash(path, verify=strict))
+        return None if bib is None else bib.digest(filter(None, kind.removeprefix(KIND_BIBLIOGRAPHY).split(",")))
+
+    def _cites_the_same(self, rel: str, old: str, read: list, preamble: str, *, strict=False) -> bool:
+        """Whether a render that recorded the whole .bib file `rel` with the hash `old` (SlideMage up to v1.5.0-beta.2)
+        cites only entries that are the same now. The store keeps the content of such a file from a scan that still
+        found it current (_keep_bibliography), so the first new entry after the update makes nothing stale."""
+        if old not in self._bibs:
+            text = self.store.bibliography(old)
+            if text is None:
+                return False
+            self._bibs[old] = bib_evidence.parse(text)
+        path = self.ctx.root / rel
+        now = self._bibliography(path, self.hashes.hash(path, verify=strict))
+        files = [entry for entry in read if not Path(entry[1]).is_absolute()]      # without lookup()'s line for the slide
+        keys = self._cited(files, [preamble], old, verify=True) if now is not None else None
+        return keys is not None and self._bibs[old].digest(keys) == now.digest(keys)
+
+    def _keep_bibliography(self, rel: str, sha: str) -> None:
+        """Keep the content of a .bib file that a render recorded whole, once per content."""
+        if sha in self._kept_bibs:
+            return
+        try:
+            data = (self.ctx.root / rel).read_bytes()
+        except OSError:
+            return
+        if hashlib.sha256(data).hexdigest() == sha:
+            self.store.keep_bibliography(sha, data.decode("utf-8", errors="replace"))
+            self._kept_bibs.add(sha)
+
+    def manifest_current(self, entries: list, *, strict=False, frameworks=None, read: Optional[list] = None,
+                         preamble: Optional[str] = None) -> Optional[str]:
         """The first changed manifest path, or None when every entry is current. `read`: every file the render read, for a
-        caller that leaves entries out."""
+        caller that leaves entries out. `preamble`: the deck's, of a finished render (None for a failed one, which any
+        entry of a .bib file can have caused)."""
         for kind, rel, sha in entries:
             if kind == KIND_MISSING_INPUT:
                 if self.missing_input_entry(rel)[2] != sha:
@@ -376,6 +462,14 @@ class Resolver:
                     return rel
             elif kind.startswith(KIND_DRAWING):
                 if self._drawing_digest(path, kind.removeprefix(KIND_DRAWING), strict=strict) != sha:
+                    return rel
+            elif kind.startswith(KIND_BIBLIOGRAPHY):
+                if self._bibliography_digest(kind, path, strict=strict) != sha:
+                    return rel
+            elif kind == KIND_PROJECT and preamble is not None and rel.lower().endswith(".bib"):
+                if self.hashes.hash(path, verify=strict) == sha:
+                    self._keep_bibliography(rel, sha)
+                elif not self._cites_the_same(rel, sha, entries if read is None else read, preamble, strict=strict):
                     return rel
             else:
                 current = self.hashes.hash(path, verify=strict)
@@ -485,7 +579,7 @@ class Resolver:
             paths = [unit.source_path, *[rel for _kind, rel, _sha in record["manifest"]], *tex]
             # The key already covers the requested source text, which can be an unsaved buffer.
             entries = [entry for entry in record["manifest"] if self._resolve(*entry[:2], frameworks) != unit.source_path]
-            changed = self.manifest_current(entries, strict=strict, frameworks=frameworks,
+            changed = self.manifest_current(entries, strict=strict, frameworks=frameworks, preamble=unit.preamble_text or "",
                                             read=[*record["manifest"], [KIND_PROJECT, str(unit.source_path), key]])
             if changed is not None:
                 why = f"file {changed}"
