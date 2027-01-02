@@ -154,6 +154,7 @@ class SourceFile(Surface):
         self.find_bar = FindBar(self.editor, permanent=self.is_bib)      # the .bib is searched and edited in place: always shown
         self.fold_button = Button("", "ghost", compact=True)
         self.fold_button.clicked.connect(self.toggle_header_fold)
+        self.editor.header_fold_changed.connect(self._update_fold_button)
         self.fix_panel = AiFixPanel(app, self.editor, path)
         self.fix_panel.running_changed.connect(self._on_fix_running)
         layout = QVBoxLayout(self)
@@ -359,7 +360,6 @@ class SourceFile(Surface):
 
     def toggle_header_fold(self) -> None:
         self.editor.set_header_folded(not self.editor.is_header_folded())
-        self._update_fold_button()
 
     def _update_fold_button(self) -> None:
         count = self.editor.header_line_count()
