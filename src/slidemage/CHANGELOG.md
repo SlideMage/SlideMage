@@ -6263,3 +6263,64 @@ NEW: Presenter previews are prepared for every deck, and the Background previews
 - Presenter previews are now prepared in the background for all your decks, like the other versions, not only for the open deck.
 - While SlideMage is still measuring the working files, the Background previews window says "calculating…" instead of 0.00 GB.
 - The Background previews window no longer shows a green 100% while it is still looking at your decks.
+
+v1.5.0-beta.3 (2027-01-02, release of 7 changes): Previews stay up to date after updates and new references, and background rendering has its own settings tab.
+
+Fixed (direct request: every update of SlideMage made all previews render again): The release script writes the version into `\SMAppVersion` in latex/SlideMage_base.tex, a file every render reads and
+`render_key.Resolver.manifest_current` compares by content. The manifest now hashes that file with a fixed version in that
+line (the one of v1.5.0-beta.2, so renders made with it stay current), unless the slide or a project file it reads names
+`\SMAppVersion`; a deck preamble that names it puts the version in the key. Tests: test_render_key.py.
+
+Fixed (direct request: render the manual before the recently opened decks): `BackgroundRenderer.ordered_decks` puts the manual's deck (`slide_protection.is_manual_deck_text`) after the open deck and
+those a plugin says are needed soon, and before the decks opened on this computer. Test: test_background_renders.py.
+
+Fixed (direct request: pressing Enter in the Find box of the .bib tab did not search): Enter did search, but a file opens with its header comment folded, and `LatexPlainTextEdit.find_text` selected a match in
+those hidden lines: nothing scrolled, nothing was highlighted, and "Not found" did not show. The header of a SlideMage.bib
+names example keys and fields, so this was often the first match. `find_text` now unfolds the header when the match is in
+it; the new signal `header_fold_changed` keeps the label of the fold button right. The find bar is shared, so slides, deck
+sources and themes get the fix too. Tests: test_find_replace_gui.py.
+
+Fixed (direct request: Update Version right after typing said "Save your edits before revising"): `CenterColumn.require_clean` asked `is_dirty` (for displays) and so refused during the 1.5 s before the autosave. It now
+asks `unsaved`, which writes the edits first, with AutoSave off too, and refuses only what cannot be written. `revise`
+captures its inputs again when one of them (a deck that uses the slide) had to be written. Edits made while
+its dialog was open are not written: it asks to reopen the revision (`_require_unedited`). Tests:
+test_slide_versions_gui.py.
+
+Fixed (direct request: one settings tab for background rendering, with an order of the decks that can be changed by dragging): Settings has a Background rendering tab (`ui/dialogs/settings_background.py`, `BackgroundTab`) after General, with the
+controls that were on the General tab, the project's other languages (`SECOND_LANGUAGE_KEY`, which had no control) and a
+button that opens the Background previews window. `DeckOrderList` shows the kinds of decks of `background_renders.DECK_ORDER`;
+dragging, Move up / Move down and Restore the default order save `bg_previews_deck_order`. `deck_order()` reads it (unknown
+kinds are left out, missing ones put in where they belong) and `BackgroundRenderer.ordered_decks` follows it; a deck that
+fits several kinds counts under the highest. Without the setting the order is as before. Tests:
+test_background_previews_gui.py, test_background_renders.py, test_settings_gui.py.
+
+Fixed (direct request: one new entry in SlideMage.bib made 7354 of 9808 previews render again): biber reads the whole .bib file for every slide of a deck with a bibliography, so each render's manifest held the file's
+hash. It now holds the cited keys and the hash of their entries (`render_key.KIND_BIBLIOGRAPHY`, new module
+`bib_evidence.py`), those the sources of its pictures and drawings cite included, with what these refer to (crossref, xdata, ...) and the @string definitions. The whole file still counts
+for a slide that prints a bibliography or cites everything, for a file with unmatched braces and for a failed render. For
+renders stored before, the store keeps the content of the .bib file a scan found them current with (table
+`bibliographies`), so they are compared by their cited entries as well. Tests: test_render_key.py.
+
+Fixed (direct request: closing the decks window opened from Settings should lead back to Settings; show the storage use there): "Show decks…" on the Background rendering tab opens the status window over the Settings sheet instead of closing the sheet
+(`BackgroundPreviews.show_status(over=...)`), and that window's messages stand over it (`_message_parent`). The tab ends with
+the status window's `StorageBar` (`StorageBar.show_use`), which replaces the line with the number of stored renders. Tests:
+test_background_previews_gui.py.
+
+NEW: Previews stay up to date after updates and new references, and background rendering has its own settings tab.
+- Updating SlideMage no longer renders every preview again when only the version number changed.
+- After an update that does not change how slides look, your previews stay up to date. Only slides that print SlideMage's version, like the manual's title slide, are rendered again.
+- The SlideMage manual's previews are prepared earlier.
+- In the background, the manual's previews now come right after the open deck and the decks you need soon, before your other recently opened decks.
+- Pressing Enter in the Find box of the .bib tab shows the match also when it is in the folded header comment.
+- When you search in SlideMage.bib, a slide or a deck's source and the next match is in the folded comment at the top of the file, that comment now opens and the match is highlighted. Before, nothing seemed to happen.
+- Update Version works right after typing.
+- Updating, reverting or restoring a slide's version saves your latest edits first instead of asking you to save them. You only see a message when the edits cannot be saved, for example because the file was changed elsewhere.
+- Background rendering has its own settings tab, and you choose which decks are rendered first.
+- Settings → Background rendering holds everything about the previews SlideMage prepares while it is idle; these settings were on the General tab before.
+- A list shows which decks are rendered first. Drag its entries to change the order, or use Move up and Move down.
+- You can now have previews prepared in the project's other languages too, not only in each deck's own.
+- Adding a reference to SlideMage.bib no longer renders nearly every preview again.
+- After a change to SlideMage.bib, only the slides that cite the changed or added entries are rendered again. All other previews stay up to date.
+- The Background rendering settings show the storage use, and their decks window leads back to Settings.
+- A bar at the bottom of Settings → Background rendering shows how much of the disk limit the previews and working files take.
+- Closing the window that "Show decks…" opens brings you back to Settings.
