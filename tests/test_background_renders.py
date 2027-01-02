@@ -327,7 +327,9 @@ def test_the_planner_orders_decks_and_views_and_counts_scheduled_renders(project
     store.touch_deck(copy.name, opened=True)
     clock[0] += 1
     store.touch_deck(manual.name, slide="tnb")
-    assert r.ordered_decks()[0] == copy
+    assert r.ordered_decks()[:2] == [manual, copy]                  # the manual before the deck opened last ...
+    r.plugin_soon = lambda deck: deck == copy
+    assert r.ordered_decks()[:2] == [copy, manual]                  # ... and after one that is needed soon
     r.plugin_soon = lambda deck: deck == manual
     assert r.ordered_decks()[:2] == [manual, copy]
     monkeypatch.setattr(r, "_open_deck", lambda: copy)

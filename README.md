@@ -1744,7 +1744,7 @@ When you switch to another window, or leave SlideMage untouched for a minute, it
 slides of your decks in the background (never during a presentation; coming back to SlideMage
 stops it at once, so the app answers right away), with every reveal step, so they are ready when you open a deck. The
 decks go in the order you used them (the open deck first; with the CampusOnline plugin, a deck whose course session is
-coming up counts as used), within a deck the
+coming up counts as used; the SlideMage manual comes right after these), within a deck the
 instructor version comes first, then During course, After course and Presenter, and within a version
 the slides start where you last looked. A deck whose files did not change is not rendered
 again. Whatever you do stops it: a render you ask for, a compile or an AI task goes first, and
