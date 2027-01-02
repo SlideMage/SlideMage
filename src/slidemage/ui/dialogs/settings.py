@@ -6,6 +6,8 @@
   about Update Version, the template single slides render with, when single-slide renders are deleted, how updates are
   handled, and the GitHub token for themes, citation formats and plugins from private repositories (SlideMage's
   own updates need none).
+* Background rendering (ui/dialogs/settings_background.py): whether, how fast and in which order of decks previews are
+  prepared while SlideMage is idle, and the disk they may use.
 * AI (ui/dialogs/settings_ai.py; only when an AI route is registered): the glossary, the
   project's Local | Cloud setting and which cloud route, the model of each task, the prompts
   (settings_prompts.py), then one section per AI service: Ollama (address, installed models:
@@ -41,20 +43,21 @@ from functools import partial
 
 import shiboken6
 from PySide6.QtCore import QThread, QTimer
-from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QLabel, QLineEdit, QMessageBox, QSpinBox, QWidget
+from PySide6.QtWidgets import QCheckBox, QComboBox, QLabel, QLineEdit, QMessageBox, QSpinBox, QWidget
 
 from ... import app_settings, diagnostics, preview_build, slide_history, slide_preview, slide_templates, slide_versioning, updater, version
 from ...ai import ai_profile, routes
 from ...plugins import session
 from ...latex_edit import DEFAULT_TAB_WIDTH_CHARS, TAB_WIDTH_SETTING_KEY
 from ...latex_help import HOVER_HELP_SETTING_KEY
-from .. import background, layout_settings
+from .. import layout_settings
 from ..ai_models import add_route_badge
-from ..kit.widgets import (BusyIndicator, Button, Field, ModalSheet, Page, SegmentedControl, action_row, caption, columns,
+from ..kit.widgets import (Button, Field, ModalSheet, Page, SegmentedControl, action_row, caption, columns,
                            ignore_unfocused_wheel, row)
 from ..workspace import debug_log_ui
 from ..workspace.center import RESUME_TABS_SETTING
 from ..workspace.source_file import autosave_on
+from .settings_background import BackgroundTab
 from .settings_deck_groups import DeckGroupsSection
 from .settings_ai import PROMPTS_KEY, AiPage
 from .settings_languages import LanguagesSection
@@ -63,7 +66,7 @@ from .slide_id_length import SlideIdSection
 from ..presentation.settings_page import PresentationTab
 
 log = logging.getLogger(__name__)
-GENERAL, AI, PRESENTATION, PROJECT, PLUGINS, ABOUT = range(6)     # the tabs, when the AI tab is there
+GENERAL, BACKGROUND, AI, PRESENTATION, PROJECT, PLUGINS, ABOUT = range(7)     # the tabs, when the AI tab is there
 # Aliases of old tabs, now sections of the AI tab: the sheet opens on AI scrolled to the section.
 CLOUD, OLLAMA, PROMPTS = 100, 101, 102
 AI_SECTION_ALIASES = {CLOUD: "Anthropic API", OLLAMA: "Ollama", PROMPTS: PROMPTS_KEY}
@@ -231,8 +234,6 @@ class GeneralTab(Page):
             "Every Render of a single slide leaves a PDF in a folder of its own in the temporary folder. SlideMage "
             "deletes those that are older than this when it starts and after each render; Never keeps them."))
 
-        self._add_background_previews(layout)
-
         self.update_mode = SegmentedControl(UPDATE_MODES, current=updater.get_update_mode())
         self.update_mode.changed.connect(self._on_update_mode)
         self.update_note = caption(UPDATE_NOTES[updater.get_update_mode()])
@@ -267,97 +268,6 @@ class GeneralTab(Page):
         if key:
             slide_templates.set_render_template(self.app.project, key)
             self.app.log(f"Default render template set to {slide_templates.template_label(key, self.app.project.root)}")
-
-    def _add_background_previews(self, layout) -> None:
-        """Prepare previews in the background: on/off, only on mains power, speed, disk limit, clear."""
-        from ... import background_renders as bg
-
-        project = self.app.project
-        self.bg_check = QCheckBox("Prepare previews in the background when SlideMage is idle")
-        self.bg_check.setChecked(bool(app_settings.get(project, bg.ENABLED_KEY, True)))
-        self.bg_mains_check = QCheckBox("Only when plugged in")
-        self.bg_mains_check.setChecked(bool(app_settings.get(project, bg.ONLY_MAINS_KEY, True)))
-        self.bg_profile = QComboBox()
-        def at_once(key: str) -> str:
-            count = bg.PROFILES[key][0]
-            return "one at a time" if count == 1 else f"up to {count} at once"
-        for key, label in (("gentle", f"Gentle ({at_once('gentle')}, long rests)"),
-                           ("normal", f"Normal ({at_once('normal')}, short rests)"),
-                           ("fast", f"Fast ({at_once('fast')})")):
-            self.bg_profile.addItem(label, key)
-        self.bg_profile.setToolTip("Each render beyond the first starts only while the processor is less than "
-                                   f"{round(bg.CPU_LIMIT * 100)}% busy. Background renders, reveal steps and "
-                                   "\"Rerender all\" share one limit, so together they never run more than "
-                                   f"{bg.PROFILES['fast'][0]} at once; your own render never waits.")
-        self.bg_profile.setCurrentIndex(max(self.bg_profile.findData(app_settings.get(project, bg.PROFILE_KEY, bg.DEFAULT_PROFILE)), 0))
-        self.bg_limit = QDoubleSpinBox()
-        self.bg_limit.setRange(0.1, 500.0)
-        self.bg_limit.setDecimals(1)
-        self.bg_limit.setSuffix(" GB")
-        self.bg_limit.setValue(float(app_settings.get(project, bg.LIMIT_GB_KEY, bg.DEFAULT_LIMIT_GB)))
-        self.bg_clear = Button("Clear background previews")
-        for control, apply in ((self.bg_check, lambda on: app_settings.set(project, bg.ENABLED_KEY, bool(on))),
-                               (self.bg_mains_check, lambda on: app_settings.set(project, bg.ONLY_MAINS_KEY, bool(on)))):
-            control.toggled.connect(lambda on, apply=apply: (apply(on), self._background_changed()))
-        self.bg_profile.currentIndexChanged.connect(
-            lambda _i: (app_settings.set(project, bg.PROFILE_KEY, self.bg_profile.currentData()), self._background_changed()))
-        self.bg_limit.editingFinished.connect(
-            lambda: (app_settings.set(project, bg.LIMIT_GB_KEY, float(self.bg_limit.value())), self._background_changed()))
-        self.bg_clear.clicked.connect(self._clear_background)
-        layout.addWidget(Field("Background previews", row(self.bg_check, self.bg_mains_check)))
-        layout.addWidget(columns(Field("Speed", self.bg_profile), Field("Disk limit", self.bg_limit)))
-        layout.addWidget(row(self.bg_clear))
-        self.bg_busy = BusyIndicator()
-        layout.addWidget(self.bg_busy)
-        self.bg_caption = caption("")
-        layout.addWidget(self.bg_caption)
-        layout.addWidget(caption(
-            "When you switch to another window, or leave SlideMage untouched for a minute, it renders the slides of "
-            "your decks, with all their "
-            "reveal steps, most recently used decks first and the instructor version first, so they are ready when you "
-            "open them. Coming back to SlideMage stops it at once, and it never runs during a presentation. The previews are kept on this computer, outside the project folder (so the sync never carries them); "
-            "a deck can be left out in the chip that shows the progress."))
-        self._background_size()
-
-    def _background_controller(self):
-        return getattr(self.app, "background", None)
-
-    def _background_changed(self) -> None:
-        controller = self._background_controller()
-        if controller is not None:
-            controller.settings_changed()
-
-    def _background_size(self) -> None:
-        controller = self._background_controller()
-        store = getattr(controller, "store", None)
-        renderer = getattr(controller, "renderer", None)
-        counting = " Counting…" if getattr(renderer, "rescanning", False) else ""       # the store's rescan is still at work
-        self.bg_caption.setText("" if store is None else f"{store.count()} renders stored, {store.total_bytes() / 1024 ** 2:.0f} MB.{counting}")
-
-    def _clear_background(self) -> None:
-        controller = self._background_controller()
-        if controller is None or controller.store is None:
-            return
-        if QMessageBox.question(self, "Clear background previews", "Delete all prepared previews? They are rendered again "
-                                "when SlideMage is idle.") != QMessageBox.StandardButton.Yes:
-            return
-        store, renderer = controller.store, controller.renderer
-        store.clear()
-        self._background_size()
-        self.bg_clear.setEnabled(False)
-        self.bg_busy.start("Clearing background previews…")
-        workspace = store.work_dir
-
-        def purge() -> None:
-            store.purge_trash()
-            preview_build.prune_unused(workspace, workspace / "build", 0)
-
-        def done(_result, _error) -> None:
-            renderer.replan()                       # also when the sheet has closed meanwhile
-            if shiboken6.isValid(self):
-                self.bg_busy.finish()
-                self.bg_clear.setEnabled(True)
-        background.run_in_background(purge, done, busy_reason="clearing previews")
 
     def _on_cleanup(self, index: int) -> None:
         hours = self.cleanup_combo.itemData(index)
@@ -483,6 +393,7 @@ class SettingsSheet(ModalSheet):
         self._loader: QThread | None = None
         self._reload_pending = False
         self.general = GeneralTab(app)
+        self.background = BackgroundTab(app, self.close_then)
         self.has_ai = bool(routes.all())            # the AI tab is only there when some AI route is registered
         plugin_sections = [(plugin.manifest.name, section) for plugin in session.active()
                            for section in plugin.contributions.settings_sections if section.page == "ai"]
@@ -499,7 +410,7 @@ class SettingsSheet(ModalSheet):
         self._plugins_area = None
         self._scroll_key: str | None = None
         self.scrolled_to: str | None = None            # the AI section the sheet scrolled to when it opened
-        for label, tab_widget in (("General", self.general), ("AI", self.ai),
+        for label, tab_widget in (("General", self.general), ("Background rendering", self.background), ("AI", self.ai),
                                   ("Presentation", self.presentation), ("Project", self.project_tab),
                                   ("Extensions", self.plugins), ("About", self.about)):
             if tab_widget is not None:
