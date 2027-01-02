@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRect, Qt
-from PySide6.QtGui import QImage, QKeyEvent, QMouseEvent
+from PySide6.QtGui import QDropEvent, QImage, QKeyEvent, QMouseEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QLineEdit
 
@@ -18,7 +18,7 @@ from slidemage import app_settings, background_renders, idle_gate, preview_targe
 from slidemage.background_renders import DeckProgress, Progress
 from slidemage.preview_requests import PreviewRequest, SourceRevision
 from slidemage.render_scheduler import P_IDLE
-from slidemage.ui.dialogs.settings import SettingsSheet
+from slidemage.ui.dialogs.settings import BACKGROUND, SettingsSheet
 from slidemage.ui.workspace import background_previews
 from slidemage.ui.workspace.background_previews import StatusDialog
 from conftest import build_window, qapp as qapp, wait_until
@@ -284,7 +284,7 @@ def test_the_settings_save_the_background_controls(qapp):
     app.background = type("C", (), {"store": None, "settings_changed": lambda self: changed.append(1)})()
     sheet = SettingsSheet(app)
     project = app.project
-    general = next(w for w in sheet.findChildren(object) if hasattr(w, "bg_check"))
+    general = sheet.background
     assert general.bg_check.isChecked() and general.bg_mains_check.isChecked()
     assert general.bg_limit.value() == background_renders.DEFAULT_LIMIT_GB
     general.bg_check.setChecked(False)
@@ -297,7 +297,72 @@ def test_the_settings_save_the_background_controls(qapp):
     assert app_settings.get(project, background_renders.ONLY_MAINS_KEY) is False
     assert app_settings.get(project, background_renders.LIMIT_GB_KEY) == 12.5
     assert app_settings.get(project, background_renders.PROFILE_KEY) == "normal"
-    assert len(changed) >= 4
+    assert app_settings.get(project, background_renders.SECOND_LANGUAGE_KEY, False) is False
+    general.bg_languages_check.setChecked(True)
+    assert app_settings.get(project, background_renders.SECOND_LANGUAGE_KEY) is True
+    assert len(changed) >= 5
+
+
+def order_tab(monkeypatch, shown=None):
+    """The Background rendering tab of a sheet, with what it saves and how often the renderer was told."""
+    saved, told = {}, []
+    monkeypatch.setattr(app_settings, "get", lambda _ctx, key, default=None: saved.get(key, default))
+    monkeypatch.setattr(app_settings, "set", lambda _ctx, key, value: saved.__setitem__(key, value))
+    app = FakeApp()
+    app.background = type("C", (), {"store": None, "settings_changed": lambda self: told.append(1),
+                                    "show_status": lambda self: shown.append(1)})()
+    sheet = SettingsSheet(app, BACKGROUND)
+    sheet.app = app
+    return sheet, sheet.background, saved, told
+
+
+def test_the_order_of_the_decks_is_changed_by_dragging_an_entry(qapp, monkeypatch):
+    sheet, tab, saved, told = order_tab(monkeypatch)
+    sheet.show()
+    qapp.processEvents()
+    entries = tab.order_list
+    assert sheet.current_tab() == BACKGROUND and entries.order() == list(background_renders.DECK_ORDER)
+    assert not tab.restore_button.isEnabled() and not entries.verticalScrollBar().maximum()      # all of it is visible
+
+    def drop(index, y):
+        """Drop the entry `index` at the height `y` (the offscreen platform runs no drag, so only its end)."""
+        entries.setCurrentRow(index)
+        event = QDropEvent(QPointF(20, y), Qt.DropAction.MoveAction, entries.model().mimeData([entries.model().index(index, 0)]),
+                           Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+        entries.dropEvent(event)
+        assert event.dropAction() == Qt.DropAction.IgnoreAction                # else Qt removes the dragged entry afterwards
+        return entries.order()
+
+    def middle(index):
+        return entries.visualItemRect(entries.item(index)).center().y()
+
+    assert drop(1, middle(1) + 3) == list(background_renders.DECK_ORDER) and not told     # back where it was
+    assert drop(0, middle(4) + 3) == ["soon", "manual", "recent", "other", "open"]        # below the last one
+    assert drop(4, middle(1) - 3) == ["soon", "open", "manual", "recent", "other"]        # between two others
+    expected = ["manual", "soon", "open", "recent", "other"]
+    assert drop(2, middle(0) - 3) == expected and entries.currentRow() == 0               # above the first one
+    assert saved[background_renders.DECK_ORDER_KEY] == expected and len(told) == 3
+    assert [entries.item(i).text().split(".")[0][-1] for i in range(5)] == list("12345")
+    assert entries.item(0).text().endswith("if the project has it") and tab.restore_button.isEnabled()
+    sheet.close()
+
+
+def test_the_order_of_the_decks_is_changed_and_restored_with_the_buttons(qapp, monkeypatch):
+    shown = []
+    sheet, tab, saved, told = order_tab(monkeypatch, shown)
+    assert not tab.up_button.isEnabled() and not tab.down_button.isEnabled()          # nothing is selected
+    tab.order_list.setCurrentRow(0)
+    assert not tab.up_button.isEnabled() and tab.down_button.isEnabled()
+    tab.down_button.click()
+    tab.down_button.click()                                                          # the entry stays selected
+    assert saved[background_renders.DECK_ORDER_KEY] == ["soon", "manual", "open", "recent", "other"] and len(told) == 2
+    tab.up_button.click()
+    assert saved[background_renders.DECK_ORDER_KEY] == ["soon", "open", "manual", "recent", "other"]
+    tab.restore_button.click()
+    assert saved[background_renders.DECK_ORDER_KEY] == list(background_renders.DECK_ORDER) == tab.order_list.order()
+    tab.decks_button.click()
+    sheet.after()                       # the window runs it once the sheet has closed
+    assert shown == [1]
 
 
 def rendering(renderer, on: bool) -> None:

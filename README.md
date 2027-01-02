@@ -1743,10 +1743,14 @@ Patch / Minor / Major choice; existing deck calls keep following current or thei
 When you switch to another window, or leave SlideMage untouched for a minute, it renders the
 slides of your decks in the background (never during a presentation; coming back to SlideMage
 stops it at once, so the app answers right away), with every reveal step, so they are ready when you open a deck. The
-decks go in the order you used them (the open deck first; with the CampusOnline plugin, a deck whose course session is
-coming up counts as used; the SlideMage manual comes right after these), within a deck the
-instructor version comes first, then During course, After course and Presenter, and within a version
-the slides start where you last looked. A deck whose files did not change is not rendered
+open deck goes first, then the decks a plugin says are needed soon (with the CampusOnline plugin, those whose course
+session is coming up), the SlideMage manual, the decks opened on this computer (most recently opened first) and the rest
+(most recently changed first). **Settings → Background rendering** lists these five kinds of decks: drag an entry to
+change the order, or select it and use **Move up** and **Move down**. A deck that fits several entries counts under the
+highest one. Within a deck the version you last looked at comes first, then Instructor, During course, After course and
+Presenter, and within a version the slides start where you last looked. The same tab holds the other settings of
+background rendering: on or off, only when plugged in, the project's other languages too, the speed, the disk limit, and
+**Clear…** for the stored previews. A deck whose files did not change is not rendered
 again. Whatever you do stops it: a render you ask for, a compile or an AI task goes first, and
 the slider's renders never wait for it. A small dial at the bottom of the center column shows how much of all your decks' previews is up to date (hover for
 details); clicking it, or the status text next to it, opens the same *Background previews* window: a large dial, every deck
@@ -1772,7 +1776,7 @@ number (`\SMAppVersion`). It is never shown as current otherwise, and a slide th
 only after you changed something, except that failed slides get one more try on their own once everything else is
 rendered. A new alt text only makes the previews of the slides that show that picture out of date. The renders are kept on this computer, outside the project folder (your user cache folder, so a synced project
 never carries them) up to
-the disk limit in **Settings → General → Background previews** (2 GB by default). What LaTeX leaves between two renders of a slide
+the disk limit in **Settings → Background rendering** (2 GB by default). What LaTeX leaves between two renders of a slide
 counts toward it (it may use what the renders leave free, and a quarter of the limit in any case) and goes after 40 days
 without use. Archiving a deck
 removes the renders only it used. The cache of another project goes after 40 days without use (once its project folder

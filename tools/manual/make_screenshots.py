@@ -355,8 +355,8 @@ def shot_sheets(shooter: Shooter) -> None:
     shooter.focus(SLIDE)
     deck = window.state.deck
     sheet = SettingsSheet(window)
-    for index in range(sheet._tabs.count()):      # General, AI (with an AI plugin), ..., Plugins, plugins' own tabs
-        shooter.sheet_shot(f"settings-{sheet._tabs.tabText(index).lower()}", sheet, index)
+    for index in range(sheet._tabs.count()):      # General, Background rendering, AI (with an AI plugin), ..., Plugins, plugins' own tabs
+        shooter.sheet_shot(f"settings-{sheet._tabs.tabText(index).lower().replace(' ', '-')}", sheet, index)
     sheet.close()
     sheet = AddSlideSheet(window, deck, 0, "\t", where="after 1y8", is_dirty=window.center.is_dirty)
     shooter.sheet_shot("add-slide", sheet)

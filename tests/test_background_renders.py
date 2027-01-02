@@ -316,6 +316,38 @@ def test_failed_background_build_tracks_its_own_inputs_and_retries_after_repair(
     assert render_unit(r, unit) is None
 
 
+@pytest.mark.parametrize("saved, order", [
+    (None, ["open", "soon", "manual", "recent", "other"]),
+    (["other", "recent", "manual", "soon", "open"], ["other", "recent", "manual", "soon", "open"]),
+    (["recent", "gone", "recent", "open", 3, ["x"]], ["recent", "open", "soon", "manual", "other"]),
+    ("recent", ["open", "soon", "manual", "recent", "other"])])
+def test_the_saved_order_of_the_decks_always_names_every_kind_once(project, saved, order):
+    background_renders.app_settings.set(project, background_renders.DECK_ORDER_KEY, saved)
+    assert sorted(background_renders.deck_order(project)) == sorted(background_renders.DECK_ORDER)
+    if saved is None or isinstance(saved, str) or "gone" not in saved:
+        assert background_renders.deck_order(project) == order
+    else:
+        assert [k for k in background_renders.deck_order(project) if k in saved] == ["recent", "open"]
+
+
+def test_the_planner_follows_the_users_order_of_the_decks(project, store, raster, monkeypatch):
+    r = make(project, store, raster)
+    manual, copy = (deck_named(r, name) for name in ("slidemage-manual", "slidemage-workshop"))
+    store.touch_deck(copy.name, opened=True)
+
+    def first(*order):
+        background_renders.app_settings.set(project, background_renders.DECK_ORDER_KEY, list(order))
+        return r.ordered_decks()[0]
+
+    monkeypatch.setattr(r, "_open_deck", lambda: manual)
+    assert first("open", "soon", "manual", "recent", "other") == manual
+    assert first("recent", "open", "soon", "manual", "other") == copy
+    r.plugin_soon = lambda deck: deck == manual
+    assert first("soon", "recent", "open", "manual", "other") == manual       # the highest entry it fits counts
+    monkeypatch.setattr(r, "_open_deck", lambda: copy)
+    assert first("manual", "open", "soon", "recent", "other") == manual
+
+
 def test_the_planner_orders_decks_and_views_and_counts_scheduled_renders(project, store, raster, monkeypatch):
     tex = FakeTeX(project)
     r = make(project, store, raster, tex=tex)
